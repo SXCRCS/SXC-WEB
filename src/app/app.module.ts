@@ -1,4 +1,4 @@
-import { NgModule, APP_INITIALIZER } from '@angular/core';
+import { NgModule, APP_INITIALIZER, provideZoneChangeDetection } from '@angular/core';
 import { HTTP_INTERCEPTORS } from '@angular/common/http';
 import { BrowserModule } from '@angular/platform-browser';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
@@ -26,6 +26,8 @@ import { AppComponent } from './app.component';
     RoutesModule
   ],
   providers: [
+    // Angular 21+ 默认不再用 zone.js 自动刷新页面；本项目沿用 Angular 11 的写法（Promise/setTimeout 里改数据），必须显式开启
+    provideZoneChangeDetection(),
     // 语言包
     provideTranslateService({
       loader: provideTranslateHttpLoader({ prefix: './assets/i18n/', suffix: '.json?', failOnError: true }),

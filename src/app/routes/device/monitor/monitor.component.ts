@@ -796,7 +796,8 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       }
 
       if (this._devices[key]?.type === 'Rgv') {
-        this._rgvLive[key] = this._mergeDeviceData(this._rgvLive[key], data[key]);
+        // yzc - 推送里没有 enabled 等字段，首次推送要在已有车辆数据上合并，否则 enabled 丢失、详情面板按钮全部隐藏
+        this._rgvLive[key] = this._mergeDeviceData(this._rgvLive[key] ?? this._vehicles[key], data[key]);
         this._vehicles[key] = this._rgvLive[key];
       }
     }

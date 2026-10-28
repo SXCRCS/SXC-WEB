@@ -59,7 +59,7 @@ const legacyThemes: { [key: string]: string } = {
 const DEFAULT_THEME = 'light';
 
 // yzc 重新编译 assets/themes/*.css 后把这个版本号加一，避免现场浏览器用缓存的旧样式
-const NZ_THEME_VERSION = '11.4.2-1';
+const NZ_THEME_VERSION = '22.1.2-3';
 
 @Injectable({
   providedIn: 'root'

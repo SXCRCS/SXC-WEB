@@ -41,7 +41,8 @@ export class DialogService {
         nzWidth: 600,
         nzOkText: this._translate.instant('shared.dialog.ok').toUpperCase(),
         nzCancelText: null,
-        nzMaskClosable: false
+        nzMaskClosable: false,
+        nzCentered: true
       });
       modal.afterClose.subscribe(() => resolve(true));
     });
@@ -58,6 +59,7 @@ export class DialogService {
         nzOkText: this._translate.instant('shared.dialog.yes').toUpperCase(),
         nzCancelText: this._translate.instant('shared.dialog.no').toUpperCase(),
         nzMaskClosable: false,
+        nzCentered: true,
         // yzc - NZ 11 默认 nzOnOk 返回 undefined，确定/取消关闭结果都是 undefined；确定必须显式返回 true，否则所有确认操作都不会执行
         nzOnOk: () => true
       });
