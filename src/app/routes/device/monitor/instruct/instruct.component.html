@@ -1,0 +1,90 @@
+<div class="instruct-dialog">
+  <h2 class="instruct-title">{{ 'routes.device.monitor.manual' | translate }}</h2>
+  <form nz-form nzLayout="vertical" autocomplete="off" [formGroup]="form">
+    <nz-form-item>
+      <nz-form-label [nzRequired]="true">{{ 'routes.device.monitor.instruction' | translate }}</nz-form-label>
+      <nz-form-control>
+        <nz-select formControlName="type">
+          <nz-option *ngFor="let item of instruction" [nzValue]="type + '.' + item" [nzLabel]="'routes.device.types.' + type + '.instructions.' + item | translate"></nz-option>
+        </nz-select>
+      </nz-form-control>
+    </nz-form-item>
+
+    <nz-form-item *ngIf="isFieldShow('forward')">
+      <nz-form-label>{{ (pickTaskConveyor ? 'routes.device.monitor.currentDevice' : 'routes.device.monitor.forward') | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="forward" [nzAutocomplete]="forwardAuto">
+        <nz-autocomplete #forwardAuto [nzDataSource]="forward"></nz-autocomplete>
+      </nz-form-control>
+    </nz-form-item>
+
+    <nz-form-item *ngIf="pickTaskElevator">
+      <nz-form-label [nzRequired]="true">{{ 'routes.device.monitor.currentDevice' | translate }}</nz-form-label>
+      <nz-form-control>
+        <nz-select formControlName="device">
+          <nz-option *ngFor="let item of rgvDevices" [nzValue]="item" [nzLabel]="item"></nz-option>
+        </nz-select>
+      </nz-form-control>
+    </nz-form-item>
+
+    <nz-form-item *ngIf="pickTaskConveyor">
+      <nz-form-label>{{ 'routes.device.vehicle.task.original' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="original">
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item *ngIf="pickTaskElevator">
+      <nz-form-label>{{ 'routes.device.vehicle.task.original' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="original" [cleave]="{ delimiter: '-', blocks: [2, 2, 2], numericOnly: true, noImmediatePrefix: true }">
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item *ngIf="!pickTask">
+      <nz-form-label>{{ 'routes.device.vehicle.task.original' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="original" [cleave]="{ delimiter: '-', blocks: [2, 2, 2], numericOnly: true, noImmediatePrefix: true }">
+      </nz-form-control>
+    </nz-form-item>
+
+    <nz-form-item *ngIf="pickTaskConveyor">
+      <nz-form-label>{{ 'routes.device.vehicle.task.destination' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="destination">
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item *ngIf="pickTaskElevator">
+      <nz-form-label>{{ 'routes.device.vehicle.task.destination' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="destination" [cleave]="{ delimiter: '-', blocks: [2, 2, 2], numericOnly: true, noImmediatePrefix: true }">
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item *ngIf="!pickTask">
+      <nz-form-label>{{ 'routes.device.vehicle.task.destination' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="destination" [cleave]="{ delimiter: '-', blocks: [2, 2, 2], numericOnly: true, noImmediatePrefix: true }">
+      </nz-form-control>
+    </nz-form-item>
+
+    <nz-form-item>
+      <nz-form-label>{{ 'routes.device.monitor.barcode' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="barcode">
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item *ngIf="isFieldShow('status')">
+      <nz-form-label>{{ 'routes.device.monitor.step' | translate }}</nz-form-label>
+      <nz-form-control>
+        <nz-select formControlName="status">
+          <nz-option nzValue="1" [nzLabel]="'routes.device.types.rgv.steps.1' | translate"></nz-option>
+          <nz-option nzValue="2" [nzLabel]="'routes.device.types.rgv.steps.2' | translate"></nz-option>
+          <nz-option nzValue="3" [nzLabel]="'routes.device.types.rgv.steps.3' | translate"></nz-option>
+          <nz-option nzValue="4" [nzLabel]="'routes.device.types.rgv.steps.4' | translate"></nz-option>
+        </nz-select>
+      </nz-form-control>
+    </nz-form-item>
+  </form>
+  <div class="instruct-actions">
+    <button nz-button nzType="primary" [disabled]="form.invalid" (click)="save()">{{ 'shared.dialog.ok' | translate | uppercase }}</button>
+    <button nz-button (click)="close()">{{ 'shared.dialog.cancel' | translate | uppercase }}</button>
+  </div>
+</div>

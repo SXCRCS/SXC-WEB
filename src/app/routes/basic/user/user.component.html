@@ -1,0 +1,10 @@
+<crud-template #$crud [defination]="defination" [api]="'users'" [row-operation-template]="$password" [error]="error">
+  <!--角色列-->
+  <ng-template #$role let-row>{{ row.role | field : 'name' | join }}</ng-template>
+  <!--重置密码-->
+  <ng-template #$password let-row>
+    <button nz-button nzType="text" nzSize="small" nz-tooltip [nzTooltipTitle]="'routes.basic.user.password' | translate" (click)="password(row.id)">
+      <i nz-icon nzType="unlock"></i>
+    </button>
+  </ng-template>
+</crud-template>

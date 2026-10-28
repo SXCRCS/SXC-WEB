@@ -1,0 +1,28 @@
+<!-- add for KUn -->
+<div class="card-login" [class.is-loading]="loading" [loading]="loading">
+  <div class="card-login-stage">
+    <div class="pulse-ring ring-1"></div>
+    <div class="pulse-ring ring-2"></div>
+    <div class="pulse-ring ring-3"></div>
+    <div class="card-visual">
+      <div class="card-glow"></div>
+      <div class="card-chip"></div>
+      <div class="card-stripe"></div>
+      <div class="card-nfc">
+        <i nz-icon nzType="wifi"></i>
+      </div>
+      <div class="scan-beam"></div>
+    </div>
+  </div>
+  <div class="card-login-text">
+    <p class="hint-primary">{{ 'layouts.auth.login.cardSwipeHint' | translate }}</p>
+    <p class="hint-secondary">{{ 'layouts.auth.login.cardSwipeSub' | translate }}</p>
+  </div>
+  <div class="scan-dots">
+    <span></span>
+    <span></span>
+    <span></span>
+  </div>
+  <input #cardInput class="card-login-input" autocomplete="off" [focus]="true"
+    (keydown.enter)="onCardSwipe($event)" (blur)="refocus()">
+</div>

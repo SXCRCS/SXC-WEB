@@ -1,0 +1,23 @@
+<!-- lishuo 路径状态：与四向车任务相同的 crud 壳，仅保留「修改步骤」样式按钮 -->
+<crud-template
+  #$crud
+  [selectable]="false"
+  [addable]="false"
+  [editable]="false"
+  [deletable]="false"
+  [defination]="defination"
+  [api]="api"
+  [row-operation-template]="$operation"
+>
+  <ng-template #$flag let-row>
+    {{ routeFlagStateKey(row.flag) | translate }}
+  </ng-template>
+
+  <ng-template #$time let-row let-col="field.id">{{ row[col] | date:'yyyy-MM-dd HH:mm:ss' }}</ng-template>
+
+  <ng-template #$operation let-row>
+    <button nz-button nzType="text" nzSize="small" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.deviceroute.edit' | translate" (click)="editPathState(row)">
+      <i nz-icon nzType="edit"></i>
+    </button>
+  </ng-template>
+</crud-template>

@@ -1,0 +1,21 @@
+<div class="create-dialog">
+  <h2 class="create-title">{{ 'routes.device.vehicle.control.send' | translate }}</h2>
+  <form nz-form nzLayout="vertical" autocomplete="off" [formGroup]="form">
+    <nz-form-item>
+      <nz-form-label [nzRequired]="true">{{ 'routes.device.vehicle.control.device' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="device">
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item>
+      <nz-form-label [nzRequired]="true">{{ 'routes.device.vehicle.control.barcode' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="barcode">
+      </nz-form-control>
+    </nz-form-item>
+  </form>
+  <div class="create-actions">
+    <button nz-button nzType="primary" [disabled]="form.invalid" (click)="save()">{{ 'shared.dialog.ok' | translate | uppercase }}</button>
+    <button nz-button (click)="close()">{{ 'shared.dialog.cancel' | translate | uppercase }}</button>
+  </div>
+</div>

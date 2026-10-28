@@ -1,0 +1,550 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.monitor-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  color: var(--app-text);
+  background: var(--app-bg);
+}
+
+.monitor-toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  min-height: 64px;
+  padding: 10px 20px;
+  background: var(--app-bg);
+  border-bottom: 1px solid var(--app-border-split);
+
+  .toolbar-heading {
+    display: flex;
+    flex: 1 1 320px;
+    min-width: 0;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .scope-select {
+    flex: none;
+    width: 160px;
+  }
+
+  .layer-switch {
+    flex: none;
+  }
+
+  .toolbar-right {
+    display: flex;
+    flex: 1 1 420px;
+    min-width: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .search-input {
+    flex: none;
+    width: 230px;
+  }
+
+  .toolbar-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+.monitor-metrics {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  padding: 16px 20px 0;
+  background: var(--app-bg);
+  border-bottom: 1px solid var(--app-border-split);
+}
+
+.metric {
+  display: flex;
+  min-height: 92px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 18px;
+  overflow: hidden;
+  background: var(--app-bg-card);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-lg);
+
+  .metric-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--app-text-2);
+    font-size: 13px;
+
+    .anticon {
+      font-size: 16px;
+    }
+  }
+
+  .metric-value {
+    min-height: 32px;
+    color: var(--app-text);
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1;
+
+    small {
+      margin-left: 6px;
+      color: var(--app-text-3);
+      font-size: 13px;
+      font-weight: 400;
+    }
+  }
+
+  .metric-sub {
+    overflow: hidden;
+    color: var(--app-text-3);
+    font-size: 12px;
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .metric-track {
+    height: 4px;
+    margin-top: auto;
+    overflow: hidden;
+    background: var(--app-bg);
+    border-radius: 2px;
+
+    >span {
+      display: block;
+      height: 100%;
+      background: var(--app-primary);
+      border-radius: 2px;
+      transition: width .3s ease;
+    }
+  }
+
+  .metric-track--success>span {
+    background: var(--app-success);
+  }
+
+  &.metric--online .metric-head .anticon {
+    color: var(--app-primary);
+  }
+
+  &.metric--running .metric-head .anticon,
+  &.metric--battery .metric-head .anticon,
+  &.metric--errors .metric-head .anticon {
+    color: var(--app-success);
+  }
+
+  &.metric--tasks .metric-head .anticon {
+    color: var(--app-primary);
+  }
+}
+
+// yzc - 主区占满剩余高度，地图卡与右侧栏等高（不再用固定宽高比撑高度）
+.monitor-content {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 400px;
+  gap: 16px;
+  padding: 16px 20px;
+  align-items: stretch;
+}
+
+.monitor-map-card {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--app-bg-card);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-lg);
+}
+
+.map-header {
+  display: flex;
+  flex: none;
+  min-height: 48px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--app-border-split);
+
+  .map-title {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: 10px;
+
+    h2 {
+      margin: 0;
+      color: var(--app-text);
+      font-size: 16px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    span {
+      color: var(--app-text-3);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+  }
+
+  .map-legend {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--app-text-2);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    b {
+      color: var(--app-text-3);
+      font-weight: 500;
+    }
+  }
+
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+  }
+
+  .map-fullscreen-btn {
+    flex: none;
+    margin-left: 4px;
+  }
+}
+
+.monitor-canvas {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 260px;
+  overflow: hidden;
+  background: var(--canvas-bg);
+
+  .pick-hint {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    // yzc - 只需盖在画布和坐标标签之上；不能用 9999，否则会压在新建任务弹窗和下拉框上面
+    z-index: 20;
+    max-width: calc(100% - 24px);
+    padding: 8px 16px;
+    overflow: hidden;
+    color: var(--app-text);
+    background: var(--app-bg-card);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    box-shadow: var(--app-shadow);
+    text-overflow: ellipsis;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+}
+
+.map-footer {
+  flex: none;
+  padding: 8px 18px;
+  color: var(--app-text-3);
+  font-size: 12px;
+  border-top: 1px solid var(--app-border-split);
+}
+
+// yzc - 只让地图卡片进入浏览器全屏，画布随全屏尺寸重新铺满
+.monitor-map-card:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  border: 0;
+  border-radius: 0;
+  background: var(--app-bg-card);
+
+  .monitor-canvas {
+    min-height: 0;
+  }
+}
+
+.monitor-aside {
+  display: flex;
+  flex: none;
+  width: 370px;
+  min-height: 0;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
+}
+
+.panel {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--app-bg-card);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-lg);
+}
+
+.panel-header {
+  display: flex;
+  flex: none;
+  min-height: 48px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--app-border-split);
+
+  h2 {
+    margin: 0;
+    overflow: hidden;
+    color: var(--app-text);
+    font-size: 16px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .panel-count {
+    margin-left: auto;
+    color: var(--app-text-3);
+    font-size: 13px;
+  }
+
+  .panel-close {
+    margin-left: auto;
+  }
+
+  .detail-state {
+    margin-left: auto;
+  }
+}
+
+.panel-body {
+  padding: 8px;
+}
+
+.vehicle-panel {
+  flex: 1 1 auto;
+  min-height: 160px;
+}
+
+.vehicle-list {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+
+.vehicle-item {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  grid-template-areas: "icon main side";
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--app-radius);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--app-bg-hover);
+  }
+
+  &.selected {
+    background: var(--app-primary-bg);
+    border-color: var(--app-primary-border);
+  }
+
+  .vehicle-icon {
+    grid-area: icon;
+    display: flex;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    color: var(--app-primary);
+    background: var(--app-primary-bg);
+    border-radius: 8px;
+  }
+
+  .vehicle-main {
+    grid-area: main;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .vehicle-no {
+    color: var(--app-text);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .vehicle-position {
+    overflow: hidden;
+    color: var(--app-text-3);
+    font-family: Consolas, 'Roboto Mono', monospace;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .vehicle-side {
+    grid-area: side;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+
+  .vehicle-state {
+    padding: 1px 8px;
+    color: var(--app-primary);
+    background: var(--app-bg);
+    border: 1px solid var(--app-primary-border);
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+  }
+
+  .vehicle-battery-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .vehicle-battery {
+    display: block;
+    width: 64px;
+    height: 6px;
+    overflow: hidden;
+    background: var(--app-bg);
+    border-radius: 3px;
+
+    >span {
+      display: block;
+      height: 100%;
+      background: var(--app-success);
+      border-radius: 3px;
+      transition: width .3s ease;
+    }
+  }
+
+  .vehicle-battery-text {
+    color: var(--app-text-3);
+    font-size: 12px;
+  }
+}
+
+.detail-panel {
+  flex: none;
+}
+
+.detail-highlight {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  padding: 14px 16px;
+  background: var(--app-bg);
+  border-bottom: 1px solid var(--app-border-split);
+
+  >div {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+
+    span {
+      color: var(--app-text-3);
+      font-size: 13px;
+    }
+
+    b {
+      overflow: hidden;
+      color: var(--app-text);
+      font-family: Consolas, 'Roboto Mono', monospace;
+      font-size: 17px;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--app-border-split);
+
+  .ant-btn {
+    margin: 0;
+  }
+}
+
+// yzc - 窄屏适配：右侧栏先收窄，再改为上下排列
+@media (max-width: 1366px) {
+  .monitor-aside {
+    width: 320px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .monitor-content {
+    flex: none;
+    flex-direction: column;
+  }
+
+  .monitor-map-card {
+    min-height: 420px;
+  }
+
+  .monitor-aside {
+    width: 100%;
+    overflow: visible;
+  }
+
+  .vehicle-list {
+    max-height: 260px;
+  }
+
+}

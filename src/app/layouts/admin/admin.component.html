@@ -1,0 +1,328 @@
+<div class="app-layout">
+  <nz-layout class="app-layout-inner">
+    <nz-sider
+      *ngIf="layout.media !== 'mobile'"
+      class="app-sider"
+      [nzWidth]="siderWidth"
+      [nzCollapsedWidth]="siderWidth"
+      [nzTrigger]="null"
+      (mouseenter)="siderHover = true"
+      (mouseleave)="siderHover = false">
+      <ng-container *ngTemplateOutlet="$nav"></ng-container>
+    </nz-sider>
+
+    <nz-layout class="app-main">
+      <nz-header class="app-header">
+        <div class="header-left">
+          <button
+            nz-button
+            nzType="text"
+            class="header-icon-btn"
+            *ngIf="layout.media !== 'mobile' && !layout.sidenavfold"
+            nz-tooltip
+            [nzTooltipTitle]="'layouts.admin.folded' | translate"
+            (click)="layout.sidenavfold = true">
+            <i nz-icon nzType="menu-fold"></i>
+          </button>
+          <button
+            nz-button
+            nzType="text"
+            class="header-icon-btn"
+            *ngIf="layout.media == 'mobile'"
+            nz-tooltip
+            [nzTooltipTitle]="'layouts.admin.folded' | translate"
+            (click)="layout.sidenavpos = 'start'; layout.sidenavopen = true">
+            <i nz-icon nzType="menu"></i>
+          </button>
+          <nz-breadcrumb class="header-breadcrumb">
+            <nz-breadcrumb-item *ngFor="let item of breadcrumbs">{{ item.header | translate }}</nz-breadcrumb-item>
+          </nz-breadcrumb>
+        </div>
+
+        <div class="header-actions">
+          <ng-container *ngIf="layout.media == 'mobile'; then $collapse else $expand"></ng-container>
+
+          <ng-template #$collapse>
+            <button
+              nz-button
+              nzType="text"
+              class="header-icon-btn"
+              nz-tooltip
+              [nzTooltipTitle]="'layouts.admin.message.tag' | translate"
+              (click)="messages.open()">
+              <nz-badge [nzCount]="messages.count" [nzShowZero]="false">
+                <i nz-icon nzType="mail"></i>
+              </nz-badge>
+            </button>
+            <button
+              nz-button
+              nzType="text"
+              class="header-icon-btn"
+              nz-tooltip
+              [nzTooltipTitle]="'layouts.admin.settings' | translate"
+              (click)="layout.sidenavpos = 'end'; layout.settingsopen = true">
+              <i nz-icon nzType="setting"></i>
+            </button>
+          </ng-template>
+
+          <ng-template #$expand>
+            <button
+              nz-button
+              nzType="text"
+              class="header-action-btn"
+              nz-dropdown
+              [nzDropdownMenu]="$language"
+              nzPlacement="bottomRight"
+              [nzTrigger]="'click'"
+              nz-tooltip
+              [nzTooltipTitle]="'layouts.admin.language' | translate">
+              <i nz-icon nzType="global"></i>
+              <span *ngIf="layout.media == 'monitor'">{{ languages | find: { lang: language } | field: 'desc' }}</span>
+            </button>
+            <nz-dropdown-menu #$language="nzDropdownMenu">
+              <ul nz-menu nzMode="vertical" class="header-menu">
+                <li nz-menu-item *ngFor="let item of languages" (click)="language = item.lang">
+                  <img class="flag" [src]="'assets/images/' + item.lang + '.svg'">
+                  <span>{{ item.desc }}</span>
+                </li>
+              </ul>
+            </nz-dropdown-menu>
+
+            <button
+              nz-button
+              nzType="text"
+              class="header-icon-btn"
+              *ngIf="layout.media == 'monitor' && layout.screenfull.isEnabled"
+              nz-tooltip
+              [nzTooltipTitle]="(layout.screenfull.isFullscreen ? 'layouts.admin.fullscreen_exit' : 'layouts.admin.fullscreen') | translate"
+              (click)="layout.screenfull.toggle()">
+              <i nz-icon [nzType]="layout.screenfull.isFullscreen ? 'fullscreen-exit' : 'fullscreen'"></i>
+            </button>
+
+            <button
+              nz-button
+              nzType="text"
+              class="header-icon-btn"
+              nz-dropdown
+              [nzDropdownMenu]="$theme"
+              nzPlacement="bottomRight"
+              [nzTrigger]="'click'"
+              nz-tooltip
+              [nzTooltipTitle]="'layouts.admin.theme' | translate">
+              <i nz-icon nzType="bg-colors"></i>
+            </button>
+            <nz-dropdown-menu #$theme="nzDropdownMenu">
+              <ul nz-menu nzMode="vertical" class="header-menu">
+                <li nz-menu-item *ngFor="let item of themes" [nzSelected]="item.theme == theme" (click)="theme = item.theme">
+                  <span class="theme-swatch" [ngStyle]="{ 'background-color': item.preview.bg, 'border-color': item.preview.accent }">
+                    <span class="theme-swatch-dot" [style.background-color]="item.preview.accent"></span>
+                  </span>
+                  <span>{{ item.desc | translate }}</span>
+                </li>
+              </ul>
+            </nz-dropdown-menu>
+
+            <button
+              nz-button
+              nzType="text"
+              class="header-icon-btn"
+              nz-dropdown
+              [nzDropdownMenu]="$message"
+              nzPlacement="bottomRight"
+              [nzTrigger]="'click'"
+              nz-tooltip
+              [nzTooltipTitle]="'layouts.admin.message.tag' | translate">
+              <nz-badge [nzCount]="messages.count" [nzShowZero]="false">
+                <i nz-icon nzType="mail"></i>
+              </nz-badge>
+            </button>
+            <nz-dropdown-menu #$message="nzDropdownMenu">
+              <div class="message-panel">
+                <div class="message-panel-header">{{ 'layouts.admin.message.title' | translate }}</div>
+                <button nz-button nzType="text" class="message-item" *ngFor="let item of messages.list" (click)="messages.open(item.id)">
+                  <img [src]="item.source.avatar || avatar">
+                  <div class="message-item-body">
+                    <p>{{ item.subject }}</p>
+                    <p class="message-time">{{ item.time | date:'M/d H:mm' }}</p>
+                  </div>
+                </button>
+                <div class="message-empty" *ngIf="messages.count == 0">{{ 'layouts.admin.message.empty' | translate }}</div>
+                <button nz-button nzType="text" class="message-more" (click)="messages.open()">{{ 'layouts.admin.message.more' | translate }}</button>
+              </div>
+            </nz-dropdown-menu>
+
+            <button
+              nz-button
+              nzType="text"
+              class="account-btn"
+              nz-dropdown
+              [nzDropdownMenu]="$profile"
+              nzPlacement="bottomRight"
+              [nzTrigger]="'click'"
+              nz-tooltip
+              [nzTooltipTitle]="account.name">
+              <span class="account-name" *ngIf="layout.media == 'monitor'">{{ account.name }}</span>
+              <img class="avatar" [src]="account.avatar">
+            </button>
+            <nz-dropdown-menu #$profile="nzDropdownMenu">
+              <ul nz-menu nzMode="vertical" class="header-menu">
+                <input #$avatar type="file" accept=".jpg,.jpeg,.png,.gif,.bmp,.tiff" hidden (change)="profile($event)">
+                <li nz-menu-item (click)="$avatar.click()">
+                  <i nz-icon nzType="user"></i>
+                  <span>{{ 'layouts.admin.profile' | translate }}</span>
+                </li>
+                <li nz-menu-item (click)="password()">
+                  <i nz-icon nzType="lock"></i>
+                  <span>{{ 'layouts.admin.password.title' | translate }}</span>
+                </li>
+                <li nz-menu-item (click)="logout()">
+                  <i nz-icon nzType="logout"></i>
+                  <span>{{ 'layouts.admin.logout' | translate }}</span>
+                </li>
+              </ul>
+            </nz-dropdown-menu>
+          </ng-template>
+        </div>
+      </nz-header>
+
+      <nz-content class="app-content">
+        <ng-progress #$progress [fixed]="false" [meteor]="false" [spinner]="false" [color]="null"></ng-progress>
+        <router-outlet></router-outlet>
+      </nz-content>
+    </nz-layout>
+  </nz-layout>
+
+  <nz-drawer
+    *ngIf="layout.media == 'mobile'"
+    class="nav-drawer"
+    [nzVisible]="layout.sidenavopen"
+    [nzPlacement]="'left'"
+    [nzWidth]="255"
+    [nzClosable]="false"
+    [nzBodyStyle]="{ padding: '0' }"
+    (nzOnClose)="layout.sidenavopen = false">
+    <ng-container *ngTemplateOutlet="$nav"></ng-container>
+  </nz-drawer>
+
+  <nz-drawer
+    *ngIf="layout.media == 'mobile'"
+    [nzVisible]="layout.settingsopen"
+    [nzPlacement]="'right'"
+    [nzWidth]="280"
+    [nzClosable]="true"
+    (nzOnClose)="layout.settingsopen = false">
+    <ng-container *ngTemplateOutlet="$settings"></ng-container>
+  </nz-drawer>
+</div>
+
+<!-- yzc - 菜单项必须写在 nz-menu 里面：拆成外部 ng-template 再插入时，模板按"定义位置"取依赖，拿不到 NzMenuService 会报 NullInjectorError；
+     子菜单用普通 ul；菜单最多三层，逐层展开不用递归 -->
+<ng-template #$menu let-items>
+  <ul nz-menu nzMode="inline" [nzInlineCollapsed]="collapsed" [nzTheme]="menuTheme" class="sider-menu-list">
+    <ng-container *ngFor="let item of items">
+      <ng-container *ngIf="item.media[layout.media]">
+        <li *ngIf="item.children" nz-submenu [nzOpen]="item.focus" [nzTitle]="$title" (nzOpenChange)="menuToggle(item, $event)">
+          <ng-template #$title>
+            <i nz-icon [nzType]="icon(item.icon)" *ngIf="item.level == 0"></i>
+            <span>{{ item.header | translate }}</span>
+          </ng-template>
+          <ul>
+            <ng-container *ngFor="let child of item.children">
+              <ng-container *ngIf="child.media[layout.media]">
+                <li *ngIf="child.children" nz-submenu [nzOpen]="child.focus" [nzTitle]="child.header | translate" (nzOpenChange)="menuToggle(child, $event)">
+                  <ul>
+                    <ng-container *ngFor="let leaf of child.children">
+                      <ng-container *ngIf="leaf.media[layout.media]">
+                        <li
+              nz-menu-item
+              [nzSelected]="leaf.active"
+              [routerLink]="[leaf.url]"
+              (click)="layout.media == 'mobile' && (layout.sidenavopen = false)">
+              <i nz-icon [nzType]="icon(leaf.icon)" *ngIf="leaf.level == 0"></i>
+              <span>{{ leaf.header | translate }}</span>
+            </li>
+                      </ng-container>
+                    </ng-container>
+                  </ul>
+                </li>
+                <ng-container *ngIf="!child.children">
+                  <li
+              nz-menu-item
+              [nzSelected]="child.active"
+              [routerLink]="[child.url]"
+              (click)="layout.media == 'mobile' && (layout.sidenavopen = false)">
+              <i nz-icon [nzType]="icon(child.icon)" *ngIf="child.level == 0"></i>
+              <span>{{ child.header | translate }}</span>
+            </li>
+                </ng-container>
+              </ng-container>
+            </ng-container>
+          </ul>
+        </li>
+        <ng-container *ngIf="!item.children">
+          <li
+              nz-menu-item
+              [nzSelected]="item.active"
+              [routerLink]="[item.url]"
+              (click)="layout.media == 'mobile' && (layout.sidenavopen = false)">
+              <i nz-icon [nzType]="icon(item.icon)" *ngIf="item.level == 0"></i>
+              <span>{{ item.header | translate }}</span>
+            </li>
+        </ng-container>
+      </ng-container>
+    </ng-container>
+  </ul>
+</ng-template>
+
+<ng-template #$nav>
+  <div class="sider-inner" [class.is-collapsed]="collapsed">
+    <div class="brand">
+      <ng-container [ngSwitch]="settings.appLogoMode">
+        <i *ngSwitchCase="'ico'" nz-icon [nzType]="icon(settings.appLogo)"></i>
+        <img *ngSwitchDefault [src]="'/assets/images/' + settings.appLogo">
+      </ng-container>
+      <span class="brand-name" *ngIf="!collapsed">{{ settings.appName | translate }}</span>
+      <button
+        nz-button
+        nzType="text"
+        class="brand-pin"
+        *ngIf="layout.sidenavfold && siderHover"
+        nz-tooltip
+        [nzTooltipTitle]="'layouts.admin.fixed' | translate"
+        (click)="layout.sidenavfold = false">
+        <i nz-icon nzType="menu-unfold"></i>
+      </button>
+    </div>
+    <div class="sider-menu">
+      <ng-container *ngFor="let group of groups">
+        <div class="menu-group-title" *ngIf="!collapsed">{{ 'layouts.admin.menu.' + group.key | translate }}</div>
+        <ng-container *ngTemplateOutlet="$menu; context: { $implicit: group.items }"></ng-container>
+      </ng-container>
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #$settings>
+  <div class="settings-panel">
+    <input #$avatarMobile type="file" accept=".jpg,.jpeg,.png,.gif,.bmp,.tiff" hidden (change)="profile($event)">
+    <button nz-button nzType="text" class="settings-avatar" (click)="$avatarMobile.click()">
+      <img class="avatar" [src]="account.avatar">
+    </button>
+    <h3>{{ account.name }}</h3>
+    <h4>{{ 'layouts.admin.language' | translate }}</h4>
+    <nz-radio-group [(ngModel)]="language" class="settings-radio">
+      <label nz-radio *ngFor="let item of languages" [nzValue]="item.lang">{{ item.desc }}</label>
+    </nz-radio-group>
+    <h4>{{ 'layouts.admin.theme' | translate }}</h4>
+    <div class="theme-swatches">
+      <button
+        *ngFor="let item of themes"
+        [ngStyle]="{ 'background-color': item.preview.bg, 'border-color': item.preview.accent }"
+        (click)="theme = item.theme">
+        <span class="theme-swatch-dot" [style.background-color]="item.preview.accent"></span>
+      </button>
+    </div>
+    <button nz-button class="settings-action" (click)="password()">{{ 'layouts.admin.password.title' | translate }}</button>
+    <button nz-button nzDanger class="settings-action" (click)="logout()">{{ 'layouts.admin.logout' | translate }}</button>
+  </div>
+</ng-template>

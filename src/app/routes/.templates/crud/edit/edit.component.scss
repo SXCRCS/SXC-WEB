@@ -1,0 +1,34 @@
+.crud-edit {
+  display: flex;
+  flex-direction: column;
+  min-width: 360px;
+  max-width: 640px;
+}
+
+.crud-edit-title {
+  padding: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.crud-edit-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.crud-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+:host ::ng-deep {
+  nz-input-number,
+  nz-select,
+  nz-date-picker {
+    width: 100%;
+  }
+}

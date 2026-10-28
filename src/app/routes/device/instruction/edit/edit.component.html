@@ -1,0 +1,62 @@
+<div class="edit-dialog">
+  <h2 class="edit-title">{{ 'routes.device.instruction.send' | translate }}</h2>
+  <form nz-form nzLayout="vertical" autocomplete="off" [formGroup]="form">
+    <nz-form-item>
+      <nz-form-label [nzRequired]="true">{{ 'routes.device.instruction.type' | translate }}</nz-form-label>
+      <nz-form-control>
+        <nz-select formControlName="type" nzShowSearch>
+          <nz-option-group *ngFor="let group of instruction" [nzLabel]="'routes.device.types.' + group.type + '.name' | translate">
+            <nz-option *ngFor="let item of group.items" [nzValue]="group.type + '.' + item" [nzLabel]="'routes.device.types.' + group.type + '.instructions.' + item | translate"></nz-option>
+          </nz-option-group>
+        </nz-select>
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item>
+      <nz-form-label [nzRequired]="true">{{ 'routes.device.instruction.device' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="device" [nzAutocomplete]="deviceAuto">
+        <nz-autocomplete #deviceAuto [nzDataSource]="device"></nz-autocomplete>
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item *ngIf="isFieldShow('forward')">
+      <nz-form-label>{{ 'routes.device.instruction.forward' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="forward" [nzAutocomplete]="forwardAuto">
+        <nz-autocomplete #forwardAuto [nzDataSource]="forward"></nz-autocomplete>
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item *ngIf="isFieldShow('original')">
+      <nz-form-label>{{ 'routes.device.instruction.original' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="original" [cleave]="{delimiter:'-',blocks:[2,2,2]}">
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item *ngIf="isFieldShow('destination')">
+      <nz-form-label>{{ 'routes.device.instruction.destination' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="destination" [cleave]="{delimiter:'-',blocks:[2,2,2]}">
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item>
+      <nz-form-label>{{ 'routes.device.instruction.barcode' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="barcode">
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item *ngIf="isFieldShow('status')">
+      <nz-form-label>{{ 'routes.device.instruction.step' | translate }}</nz-form-label>
+      <nz-form-control>
+        <nz-select formControlName="status">
+          <nz-option nzValue="1" [nzLabel]="'routes.device.types.rgv.steps.1' | translate"></nz-option>
+          <nz-option nzValue="2" [nzLabel]="'routes.device.types.rgv.steps.2' | translate"></nz-option>
+          <nz-option nzValue="3" [nzLabel]="'routes.device.types.rgv.steps.3' | translate"></nz-option>
+          <nz-option nzValue="4" [nzLabel]="'routes.device.types.rgv.steps.4' | translate"></nz-option>
+        </nz-select>
+      </nz-form-control>
+    </nz-form-item>
+  </form>
+  <div class="edit-actions">
+    <button nz-button nzType="primary" [disabled]="form.invalid" (click)="save()">{{ 'shared.dialog.ok' | translate | uppercase }}</button>
+    <button nz-button (click)="close()">{{ 'shared.dialog.cancel' | translate | uppercase }}</button>
+  </div>
+</div>

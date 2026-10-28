@@ -1,0 +1,35 @@
+.bin-dialog {
+  min-width: 360px;
+}
+
+.bin-dialog-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  line-height: 1.4;
+  margin: 0 0 16px;
+  color: var(--app-text);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.bin-id,
+.bin-barcode {
+  font: inherit;
+  font-weight: inherit;
+  color: inherit;
+}
+
+.bin-barcode {
+  margin-left: 3cm;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.bin-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}

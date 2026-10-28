@@ -1,0 +1,291 @@
+<div class="monitor-shell">
+  <header class="monitor-toolbar">
+    <div class="toolbar-heading">
+      <nz-select
+        class="scope-select"
+        [ngModel]="scope?.selected"
+        (ngModelChange)="scopeChanged($event)">
+        <nz-option
+          *ngFor="let item of scope?.items; let index = index"
+          [nzValue]="index"
+          [nzLabel]="item | translate"></nz-option>
+      </nz-select>
+    </div>
+
+    <nz-radio-group
+      class="layer-switch"
+      nzButtonStyle="solid"
+      [ngModel]="layer?.selected"
+      (ngModelChange)="layerChanged($event)">
+      <label nz-radio-button [nzValue]="-1">{{ 'routes.device.monitor.overview' | translate }}</label>
+      <label
+        nz-radio-button
+        *ngFor="let item of layer?.items; let index = index"
+        [nzValue]="index">{{ item | translate }}</label>
+    </nz-radio-group>
+
+    <div class="toolbar-right">
+      <nz-input-group class="search-input" [nzSuffix]="$searchSuffix" nzSearch>
+        <input
+          nz-input
+          [(ngModel)]="searchValue"
+          [placeholder]="'routes.device.monitor.search' | translate"
+          (keydown.enter)="searchDevice()">
+      </nz-input-group>
+      <ng-template #$searchSuffix>
+        <button nz-button nzType="text" (click)="searchDevice()">
+          <i nz-icon nzType="search"></i>
+        </button>
+      </ng-template>
+
+      <div class="toolbar-actions">
+        <button
+          nz-button
+          [nzType]="pickMode ? 'primary' : 'default'"
+          *ngIf="canPickTask && layer?.selected >= 0"
+          (click)="togglePickTaskMode()">
+          <i nz-icon nzType="select"></i>
+          <span>{{ (pickMode ? 'routes.device.monitor.pickTaskCancel' : 'routes.device.monitor.pickTask') | translate }}</span>
+        </button>
+
+        <button
+          nz-button
+          nz-tooltip
+          [nzTooltipTitle]="forbiddenTooltip | translate"
+          (click)="forbid(!forbidden)">
+          <i nz-icon [nzType]="forbidden ? 'play-circle' : 'stop'"></i>
+        </button>
+
+        <button
+          nz-button
+          nz-tooltip
+          [nzTooltipTitle]="'routes.device.monitor.error' | translate"
+          (click)="error()">
+          <i nz-icon nzType="warning"></i>
+        </button>
+
+        <button
+          nz-button
+          nz-tooltip
+          [nzTooltipTitle]="(isFullscreen ? 'layouts.admin.fullscreen_exit' : 'layouts.admin.fullscreen') | translate"
+          (click)="toggleFullscreen()">
+          <i nz-icon [nzType]="isFullscreen ? 'fullscreen-exit' : 'fullscreen'"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="monitor-metrics" aria-label="metrics">
+    <article class="metric metric--online">
+      <div class="metric-head">
+        <i nz-icon nzType="car"></i>
+        <span>{{ 'routes.device.monitor.dashboard.online' | translate }}</span>
+      </div>
+      <div class="metric-value">
+        {{ metrics.online }}<small>/ {{ onlineTotal }} {{ 'routes.device.monitor.dashboard.unitVehicle' | translate }}</small>
+      </div>
+      <div class="metric-track">
+        <span [style.width.%]="onlineTotal ? metrics.online / onlineTotal * 100 : 0"></span>
+      </div>
+    </article>
+
+    <article class="metric metric--running">
+      <div class="metric-head">
+        <i nz-icon nzType="play-circle"></i>
+        <span>{{ 'routes.device.monitor.dashboard.running' | translate }}</span>
+      </div>
+      <div class="metric-value">
+        {{ metrics.running }}<small>{{ 'routes.device.monitor.dashboard.unitVehicle' | translate }}</small>
+      </div>
+      <div class="metric-sub">
+        {{ 'routes.device.monitor.states.idle' | translate }} {{ stateCount('idle') }} ·
+        {{ 'routes.device.monitor.states.charging' | translate }} {{ stateCount('charging') }} ·
+        {{ 'routes.device.monitor.states.hand' | translate }} {{ stateCount('hand') }}
+      </div>
+    </article>
+
+    <article class="metric metric--battery">
+      <div class="metric-head">
+        <i nz-icon nzType="thunderbolt"></i>
+        <span>{{ 'routes.device.monitor.dashboard.battery' | translate }}</span>
+      </div>
+      <div class="metric-value">
+        {{ metrics.battery }}<small>%</small>
+      </div>
+      <div class="metric-track metric-track--success">
+        <span [style.width.%]="metrics.battery"></span>
+      </div>
+    </article>
+
+    <article class="metric metric--tasks">
+      <div class="metric-head">
+        <i nz-icon nzType="ordered-list"></i>
+        <span>{{ 'routes.device.monitor.dashboard.tasks' | translate }}</span>
+      </div>
+      <div class="metric-value">
+        {{ metrics.tasks }}<small>{{ 'routes.device.monitor.dashboard.unitTask' | translate }}</small>
+      </div>
+      <div class="metric-sub">{{ taskTypeSummary }}</div>
+    </article>
+
+    <article class="metric metric--errors">
+      <div class="metric-head">
+        <i nz-icon nzType="alert"></i>
+        <span>{{ 'routes.device.monitor.dashboard.errors' | translate }}</span>
+      </div>
+      <div class="metric-value">
+        {{ metrics.errors }}<small>{{ 'routes.device.monitor.dashboard.unitError' | translate }}</small>
+      </div>
+      <div class="metric-sub">
+        {{ (metrics.errors ? 'routes.device.monitor.dashboard.errors' : 'routes.device.monitor.dashboard.allNormal') | translate }}
+      </div>
+    </article>
+  </section>
+
+  <div class="monitor-content">
+    <section class="monitor-map-card" #$mapCard>
+      <header class="map-header">
+        <div class="map-title">
+          <h2>{{ layerTitle | translate }}</h2>
+          <span>{{ onlineTotal }} {{ 'routes.device.monitor.dashboard.unitVehicle' | translate }}</span>
+        </div>
+        <ul class="map-legend">
+          <li *ngFor="let item of legendItems; trackBy: trackByKey">
+            <span class="legend-dot" [style.backgroundColor]="item.color"></span>
+            <span>{{ item.name | translate }}</span>
+            <b>{{ item.count }}</b>
+          </li>
+        </ul>
+        <button
+          nz-button
+          nzSize="small"
+          class="map-fullscreen-btn"
+          [nz-tooltip]="(isMapFullscreen ? 'layouts.admin.fullscreen_exit' : 'routes.device.monitor.dashboard.fullscreen3d') | translate"
+          (click)="toggle3DFullscreen()">
+          <i nz-icon [nzType]="isMapFullscreen ? 'fullscreen-exit' : 'expand'"></i>
+          <span>3D</span>
+        </button>
+      </header>
+
+      <div class="monitor-canvas" #$canvas>
+        <div class="pick-hint" *ngIf="pickMode && pickHint">{{ pickHint }}</div>
+      </div>
+
+      <footer class="map-footer">
+        {{ 'routes.device.monitor.dashboard.viewHint' | translate }}
+      </footer>
+    </section>
+
+    <aside class="monitor-aside">
+      <section class="panel vehicle-panel">
+        <header class="panel-header">
+          <h2>{{ 'routes.device.monitor.dashboard.vehicles' | translate }}</h2>
+          <span class="panel-count">{{ vehicles.length }}</span>
+        </header>
+        <div class="panel-body vehicle-list">
+          <button
+            class="vehicle-item"
+            *ngFor="let item of vehicles; trackBy: trackById"
+            [class.selected]="device?.id === item.id"
+            (click)="detail(vehicleDetail(item.id))">
+            <span class="vehicle-icon"><i nz-icon nzType="car"></i></span>
+            <span class="vehicle-main">
+              <span class="vehicle-no">{{ item.id }}</span>
+              <span class="vehicle-position">{{ vehiclePosition(item.id) }}</span>
+            </span>
+            <span class="vehicle-side">
+              <span
+                class="vehicle-state"
+                [style.color]="vehicleStateColor(item.id)"
+                [style.borderColor]="vehicleStateColor(item.id)">
+                {{ vehicleStateLabel(item.id) | translate }}
+              </span>
+              <span class="vehicle-battery-row">
+                <span class="vehicle-battery"><span [style.width.%]="vehicleBattery(item.id)"></span></span>
+                <span class="vehicle-battery-text">{{ vehicleBatteryText(item.id) }}</span>
+              </span>
+            </span>
+          </button>
+          <nz-empty *ngIf="!vehicles.length"></nz-empty>
+        </div>
+      </section>
+
+      <section class="panel detail-panel" *ngIf="device">
+        <header class="panel-header">
+          <h2>{{ device?.id }} 号车</h2>
+          <span
+            class="vehicle-state detail-state"
+            [style.color]="vehicleStateColor(device?.id)"
+            [style.borderColor]="vehicleStateColor(device?.id)">
+            {{ vehicleStateLabel(device?.id) | translate }}
+          </span>
+          <button nz-button nzType="text" class="panel-close" (click)="detail(null)">
+            <i nz-icon nzType="close"></i>
+          </button>
+        </header>
+
+        <div class="detail-highlight">
+          <div>
+            <span>{{ 'routes.device.vehicle.vehicles.currentCell' | translate }}</span>
+            <b>{{ vehicleCurrentCell(device?.id) }}</b>
+          </div>
+          <div>
+            <span>{{ 'routes.device.vehicle.vehicles.realCell' | translate }}</span>
+            <b>{{ vehiclePlcCell(device?.id) }}</b>
+          </div>
+          <div>
+            <span>{{ 'routes.device.vehicle.vehicles.battey' | translate }}</span>
+            <b>{{ vehicleBatteryText(device?.id) }}</b>
+          </div>
+          <div>
+            <span>{{ 'routes.device.vehicle.vehicles.taskNo' | translate }}</span>
+            <b>{{ device?.data?.instruction || '--' }}</b>
+          </div>
+        </div>
+
+        <div class="detail-actions">
+          <button nz-button nzSize="small" *ngIf="device?.data.enabled === false" (click)="command('enable')">
+            <i nz-icon nzType="unlock"></i>
+            <span>{{ 'routes.device.monitor.enable' | translate }}</span>
+          </button>
+          <button nz-button nzSize="small" *ngIf="device?.data.enabled" (click)="command('refresh')">
+            <i nz-icon nzType="reload"></i>
+            <span>{{ 'routes.device.monitor.refresh' | translate }}</span>
+          </button>
+          <button nz-button nzSize="small" *ngIf="device?.data.enabled" (click)="command('reset')">
+            <i nz-icon nzType="undo"></i>
+            <span>{{ 'routes.device.monitor.reset' | translate }}</span>
+          </button>
+          <button
+            nz-button
+            nzSize="small"
+            *ngIf="device?.data.enabled"
+            [disabled]="device?.data.state !== 'finished'"
+            (click)="command('acknowledge')">
+            <i nz-icon nzType="check-square"></i>
+            <span>{{ 'routes.device.monitor.ack' | translate }}</span>
+          </button>
+          <button nz-button nzSize="small" nz-dropdown [nzDropdownMenu]="$command" *ngIf="device?.data.enabled">
+            <i nz-icon nzType="more"></i>
+            <span>{{ 'routes.device.monitor.more' | translate }}</span>
+          </button>
+          <nz-dropdown-menu #$command="nzDropdownMenu">
+            <ul nz-menu nzMode="vertical">
+              <li nz-menu-item (click)="instruct()">{{ 'routes.device.monitor.manual' | translate }}</li>
+              <li nz-menu-item (click)="command('disable')">{{ 'routes.device.monitor.disable' | translate }}</li>
+            </ul>
+          </nz-dropdown-menu>
+          <button
+            nz-button
+            nzSize="small"
+            *ngIf="canVehicleController && device?.type === 'rgv' && device?.data.enabled"
+            (click)="openVehicleController()">
+            <i nz-icon nzType="control"></i>
+            <span>{{ 'vehicleController.title' | translate }}</span>
+          </button>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+</div>

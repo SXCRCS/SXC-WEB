@@ -1,0 +1,293 @@
+/* add for KUn */
+$card-cyan: #00e5ff;
+$card-cyan-dim: rgba(0, 229, 255, 0.35);
+$card-cyan-glow: rgba(0, 229, 255, 0.55);
+$card-bg: linear-gradient(135deg, #1a2a3a 0%, #0d1824 50%, #162636 100%);
+
+.card-login {
+  position: relative;
+  text-align: center;
+  padding: 16px 0 8px;
+  user-select: none;
+
+  .card-login-stage {
+    position: relative;
+    width: 220px;
+    height: 220px;
+    margin: 0 auto 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pulse-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid $card-cyan-dim;
+    animation: pulse-expand 3s ease-out infinite;
+
+    &.ring-1 {
+      width: 140px;
+      height: 140px;
+      animation-delay: 0s;
+    }
+
+    &.ring-2 {
+      width: 140px;
+      height: 140px;
+      animation-delay: 1s;
+    }
+
+    &.ring-3 {
+      width: 140px;
+      height: 140px;
+      animation-delay: 2s;
+    }
+  }
+
+  .card-visual {
+    position: relative;
+    width: 168px;
+    height: 106px;
+    border-radius: 12px;
+    background: $card-bg;
+    border: 1px solid rgba(0, 229, 255, 0.45);
+    box-shadow:
+      0 0 20px rgba(0, 229, 255, 0.15),
+      0 8px 32px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    animation: card-float 3s ease-in-out infinite;
+    z-index: 2;
+
+    .card-glow {
+      position: absolute;
+      inset: -1px;
+      border-radius: 12px;
+      background: linear-gradient(
+        120deg,
+        transparent 30%,
+        rgba(0, 229, 255, 0.12) 50%,
+        transparent 70%
+      );
+      background-size: 200% 100%;
+      animation: shimmer 2.5s linear infinite;
+    }
+
+    .card-chip {
+      position: absolute;
+      top: 22px;
+      left: 18px;
+      width: 32px;
+      height: 24px;
+      border-radius: 4px;
+      background: linear-gradient(145deg, #d4a843 0%, #b8862e 100%);
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.3);
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset: 4px;
+        border: 1px solid rgba(0, 0, 0, 0.2);
+        border-radius: 2px;
+      }
+    }
+
+    .card-stripe {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 28px;
+      background: linear-gradient(90deg, rgba(0, 229, 255, 0.08), rgba(0, 229, 255, 0.22), rgba(0, 229, 255, 0.08));
+    }
+
+    .card-nfc {
+      position: absolute;
+      top: 18px;
+      right: 16px;
+      color: $card-cyan;
+      filter: drop-shadow(0 0 6px $card-cyan-glow);
+      animation: nfc-pulse 2s ease-in-out infinite;
+
+      .anticon {
+        font-size: 28px;
+        width: 28px;
+        height: 28px;
+      }
+    }
+
+    .scan-beam {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, $card-cyan, transparent);
+      box-shadow: 0 0 12px $card-cyan-glow, 0 0 24px $card-cyan-dim;
+      animation: scan-sweep 2.2s ease-in-out infinite;
+      z-index: 3;
+    }
+  }
+
+  .card-login-text {
+    .hint-primary {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 500;
+      letter-spacing: 2px;
+      color: var(--app-text);
+    }
+
+    .hint-secondary {
+      margin: 8px 0 0;
+      font-size: 13px;
+      letter-spacing: 1px;
+      color: var(--app-text-3);
+    }
+  }
+
+  .scan-dots {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 18px;
+
+    span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: $card-cyan;
+      box-shadow: 0 0 8px $card-cyan-glow;
+      animation: dot-bounce 1.4s ease-in-out infinite;
+
+      &:nth-child(2) {
+        animation-delay: 0.2s;
+      }
+
+      &:nth-child(3) {
+        animation-delay: 0.4s;
+      }
+    }
+  }
+
+  &.is-loading {
+    .card-visual {
+      animation: card-float 1.2s ease-in-out infinite;
+      border-color: rgba(0, 229, 255, 0.8);
+      box-shadow:
+        0 0 30px rgba(0, 229, 255, 0.35),
+        0 8px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .scan-beam {
+      animation: scan-sweep 0.8s ease-in-out infinite;
+    }
+
+    .pulse-ring {
+      animation-duration: 1.5s;
+      border-color: rgba(0, 229, 255, 0.6);
+    }
+
+    .hint-primary {
+      animation: text-glow 1s ease-in-out infinite alternate;
+    }
+  }
+
+  .card-login-input {
+    position: fixed;
+    left: -9999px;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+  }
+}
+
+@keyframes pulse-expand {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.7;
+  }
+
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+@keyframes card-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes scan-sweep {
+  0% {
+    top: 8%;
+    opacity: 0;
+  }
+
+  10% {
+    opacity: 1;
+  }
+
+  90% {
+    opacity: 1;
+  }
+
+  100% {
+    top: 92%;
+    opacity: 0;
+  }
+}
+
+@keyframes nfc-pulse {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes dot-bounce {
+  0%,
+  80%,
+  100% {
+    transform: scale(0.6);
+    opacity: 0.4;
+  }
+
+  40% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes text-glow {
+  from {
+    text-shadow: 0 0 12px rgba(0, 229, 255, 0.2);
+  }
+
+  to {
+    text-shadow: 0 0 24px rgba(0, 229, 255, 0.6);
+  }
+}

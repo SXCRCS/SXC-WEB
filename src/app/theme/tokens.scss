@@ -1,0 +1,222 @@
+// =====================================================================
+// 颜色变量（设计令牌）
+// - 三套主题：.theme-light（浅色）/ .theme-dark（深色）/ .theme-green（白绿）
+// - 主题类加在 <body>（AppComponent）和登录页 .app-layout 上，浮层（cdk-overlay）也在 body 里，同样生效
+// - 自写样式只用这些变量，不要再写死颜色；新增变量三套主题都要补
+// - NG-ZORRO 的主题 css 由 _Claude辅助/scripts/build-nz-themes.js 编译，主色要与这里一致
+// =====================================================================
+
+.theme-light {
+  // 基础
+  --app-bg: #f5f5f5; // 页面底色
+  --app-bg-card: #ffffff; // 卡片/面板
+  --app-bg-elevated: #ffffff; // 弹窗/下拉等浮层
+  --app-bg-hover: rgba(0, 0, 0, .04); // 行/项悬停
+  --app-bg-header: #ffffff; // 顶栏
+  --app-bg-table-header: #fafafa; // 表头
+  --app-border: #d9d9d9; // 控件边框
+  --app-border-split: #f0f0f0; // 分割线
+  --app-text: #1f1f1f; // 主文字
+  --app-text-2: #595959; // 次要文字
+  --app-text-3: #8c8c8c; // 辅助文字/说明
+  --app-text-disabled: #bfbfbf;
+  --app-shadow: 0 1px 2px rgba(0, 0, 0, .03), 0 1px 6px -1px rgba(0, 0, 0, .02), 0 2px 4px rgba(0, 0, 0, .02);
+  --app-radius: 6px; // 控件圆角
+  --app-radius-lg: 8px; // 卡片圆角
+  --app-scrollbar: #bfbfbf;
+  --app-scrollbar-hover: #8c8c8c;
+  --app-scrollbar-track-hover: #f0f0f0;
+
+  // 品牌色与语义色
+  --app-primary: #1677ff;
+  --app-primary-hover: #4096ff;
+  --app-primary-active: #0958d9;
+  --app-primary-bg: #e6f4ff; // 主色浅底（选中行、标签）
+  --app-primary-border: #91caff;
+  --app-link: #1677ff;
+  --app-success: #52c41a;
+  --app-warning: #faad14;
+  --app-error: #ff4d4f;
+  --app-warning-bg: #fffbe6;
+  --app-error-bg: #fff2f0;
+  --app-success-bg: #f6ffed;
+  --app-info: #1677ff;
+  --app-purple: #722ed1;
+  --app-cyan: #13a8a8;
+  --app-orange: #fa8c16;
+
+  // 侧栏（深蓝底）
+  --app-sider-bg: #001529;
+  --app-sider-header-bg: #001529;
+  --app-sider-border: #001529;
+  --app-sider-text: #a6adb4;
+  --app-sider-text-active: #ffffff;
+  --app-sider-group: #8c96a0; // 分组标题
+  --app-sider-item-hover-bg: rgba(255, 255, 255, .06);
+  --app-sider-item-active-bg: #1677ff;
+
+  // 监控画布（阶段 4 使用）
+  --canvas-bg: #f5f5f5;
+  --canvas-ground: #e8e8e8; // 地面/货架底
+  --canvas-infra: #808080;
+  --canvas-edge: #d9d9d9;
+  --canvas-line: #999999; // 轨道线
+  --canvas-font: #1f1f1f;
+  --canvas-axis: #8c8c8c; // 坐标字
+  --canvas-tooltip-bg: rgba(0, 0, 0, .75);
+  --canvas-tooltip-text: #ffffff;
+  --canvas-laser: #ff4d4f;
+
+  // 设备状态色（阶段 4 使用）
+  --state-loaded: #faad14;
+  --state-idle: #1677ff;
+  --state-running: #52c41a;
+  --state-charging: #722ed1;
+  --state-hand: #fa8c16;
+  --state-finished: #13a8a8;
+  --state-error: #ff4d4f;
+  --state-offline: #8c8c8c;
+  --state-disabled: #d9d9d9;
+}
+
+.theme-dark {
+  --app-bg: #0b1016;
+  --app-bg-card: #121a23;
+  --app-bg-elevated: #1a2430;
+  --app-bg-hover: #16202b;
+  --app-bg-header: #121a23;
+  --app-bg-table-header: #16202b;
+  --app-border: #2b3a4b;
+  --app-border-split: #1f2a36;
+  --app-text: #e6edf3;
+  --app-text-2: #c3cfdd;
+  --app-text-3: #8b9bb0;
+  --app-text-disabled: #5b6b7f;
+  --app-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 2px 8px rgba(0, 0, 0, .25);
+  --app-radius: 6px;
+  --app-radius-lg: 8px;
+  --app-scrollbar: #2b3a4b;
+  --app-scrollbar-hover: #5b6b7f;
+  --app-scrollbar-track-hover: #16202b;
+
+  --app-primary: #1668dc;
+  --app-primary-hover: #4096ff;
+  --app-primary-active: #1554ad;
+  --app-primary-bg: #111d2c;
+  --app-primary-border: #15325b;
+  --app-link: #69b1ff;
+  --app-success: #52c41a;
+  --app-warning: #d89614;
+  --app-error: #ff4d4f;
+  --app-warning-bg: #2b2111;
+  --app-error-bg: #2a1215;
+  --app-success-bg: #162312;
+  --app-info: #1668dc;
+  --app-purple: #9254de;
+  --app-cyan: #13a8a8;
+  --app-orange: #fa8c16;
+
+  --app-sider-bg: #0f161e;
+  --app-sider-header-bg: #0f161e;
+  --app-sider-border: #1f2a36;
+  --app-sider-text: #a7b4c6;
+  --app-sider-text-active: #ffffff;
+  --app-sider-group: #8b9bb0;
+  --app-sider-item-hover-bg: #16202b;
+  --app-sider-item-active-bg: #1668dc;
+
+  // yzc - 深色画布：背景/货格略提亮；设备色取清晰但柔和的亮色（接近浅色主题观感），刺眼主要靠调低光照解决
+  --canvas-bg: #111821;
+  --canvas-ground: #1a2430;
+  --canvas-infra: #4a5e74;
+  --canvas-edge: #4a5d73; // yzc - 深色下描边比背景亮一档，避免在亮色设备上压出黑框
+  --canvas-line: #5b6b7f;
+  --canvas-font: #e6edf3;
+  --canvas-axis: #8b9bb0;
+  --canvas-tooltip-bg: rgba(26, 36, 48, .95);
+  --canvas-tooltip-text: #e6edf3;
+  --canvas-laser: #e5605c;
+  --canvas-light-ambient: .8;
+  --canvas-light-point: .3;
+
+  // yzc - 深色主题设备色：比浅色主题略柔和的亮色，不发灰也不刺眼；色相与浅色主题一致，图例含义不变
+  --state-loaded: #d9a441;
+  --state-idle: #4a8fe0;
+  --state-running: #5fb03f;
+  --state-charging: #8f6fd6;
+  --state-hand: #e09a4a;
+  --state-finished: #33a6a6;
+  --state-error: #e5605c;
+  --state-offline: #7a8899;
+  --state-disabled: #2b3a4b;
+}
+
+.theme-green {
+  --app-bg: #f6faf8;
+  --app-bg-card: #ffffff;
+  --app-bg-elevated: #ffffff;
+  --app-bg-hover: rgba(0, 167, 111, .06);
+  --app-bg-header: #ffffff;
+  --app-bg-table-header: #f3f8f5;
+  --app-border: #d9e3dd;
+  --app-border-split: #edf2ef;
+  --app-text: #1f2a24;
+  --app-text-2: #56635b;
+  --app-text-3: #8a968f;
+  --app-text-disabled: #bfc8c3;
+  --app-shadow: 0 1px 2px rgba(0, 40, 20, .04), 0 2px 6px rgba(0, 40, 20, .04);
+  --app-radius: 6px;
+  --app-radius-lg: 8px;
+  --app-scrollbar: #c5d3cb;
+  --app-scrollbar-hover: #8a968f;
+  --app-scrollbar-track-hover: #edf2ef;
+
+  // yzc 白绿主色 #00a76f（2026-10-24 用户确认）
+  --app-primary: #00a76f;
+  --app-primary-hover: #1db37c;
+  --app-primary-active: #008059;
+  --app-primary-bg: #e6f6ef;
+  --app-primary-border: #8bd9b4;
+  --app-link: #00a76f;
+  --app-success: #52c41a;
+  --app-warning: #faad14;
+  --app-error: #ff4d4f;
+  --app-warning-bg: #fffbe6;
+  --app-error-bg: #fff2f0;
+  --app-success-bg: #f6ffed;
+  --app-info: #1677ff;
+  --app-purple: #722ed1;
+  --app-cyan: #13a8a8;
+  --app-orange: #fa8c16;
+
+  // 侧栏（白底 + 绿色选中）
+  --app-sider-bg: #ffffff;
+  --app-sider-header-bg: #ffffff;
+  --app-sider-border: #edf2ef;
+  --app-sider-text: #56635b;
+  --app-sider-text-active: #00a76f;
+  --app-sider-group: #8a968f;
+  --app-sider-item-hover-bg: rgba(0, 167, 111, .06);
+  --app-sider-item-active-bg: #e6f6ef;
+
+  --canvas-bg: #f6faf8;
+  --canvas-ground: #e6efe9;
+  --canvas-infra: #8a968f;
+  --canvas-edge: #d9e3dd;
+  --canvas-line: #9aa8a0;
+  --canvas-font: #1f2a24;
+  --canvas-axis: #8a968f;
+  --canvas-tooltip-bg: rgba(31, 42, 36, .85);
+  --canvas-tooltip-text: #ffffff;
+  --canvas-laser: #ff4d4f;
+
+  --state-loaded: #faad14;
+  --state-idle: #1677ff;
+  --state-running: #00a76f;
+  --state-charging: #722ed1;
+  --state-hand: #fa8c16;
+  --state-finished: #13a8a8;
+  --state-error: #ff4d4f;
+  --state-offline: #8a968f;
+  --state-disabled: #d9e3dd;
+}

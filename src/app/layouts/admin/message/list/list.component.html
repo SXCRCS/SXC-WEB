@@ -1,0 +1,152 @@
+<nz-drawer
+  [nzVisible]="filterOpen"
+  [nzPlacement]="'right'"
+  [nzWidth]="320"
+  [nzClosable]="true"
+  [nzTitle]="'shared.operation.filter' | translate"
+  (nzOnClose)="filterOpen = false">
+  <div class="filter-panel">
+    <form nz-form nzLayout="vertical" [formGroup]="filter" class="filter-form">
+      <nz-form-item>
+        <nz-form-label>{{ 'layouts.admin.message.subject' | translate }}</nz-form-label>
+        <nz-form-control>
+          <input nz-input formControlName="subject">
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label>{{ 'layouts.admin.message.source' | translate }}</nz-form-label>
+        <nz-form-control>
+          <input nz-input formControlName="source">
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label>{{ 'layouts.admin.message.time' | translate }}</nz-form-label>
+        <nz-form-control>
+          <nz-range-picker [ngModel]="range" (ngModelChange)="rangeChange($event)" [ngModelOptions]="{standalone: true}"></nz-range-picker>
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label>{{ 'layouts.admin.message.flag' | translate }}</nz-form-label>
+        <nz-form-control>
+          <nz-select formControlName="flag" nzAllowClear [nzPlaceHolder]="'layouts.admin.message.flag' | translate">
+            <nz-option [nzValue]="false" [nzLabel]="'layouts.admin.message.unread' | translate"></nz-option>
+            <nz-option [nzValue]="true" [nzLabel]="'layouts.admin.message.read' | translate"></nz-option>
+          </nz-select>
+        </nz-form-control>
+      </nz-form-item>
+    </form>
+    <div class="filter-actions">
+      <button nz-button nzType="primary" (click)="search(); filterOpen = false">{{ 'shared.operation.filter' | translate | uppercase }}</button>
+      <button nz-button (click)="reset(); filterOpen = false">{{ 'shared.operation.reset' | translate | uppercase }}</button>
+    </div>
+  </div>
+</nz-drawer>
+
+<div class="message-list">
+  <div class="list-toolbar" *ngIf="selection.hasValue(); else $toolbar">
+    <span class="selected-count">{{ 'shared.data.selected' | translate : { len: selection.selected.length } }}</span>
+    <button
+      nz-button
+      nzType="text"
+      class="toolbar-icon"
+      nz-tooltip
+      [nzTooltipTitle]="('layouts.admin.message.markas' | translate) + ('layouts.admin.message.read' | translate | lowercase)"
+      (click)="mark(true)">
+      <i nz-icon nzType="mail"></i>
+    </button>
+    <button
+      nz-button
+      nzType="text"
+      class="toolbar-icon"
+      nz-tooltip
+      [nzTooltipTitle]="('layouts.admin.message.markas' | translate) + ('layouts.admin.message.unread' | translate | lowercase)"
+      (click)="mark(false)">
+      <i nz-icon nzType="inbox"></i>
+    </button>
+    <button
+      nz-button
+      nzType="text"
+      class="toolbar-icon"
+      nz-tooltip
+      [nzTooltipTitle]="'shared.operation.deletes' | translate"
+      (click)="delete()">
+      <i nz-icon nzType="delete"></i>
+    </button>
+  </div>
+
+  <ng-template #$toolbar>
+    <div class="list-toolbar">
+      <button nz-button nzType="text" (click)="refresh()">
+        <i nz-icon nzType="reload"></i>{{ 'layouts.admin.message.receive' | translate | uppercase }}
+      </button>
+      <span class="spacer"></span>
+      <button
+        nz-button
+        nzType="text"
+        class="toolbar-icon"
+        nz-tooltip
+        [nzTooltipTitle]="'shared.operation.dyeing' | translate"
+        [class.active]="colorful"
+        (click)="colorful = !colorful">
+        <i nz-icon nzType="bg-colors"></i>
+      </button>
+      <button
+        nz-button
+        nzType="text"
+        class="toolbar-icon"
+        nz-tooltip
+        [nzTooltipTitle]="'shared.operation.filter' | translate"
+        (click)="filterOpen = true">
+        <i nz-icon nzType="filter"></i>
+      </button>
+    </div>
+  </ng-template>
+
+  <div class="list-table">
+    <nz-table
+      #table
+      [nzData]="rows"
+      [nzLoading]="loading"
+      [nzFrontPagination]="false"
+      [nzShowPagination]="false"
+      [nzSize]="'small'"
+      [nzBordered]="false"
+      [nzNoResult]="noData">
+      <thead>
+        <tr>
+          <th nzWidth="48px">
+            <label nz-checkbox [ngModel]="allChecked" [nzIndeterminate]="indeterminate" (ngModelChange)="selectAll($event)"></label>
+          </th>
+          <th>{{ 'layouts.admin.message.subject' | translate }}</th>
+          <th nzWidth="180px">{{ 'layouts.admin.message.time' | translate }}</th>
+          <th nzWidth="220px">{{ 'layouts.admin.message.source' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of rows" [class.bold]="!row.flag" [class.colorful]="colorful && !row.flag">
+          <td>
+            <label nz-checkbox [ngModel]="selection.isSelected(row)" (ngModelChange)="selection.toggle(row)"></label>
+          </td>
+          <td><a (click)="read(row.id)">{{ row.subject }}</a></td>
+          <td>{{ row.time | date:'yyyy-MM-dd HH:mm' }}</td>
+          <td>
+            <div class="wrapper">
+              <img [src]="row.source.avatar || avatar">
+              <span>{{ row.source.name }}</span>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </nz-table>
+    <ng-template #noData><span class="no-data">{{ 'shared.data.empty' | translate }}</span></ng-template>
+  </div>
+
+  <div class="list-footer">
+    <nz-pagination
+      [nzPageIndex]="pageIndex + 1"
+      [nzPageSize]="pageSize"
+      [nzTotal]="total"
+      [nzShowSizeChanger]="false"
+      (nzPageIndexChange)="pageChange($event)"></nz-pagination>
+  </div>
+</div>

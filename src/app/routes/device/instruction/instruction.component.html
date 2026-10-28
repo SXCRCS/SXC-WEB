@@ -1,0 +1,72 @@
+<crud-template #$crud [selectable]="false" [addable]="false" [editable]="false" [deletable]="false" [row-class]="dyeing"
+  [defination]="defination" [api]="api" [convertor]="convertor" [toolbar-buttons-template]="$add" [toolbar-icons-template]="$dyeing" [row-operation-template]="$operation">
+  <!--状态列-->
+  <ng-template #$state let-row>
+    <ng-container [ngSwitch]="row.state">
+      <i *ngSwitchCase="'Ready'" nz-icon nzType="swap" class="app-foreground-secondary" nz-tooltip [nzTooltipTitle]="('routes.device.instruction.state.ready' | translate) + (row.error ? '：' + (row.error | translate) : '')"></i>
+      <span *ngSwitchCase="'ReadyAm'" class="state-icon-with-duration" nz-tooltip [nzTooltipTitle]="('routes.device.instruction.state.readyAm' | translate) + (formatStateDuration(row) ? '：' + formatStateDuration(row) : '')">
+        <i nz-icon nzType="swap" class="app-foreground-secondary"></i>
+        <span class="state-duration">{{ formatStateDuration(row) }}</span>
+      </span>
+      <i *ngSwitchCase="'Sent'" nz-icon nzType="swap" class="app-foreground-primary" nz-tooltip [nzTooltipTitle]="'routes.device.instruction.state.sent' | translate"></i>
+      <i *ngSwitchCase="'Running'" nz-icon nzType="swap" class="app-foreground-success" nz-tooltip [nzTooltipTitle]="'routes.device.instruction.state.running' | translate"></i>
+      <i *ngSwitchCase="'Completed'" nz-icon nzType="check-circle" nzTheme="fill" class="app-foreground-primary" nz-tooltip [nzTooltipTitle]="'routes.device.instruction.state.complete' | translate"></i>
+      <i *ngSwitchCase="'Error'" nz-icon nzType="close-circle" nzTheme="fill" class="app-foreground-accent" nz-tooltip [nzTooltipTitle]="('routes.device.instruction.state.error' | translate) + '：' + (row.error || 'Unknown')"></i>
+      <i *ngSwitchDefault nz-icon nzType="clock-circle" class="app-foreground-secondary" nz-tooltip [nzTooltipTitle]="'routes.device.instruction.state.created' | translate"></i>
+    </ng-container>
+  </ng-template>
+  <!--任务列-->
+  <ng-template #$task let-row>
+    <ng-container *ngIf="row.task; else custom">{{ row.task }}</ng-container>
+    <ng-template #custom>
+      <nz-tag>{{ 'routes.device.instruction.custom' | translate }}</nz-tag>
+    </ng-template>
+  </ng-template>
+  <!--指令列-->
+  <ng-template #$type let-row>{{ row.type | translate }}</ng-template>
+  <!--时间列-->
+  <ng-template #$time let-row let-col="field.id">{{ row[col] | date:'yyyy-MM-dd HH:mm:ss' }}</ng-template>
+  <!--操作-->
+  <ng-template #$operation let-row>
+    <button nz-button nzType="text" nzSize="small" *ngIf="row.number && row.state != 'Completed'" nz-tooltip [nzTooltipTitle]="'routes.device.instruction.resend' | translate" (click)="resend(row.id)">
+      <i nz-icon nzType="send"></i>
+    </button>
+    <button nz-button nzType="text" nzSize="small" nz-dropdown [nzDropdownMenu]="$delete" nzTrigger="click" nz-tooltip [nzTooltipTitle]="'routes.device.instruction.delete' | translate">
+      <i nz-icon nzType="delete"></i>
+    </button>
+    <nz-dropdown-menu #$delete="nzDropdownMenu">
+      <ul nz-menu>
+        <li nz-menu-item (click)="delete(row.id, false)">{{'routes.device.instruction.delete' | translate}}</li>
+        <li nz-menu-item [nzDisabled]="row.task <= 0" (click)="delete(-row.id, false)">{{'routes.device.instruction.deletes' | translate}}</li>
+      </ul>
+    </nz-dropdown-menu>
+    <button nz-button nzType="text" nzSize="small" nz-dropdown [nzDropdownMenu]="$complete" nzTrigger="click" nz-tooltip [nzTooltipTitle]="'routes.device.instruction.complete' | translate">
+      <i nz-icon nzType="flag"></i>
+    </button>
+    <nz-dropdown-menu #$complete="nzDropdownMenu">
+      <ul nz-menu>
+        <li nz-menu-item (click)="delete(row.id, true)">{{'routes.device.instruction.complete' | translate}}</li>
+        <li nz-menu-item [nzDisabled]="row.task <= 0" (click)="delete(-row.id, true)">{{'routes.device.instruction.completes' | translate}}</li>
+      </ul>
+    </nz-dropdown-menu>
+  </ng-template>
+  <!--手动创建按钮-->
+  <ng-template #$add>
+    <button nz-button nzType="primary" (click)="create()">
+      <i nz-icon nzType="plus"></i>{{ 'routes.device.instruction.create' | translate }}
+    </button>
+  </ng-template>
+  <!--表格着色按钮-->
+  <ng-template #$dyeing>
+    <button nz-button nzType="text" nz-tooltip [nzTooltipTitle]="$tooltip" [ngClass]="{'app-foreground-primary':this.colorful}" (click)="this.colorful = !this.colorful">
+      <i nz-icon nzType="bg-colors"></i>
+    </button>
+    <ng-template #$tooltip>
+      <p>{{ 'shared.operation.dyeing' | translate }}</p>
+      <ul class="tooltip-ul">
+        <li class="app-foreground-success"><span>{{ 'routes.device.instruction.state.running' | translate }}</span></li>
+        <li class="app-foreground-accent"><span>{{ 'routes.device.instruction.state.error' | translate }}</span></li>
+      </ul>
+    </ng-template>
+  </ng-template>
+</crud-template>

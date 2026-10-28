@@ -1,0 +1,246 @@
+import { AfterViewInit, ChangeDetectorRef, Component, OnDestroy, TemplateRef, ViewChild } from '@angular/core';
+import { DialogService } from '@app/core/services/dialog.service';
+import { HttpService } from '@app/core/services/http.service';
+import { I18nService } from '@app/core/services/i18n.service';
+import { ToastService } from '@app/core/services/toast.service';
+import { CrudComponent } from '@app/routes/.templates/crud/crud.component';
+import { InstructionEditComponent } from './edit/edit.component';
+import { InstructionConfig } from './instruction.config';
+
+@Component({
+  selector: 'app-device-instruction',
+  templateUrl: './instruction.component.html',
+  styleUrls: ['./instruction.component.scss'],
+  queries: {
+    _template: new ViewChild('$crud'),
+    _stateColumn: new ViewChild('$state'),
+    _taskColumn: new ViewChild('$task'),
+    _typeColumn: new ViewChild('$type'),
+    _timeColumn: new ViewChild('$time')
+  }
+})
+export class InstructionComponent implements AfterViewInit, OnDestroy {
+
+  private _config: InstructionConfig;
+  private _template: CrudComponent;
+  private _stateColumn: TemplateRef<any>;
+  private _taskColumn: TemplateRef<any>;
+  private _typeColumn: TemplateRef<any>;
+  private _timeColumn: TemplateRef<any>;
+  private _defination: any;
+  private _api: string;
+  private _colorful: boolean;
+  private _readyAmSince = new Map<number, number>();
+  private _durationTimer: ReturnType<typeof setInterval>;
+  private _now = Date.now();
+
+  constructor(
+    private _dialogService: DialogService,
+    private _httpService: HttpService,
+    private _i18nService: I18nService,
+    private _toastService: ToastService,
+    private _changeDetectorRef: ChangeDetectorRef
+  ) {
+    this._config = new InstructionConfig();
+  }
+
+  async ngAfterViewInit(): Promise<void> {
+    setTimeout(() => {
+      this._defination = [{
+        id: 'state',
+        template: this._stateColumn,
+        sortable: false,
+        style: { width: '24px', paddingRight: '24px', lineHeight: 1, cursor: 'default' },
+        // header: 'routes.device.instruction.states'
+      }, {
+        id: 'task',
+        header: 'routes.device.instruction.task',
+        template: this._taskColumn,
+        filter: { order: 1, field: 'text' }
+      }, {
+        id: 'number',
+        header: 'routes.device.instruction.number',
+        filter: { order: 2, field: 'text' }
+      }, {
+        id: 'type',
+        header: 'routes.device.instruction.type',
+        template: this._typeColumn
+      }, {
+        id: 'originalDevice',
+        header: 'routes.device.instruction.device',
+        filter: { order: 3, field: 'text' }
+      },  {
+        id: 'barcode',
+        header: 'routes.device.instruction.barcode',
+        filter: { order: 4, field: 'text' }
+      }, {
+        id: 'originalCoordinate',
+        header: 'routes.device.instruction.original'
+      },{
+        id: 'destinationDevice',
+        header: 'routes.device.instruction.forward'
+      }, {
+        id: 'destinationCoordinate',
+        header: 'routes.device.instruction.destination'
+      },  {
+        id: 'currenLocation',
+        header: 'routes.device.instruction.currenLocation',
+        filter: { order: 7, field: 'text' }
+      },{
+        id: 'generatedTime',
+        header: 'routes.device.instruction.generated',
+        template: this._timeColumn,
+        filter: { order: 5, field: 'datetime-range' }
+      }, {
+        id: 'startedTime',
+        header: 'routes.device.instruction.started',
+        template: this._timeColumn
+      }, {
+        id: 'completedTime',
+        header: 'routes.device.instruction.completed',
+        template: this._timeColumn
+      }, {
+        id: 'priority',
+        header: 'routes.device.instruction.priority'
+      }
+    
+    
+    
+    ];
+      this._api = 'instructions';
+    });
+    this._durationTimer = setInterval(() => {
+      if (this._readyAmSince.size) {
+        this._now = Date.now();
+        this._changeDetectorRef.markForCheck();
+      }
+    }, 1000);
+  }
+
+  ngOnDestroy(): void {
+    if (this._durationTimer) {
+      clearInterval(this._durationTimer);
+    }
+  }
+
+  public formatStateDuration = (row: any): string => {
+    const since = this._readyAmSince.get(row.id);
+    if (!since) {
+      return '';
+    }
+    const seconds = Math.max(0, Math.floor((this._now - since) / 1000));
+    const hour = Math.floor(seconds / 3600);
+    const minute = Math.floor(seconds % 3600 / 60);
+    const second = seconds % 60;
+    const pad = (value: number) => value.toString().padStart(2, '0');
+    return hour > 0 ? `${hour}:${pad(minute)}:${pad(second)}` : `${pad(minute)}:${pad(second)}`;
+  };
+
+  public get defination() {
+    return this._defination;
+  }
+
+  public get api() {
+    return this._api;
+  }
+
+  public get colorful() {
+    return this._colorful;
+  };
+
+  public set colorful(value: boolean) {
+    this._colorful = value;
+  };
+
+  public convertor = async (e: any) => {
+    const activeReadyAm = new Set<number>();
+    e.items.forEach((item: any) => {
+      item.number = item.number || null;
+      item.type = item.type == 'LanewayVirtual' ? 'routes.device.types.laneway.instructions.virtual' :
+        (this._config.i18n[item.type] || item.type);
+      if (item.state === 'ReadyAm') {
+        activeReadyAm.add(item.id);
+        if (!this._readyAmSince.has(item.id)) {
+          this._readyAmSince.set(item.id, Date.now());
+        }
+      }
+      if (item.error) {
+        const error = JSON.parse(item.error);
+        switch (item.state) {
+          case 'Ready':
+            item.error = `server.${error.error}`;
+            break;
+          case 'Error':
+            item.error = `${error.error}（${error.device}）`;
+            break;
+            
+        }
+      }
+    });
+    this._readyAmSince.forEach((_, id) => {
+      if (!activeReadyAm.has(id)) {
+        this._readyAmSince.delete(id);
+      }
+    });
+    return e;
+  };
+
+  public dyeing = (row: any) => {
+    if (this.colorful) {
+      switch (row.state) {
+        case 'Running':
+          return 'app-background-success-lighter';
+        case 'Error':
+          return 'app-background-accent-lighter';
+        
+      }
+    } return null;
+  }
+
+  public create = async () => {
+    if (await this._dialogService.open(InstructionEditComponent)) {
+      this._template.refresh();
+    }
+  }
+
+  public resend = async (id: number) => {
+    if (await this._dialogService.confirm(this._i18nService.translate('shared.notification.confirm'))) {
+      const res = await this._httpService.post('instructions', { id: id }).catch(e => {
+        this._toastService.show(e.error?.errorMessage ?
+          `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})` :
+          this._i18nService.translate('shared.notification.unknown'));
+      });
+      if (res !== undefined) {
+        this._toastService.show(this._i18nService.translate('shared.notification.success'));
+        this._template.refresh();
+      }
+    }
+  }
+
+  public delete = async (id: number, forward: boolean) => {
+    if (await this._dialogService.confirm(this._i18nService.translate('shared.notification.confirm'))) {
+      if (id < 0) {
+        const task = this._template.rows.find((item: any) => item.id === -id).task;
+        if (task) {
+          const res: any = await this._httpService.get(`instructions?task=${task}`);
+          if (res.items.length > 1) {
+            const process = 100 * res.items.filter((item: any) => item.number).length / res.items.length;
+            if ((forward && process < 50 && !await this._dialogService.confirm(this._i18nService.translate('routes.device.instruction.confirm.complete', { percent: Math.round(process) })))
+              || (!forward && process > 50 && !await this._dialogService.confirm(this._i18nService.translate('routes.device.instruction.confirm.delete', { percent: Math.round(process) })))) {
+              return;
+            }
+          }
+        }
+      }
+      const res = await this._httpService.delete(`instructions/${id}`, { forward }).catch(e => {
+        this._toastService.show(e.error?.errorMessage ?
+          `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})` :
+          this._i18nService.translate('shared.notification.unknown'));
+      });
+      if (res !== undefined) {
+        this._toastService.show(this._i18nService.translate('shared.notification.success'));
+        this._template.refresh();
+      }
+    }
+  }
+}

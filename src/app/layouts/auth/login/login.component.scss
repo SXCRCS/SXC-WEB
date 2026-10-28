@@ -1,0 +1,119 @@
+app-login {
+  display: block;
+  height: 100%;
+}
+
+.login-page {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(1100px 520px at 50% -12%, var(--app-primary-bg), transparent 62%),
+    var(--app-bg);
+}
+
+.login-toolbar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 16px;
+
+  .toolbar-btn {
+    color: var(--app-text-2);
+    border-radius: var(--app-radius);
+
+    &:hover {
+      color: var(--app-text);
+      background: var(--app-bg-hover);
+    }
+  }
+}
+
+.login-center {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 16px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--app-bg-card);
+  border-radius: var(--app-radius-lg);
+  box-shadow: var(--app-shadow);
+}
+
+.login-brand {
+  margin-bottom: 8px;
+  text-align: center;
+
+  .login-logo {
+    display: flex;
+    width: 56px;
+    height: 56px;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 16px;
+    border-radius: 16px;
+    color: var(--app-primary);
+    background: var(--app-primary-bg);
+    font-size: 30px;
+
+    img {
+      width: 32px;
+      height: 32px;
+    }
+  }
+
+  h1 {
+    margin: 0 0 8px;
+    color: var(--app-text);
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .login-subtitle {
+    margin: 0;
+    color: var(--app-text-2);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+}
+
+.login-form {
+  .ant-form-item {
+    margin-bottom: 16px;
+  }
+}
+
+.login-copyright {
+  margin-top: 16px;
+  color: var(--app-text-3);
+  font-size: 12px;
+}
+
+.login-language-menu {
+  border-inline-end: none;
+
+  .flag {
+    display: inline-block;
+    width: 20px;
+    height: 14px;
+    margin-right: 8px;
+    border-radius: 2px;
+    background-position: left center;
+    background-size: cover;
+  }
+}

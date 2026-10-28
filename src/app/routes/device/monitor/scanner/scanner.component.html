@@ -1,0 +1,24 @@
+<div class="scanner-dialog">
+  <h2 class="scanner-dialog-title">
+    <span class="scanner-id">{{ 'routes.device.types.scanner.name' | translate }} #{{id}}</span>
+    <!-- yzc2.0前端扫码头显示条码 -->
+    <span class="scanner-time" *ngIf="!loading">{{ 'routes.device.monitor.scanUpdateTime' | translate: { time: scanTimeDisplay } }}</span>
+  </h2>
+  <form nz-form nzLayout="vertical" autocomplete="off" [formGroup]="form" [class.loading]="loading">
+    <nz-form-item>
+      <nz-form-label>{{ 'routes.device.monitor.barcode' | translate }}</nz-form-label>
+      <nz-form-control>
+        <nz-input-group [nzSuffix]="editSuffix">
+          <input nz-input formControlName="barcode" [readonly]="!edit" [required]="!!edit">
+        </nz-input-group>
+        <ng-template #editSuffix>
+          <i nz-icon nzType="edit" [class.app-foreground-primary]="!!edit" [nz-tooltip]="'shared.operation.edit' | translate" (click)="switch()"></i>
+        </ng-template>
+      </nz-form-control>
+    </nz-form-item>
+  </form>
+  <div class="scanner-actions">
+    <button nz-button nzType="primary" *ngIf="!!edit" [disabled]="form.invalid" (click)="save()">{{ 'routes.device.types.scanner.instructions.write' | translate | uppercase }}</button>
+    <button nz-button (click)="close()">{{ 'shared.dialog.cancel' | translate | uppercase }}</button>
+  </div>
+</div>

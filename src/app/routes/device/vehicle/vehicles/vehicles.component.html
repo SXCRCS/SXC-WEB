@@ -1,0 +1,38 @@
+<crud-template #$crud [selectable]="false" [addable]="false" [editable]="false" [deletable]="false"
+  [defination]="defination" [api]="api" [row-operation-template]="$forbiddenToggle">
+
+  <!-- yzc - 接收任务：0 非自动分配 / 1 自动分配 -->
+  <ng-template #$auto let-row>
+    <nz-tag [nzColor]="row.auto == 1 ? 'success' : 'default'">{{ 'routes.device.vehicle.vehicles.autoVal.' + enumKey(row.auto) | translate }}</nz-tag>
+  </ng-template>
+
+  <!-- yzc - 自动：0 手动 / 1 自动 -->
+  <ng-template #$handStatus let-row>
+    <nz-tag [nzColor]="row.handStatus == 1 ? 'success' : 'default'">{{ 'routes.device.vehicle.vehicles.handStatusVal.' + enumKey(row.handStatus) | translate }}</nz-tag>
+  </ng-template>
+
+  <!-- yzc - 电量小进度条 -->
+  <ng-template #$battey let-row>
+    <nz-progress [nzPercent]="row.battey || 0" [nzStrokeWidth]="8" [nzSize]="'small'" [nzShowInfo]="true"></nz-progress>
+  </ng-template>
+
+  <!-- yzc - 充电标识：0 未充电 / 1 充电中 -->
+  <ng-template #$batteing let-row>
+    <nz-tag [nzColor]="row.batteing == 1 ? 'processing' : 'default'">{{ 'routes.device.vehicle.vehicles.batteingVal.' + enumKey(row.batteing) | translate }}</nz-tag>
+  </ng-template>
+
+  <!-- yzc - 禁用：0 禁用 / 1 启用 -->
+  <ng-template #$connected let-row>
+    <nz-tag [nzColor]="row.connected == 1 ? 'success' : 'default'">{{ 'routes.device.vehicle.vehicles.connectedVal.' + enumKey(row.connected) | translate }}</nz-tag>
+  </ng-template>
+
+  <!-- yzc - 状态：0 离线 / 1 在线待机 / 2 运行中 / 30 故障 -->
+  <ng-template #$rmsStatus let-row>
+    <nz-tag [nzColor]="row.rmsStatus == 1 ? 'success' : row.rmsStatus == 2 ? 'processing' : row.rmsStatus == 30 ? 'error' : 'default'">{{ 'routes.device.vehicle.vehicles.rmsStatusVal.' + enumKey(row.rmsStatus) | translate }}</nz-tag>
+  </ng-template>
+
+  <!-- yzc - 最右侧滑动开关：启用/禁用，PUT forbidden/{车号} -->
+  <ng-template #$forbiddenToggle let-row>
+    <nz-switch #sw="nzSwitch" [ngModel]="isVehicleEnabled(row)" (ngModelChange)="toggleForbidden($event, row, sw)"></nz-switch>
+  </ng-template>
+</crud-template>

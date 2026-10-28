@@ -1,0 +1,8 @@
+<crud-template #$crud [defination]="defination" [api]="'roles'" [row-operation-template]="$menu" [error]="error">
+  <!--权限配置-->
+  <ng-template #$menu let-row>
+    <button nz-button nzType="text" nzSize="small" nz-tooltip [nzTooltipTitle]="'routes.basic.role.menu' | translate" (click)="menu(row.id)">
+      <i nz-icon nzType="menu"></i>
+    </button>
+  </ng-template>
+</crud-template>

@@ -1,0 +1,34 @@
+<div class="background">
+  <nz-card class="auth-card" [nzBordered]="false">
+    <div class="auth-head">
+      <h1>{{ 'layouts.auth.initial.title' | translate }}</h1>
+      <p>{{ 'layouts.auth.initial.subtitle' | translate }}</p>
+    </div>
+    <form nz-form nzLayout="vertical" [formGroup]="form" class="auth-form">
+      <nz-form-item>
+        <nz-form-control>
+          <nz-input-group nzSize="large">
+            <input nz-input type="password" formControlName="replacement" [placeholder]="'layouts.auth.initial.replacement' | translate">
+          </nz-input-group>
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-control>
+          <nz-input-group nzSize="large">
+            <input nz-input type="password" formControlName="confirm" [placeholder]="'layouts.auth.initial.confirm' | translate">
+          </nz-input-group>
+        </nz-form-control>
+      </nz-form-item>
+      <button
+        nz-button
+        nzType="primary"
+        nzBlock
+        nzSize="large"
+        [nzLoading]="loading"
+        [disabled]="loading || form.invalid"
+        (click)="continue()">
+        {{ 'layouts.auth.initial.continue' | translate | uppercase }}
+      </button>
+    </form>
+  </nz-card>
+</div>

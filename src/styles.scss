@@ -1,0 +1,17 @@
+@import 'app/theme/base.scss';
+@import 'cropperjs/dist/cropper.css';
+
+// yzc - 车辆遥控器弹窗：去除 Modal 默认白色背景/边框/阴影
+.yzc-ctrl-panel {
+  .ant-modal-content {
+    padding: 0;
+    background: var(--app-bg-header);
+    border-radius: 14px;
+    box-shadow: var(--app-shadow);
+    overflow: hidden;
+  }
+
+  .ant-modal-body {
+    padding: 0;
+  }
+}

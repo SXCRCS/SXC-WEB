@@ -1,0 +1,41 @@
+<div class="background">
+  <nz-card class="auth-card" [nzBordered]="false">
+    <div class="auth-head">
+      <h1>{{ 'layouts.auth.expire.title' | translate }}</h1>
+      <p>{{ 'layouts.auth.expire.subtitle' | translate }}</p>
+    </div>
+    <form nz-form nzLayout="vertical" [formGroup]="form" class="auth-form">
+      <nz-form-item>
+        <nz-form-control>
+          <nz-input-group nzSize="large">
+            <input nz-input type="password" formControlName="current" [placeholder]="'layouts.auth.expire.current' | translate">
+          </nz-input-group>
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-control>
+          <nz-input-group nzSize="large">
+            <input nz-input type="password" formControlName="replacement" [placeholder]="'layouts.auth.expire.replacement' | translate">
+          </nz-input-group>
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-control>
+          <nz-input-group nzSize="large">
+            <input nz-input type="password" formControlName="confirm" [placeholder]="'layouts.auth.expire.confirm' | translate">
+          </nz-input-group>
+        </nz-form-control>
+      </nz-form-item>
+      <button
+        nz-button
+        nzType="primary"
+        nzBlock
+        nzSize="large"
+        [nzLoading]="loading"
+        [disabled]="loading || form.invalid"
+        (click)="continue()">
+        {{ 'layouts.auth.expire.continue' | translate | uppercase }}
+      </button>
+    </form>
+  </nz-card>
+</div>

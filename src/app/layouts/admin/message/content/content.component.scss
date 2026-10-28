@@ -1,0 +1,84 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.panel-spin {
+  display: block;
+  height: 100%;
+}
+
+:host ::ng-deep .panel-spin .ant-spin-container {
+  height: 100%;
+}
+
+.panel {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--app-bg-card);
+}
+
+.content-toolbar {
+  display: flex;
+  min-height: 48px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px;
+  background: var(--app-bg-header);
+  border-bottom: 1px solid var(--app-border-split);
+
+  .toolbar-icon {
+    color: var(--app-text-2);
+
+    &:hover {
+      color: var(--app-primary);
+    }
+  }
+
+  .subject {
+    flex: 1 1 auto;
+    margin: 0 8px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--app-text);
+    font-size: 16px;
+    font-weight: 600;
+  }
+}
+
+.content-meta {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--app-border-split);
+
+  .meta-name {
+    color: var(--app-text);
+    font-weight: 600;
+  }
+
+  .meta-time {
+    margin-top: 4px;
+    color: var(--app-text-3);
+    font-size: 12px;
+  }
+}
+
+.content-body {
+  flex: 1 1 auto;
+  padding: 24px;
+  overflow: auto;
+  color: var(--app-text);
+
+  p {
+    margin: 0;
+    line-height: 1.7;
+    white-space: pre-wrap;
+  }
+}

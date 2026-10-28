@@ -1,0 +1,6 @@
+<div class="column-pattern" cdkDropList [cdkDropListSortPredicate]="sticky" (cdkDropListDropped)="sort($event)">
+  <div class="column-pattern-item" cdkDrag *ngFor="let item of columns" [cdkDragDisabled]="item.sticky || !item.header">
+    <i nz-icon nzType="drag" class="column-pattern-drag"></i>
+    <label nz-checkbox [nzChecked]="item.display" (nzCheckedChange)="display(item, $event)" (click)="$event.stopPropagation()">{{ item.header | translate }}</label>
+  </div>
+</div>

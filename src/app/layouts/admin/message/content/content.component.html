@@ -1,0 +1,42 @@
+<nz-spin [nzSpinning]="loading" class="panel-spin">
+  <div class="panel">
+    <div class="content-toolbar">
+      <button
+        nz-button
+        nzType="text"
+        class="toolbar-icon"
+        nz-tooltip
+        [nzTooltipTitle]="'shared.operation.back' | translate"
+        (click)="close()">
+        <i nz-icon nzType="arrow-left"></i>
+      </button>
+      <h2 class="subject">{{ subject }}</h2>
+      <button
+        nz-button
+        nzType="text"
+        class="toolbar-icon"
+        nz-tooltip
+        [nzTooltipTitle]="('layouts.admin.message.markas' | translate) + ('layouts.admin.message.unread' | translate | lowercase)"
+        (click)="mark(false, true)">
+        <i nz-icon nzType="inbox"></i>
+      </button>
+      <button
+        nz-button
+        nzType="text"
+        class="toolbar-icon"
+        nz-tooltip
+        [nzTooltipTitle]="'shared.operation.delete' | translate"
+        (click)="delete()">
+        <i nz-icon nzType="delete"></i>
+      </button>
+    </div>
+    <div class="content-meta">
+      <nz-avatar [nzSrc]="source?.avatar"></nz-avatar>
+      <div class="meta-text">
+        <div class="meta-name">{{ source?.name }}</div>
+        <div class="meta-time">{{ time | date:'yyyy-MM-dd HH:mm' }}</div>
+      </div>
+    </div>
+    <div class="content-body"><p>{{ content }}</p></div>
+  </div>
+</nz-spin>

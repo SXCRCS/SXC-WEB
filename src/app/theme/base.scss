@@ -1,0 +1,139 @@
+@import 'tokens.scss';
+
+// 滚动条
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-track-piece {
+  background-color: transparent;
+
+  &:hover {
+    background-color: var(--app-scrollbar-track-hover);
+  }
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--app-scrollbar);
+
+  &:hover {
+    background-color: var(--app-scrollbar-hover);
+  }
+}
+
+// 状态色工具类（列表页与监控页仍在使用）
+.app-background { background-color: var(--app-bg) !important; }
+.app-background-card { background-color: var(--app-bg-card) !important; }
+.app-background-focus { background-color: var(--app-bg-hover) !important; }
+.app-background-primary { background-color: var(--app-primary) !important; }
+.app-background-primary-lighter { background-color: var(--app-primary-bg); }
+.app-background-accent { background-color: var(--app-warning) !important; }
+.app-background-accent-lighter { background-color: var(--app-warning-bg); }
+.app-background-warn { background-color: var(--app-error) !important; }
+.app-background-warn-lighter { background-color: var(--app-error-bg); }
+.app-background-success { background-color: var(--app-success) !important; }
+.app-background-success-lighter { background-color: var(--app-success-bg); }
+
+.app-foreground { color: var(--app-text) !important; }
+.app-foreground-primary { color: var(--app-primary) !important; }
+.app-foreground-secondary { color: var(--app-text-3) !important; }
+.app-foreground-accent { color: var(--app-warning) !important; }
+.app-foreground-warn { color: var(--app-error) !important; }
+.app-foreground-success { color: var(--app-success) !important; }
+.app-foreground-disabled { color: var(--app-text-disabled) !important; }
+
+::-ms-clear,
+::-ms-reveal {
+  display: none;
+}
+
+:focus {
+  outline: 0;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  // yzc - 正文 14px；中文优先 Microsoft YaHei UI（Windows 下笔画更饱满），数字等宽便于对齐
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5715;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+input {
+  &[type=number] {
+    -moz-appearance: textfield;
+  }
+
+  &[type=file] {
+    display: none !important;
+  }
+
+  &::-webkit-inner-spin-button,
+  &::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+  }
+}
+
+textarea {
+  resize: none !important;
+}
+
+.media-monitor {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-thumb,
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-track-piece {
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-button,
+  ::-webkit-scrollbar-corner,
+  ::-webkit-resizer {
+    display: none;
+  }
+}
+
+.clearfix {
+  &::after {
+    content: "";
+    display: block;
+    visibility: hidden;
+    height: 0;
+    line-height: 0;
+    font-size: 0;
+    clear: both;
+  }
+}
+
+.unlimited {
+  min-width: initial !important;
+  min-height: initial !important;
+  max-width: initial !important;
+  max-height: initial !important;
+}
+
+.loading-spinner {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--app-border);
+  border-top-color: var(--app-primary);
+  border-radius: 50%;
+  animation: loading-spin .8s linear infinite;
+}
+
+@keyframes loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

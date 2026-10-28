@@ -1,0 +1,26 @@
+{
+  "files.exclude": {
+    ".vscode": true,
+    "dist": true,
+    "e2e": true,
+    "node_modules": true,
+    "src/*.*": true,
+    "src/app/*.*": true,
+    "src/app/core": true,
+    "src/app/layouts": true,
+    "src/app/routes/.templates": true,
+    "src/app/shared": true,
+    "src/assets/*.*": true,
+    "src/environments": true,
+    ".browserslistrc": true,
+    ".editorconfig": true,
+    ".gitignore": true,
+    "angular.json": true,
+    "debug.log": true,
+    "karma.conf.js": true,
+    "LICENSE": true,
+    "README.md": true,
+    "ts*.json": true
+  },
+  "git.ignoreLimitWarning": true
+}

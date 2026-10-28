@@ -1,0 +1,79 @@
+<!-- yzc - 车辆遥控器：工业风方向控制面板 -->
+<div class="ctrl-panel">
+  <!-- yzc - 头部 -->
+  <div class="ctrl-header">
+    <div class="ctrl-indicator" [class.online]="deviceEnabled" [class.offline]="!deviceEnabled"></div>
+    <span class="ctrl-title">{{ deviceId }}</span>
+    <span class="ctrl-badge">RGV</span>
+  </div>
+
+  <!-- yzc - 坐标信息区 -->
+  <div class="ctrl-coords">
+    <div class="coord-current">
+      <span class="coord-label">{{ 'vehicleController.currentPosition' | translate }}</span>
+      <span class="coord-value">{{ currentCoord }}</span>
+    </div>
+    <div class="coord-target" *ngIf="targetCoord">
+      <i nz-icon nzType="arrow-down" class="coord-arrow"></i>
+      <span class="coord-value accent">{{ targetCoord }}</span>
+      <span class="coord-dir">{{ direction }}</span>
+    </div>
+    <div class="coord-placeholder" *ngIf="!targetCoord">
+      {{ 'vehicleController.clickHint' | translate }}
+    </div>
+  </div>
+
+  <!-- yzc - 任务模式切换 -->
+  <div class="ctrl-mode">
+    <button class="mode-toggle" (click)="toggleStatus()">
+      <span class="mode-label">{{ statusLabel }}</span>
+      <i nz-icon nzType="swap" class="mode-icon"></i>
+    </button>
+  </div>
+
+  <!-- yzc - 方向键 D-Pad -->
+  <div class="ctrl-dpad">
+    <button class="dpad-btn dpad-up" (click)="moveForward()"
+      [class.active]="direction === ('vehicleController.moveForward' | translate)">
+      <span class="arrow arrow-up"></span>
+    </button>
+    <div class="dpad-row">
+      <button class="dpad-btn dpad-left" (click)="moveLeft()"
+        [class.active]="direction === ('vehicleController.moveLeft' | translate)">
+        <span class="arrow arrow-left"></span>
+      </button>
+      <div class="dpad-center">
+        <div class="ring ring-1"></div>
+        <div class="ring ring-2"></div>
+        <i nz-icon nzType="car" class="center-icon"></i>
+      </div>
+      <button class="dpad-btn dpad-right" (click)="moveRight()"
+        [class.active]="direction === ('vehicleController.moveRight' | translate)">
+        <span class="arrow arrow-right"></span>
+      </button>
+    </div>
+    <button class="dpad-btn dpad-down" (click)="moveBackward()"
+      [class.active]="direction === ('vehicleController.moveBackward' | translate)">
+      <span class="arrow arrow-down"></span>
+    </button>
+  </div>
+
+  <!-- yzc - 操作按钮 -->
+  <div class="ctrl-actions">
+    <button class="btn-send" *ngIf="targetCoord" (click)="sendCommand()">
+      <i nz-icon nzType="send"></i>
+      {{ 'vehicleController.send' | translate }}
+    </button>
+    <button class="btn-reset" *ngIf="targetCoord" (click)="resetTarget()">
+      {{ 'vehicleController.reset' | translate }}
+    </button>
+    <button class="btn-close" (click)="close()">
+      <i nz-icon nzType="close"></i>
+    </button>
+  </div>
+
+  <!-- yzc - 任务类型标签 -->
+  <div class="ctrl-footer">
+    <span class="task-badge">{{ 'vehicleController.taskType' | translate }}</span>
+  </div>
+</div>

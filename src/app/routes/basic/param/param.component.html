@@ -1,0 +1,56 @@
+<div class="grid">
+  <div class="col-auto">
+    <div class="param-nav">
+      <!--以下都是示例-->
+      <button nz-button nzType="text" [class.active]="section === 'section1'" (click)="scrollInto(sec1)"><span>（示例）常规</span></button>
+      <button nz-button nzType="text" [class.active]="section === 'section2'" (click)="scrollInto(sec2)"><span>（示例）其他</span></button>
+      <button nz-button nzType="text" [class.active]="section === 'section3'" (click)="scrollInto(sec3)"><span>（示例）占位块</span></button>
+      <!--以上都是示例-->
+    </div>
+  </div>
+  <!--注意 anchors 属性-->
+  <div class="col-fill" scrollspy [anchors]="[sec1, sec2, sec3]" (anchorChanged)="onScroll($event)">
+
+    <!--以下都是示例-->
+    <div #sec1 class="section1 section">
+      <p class="header">（示例）常规</p>
+      <div class="list-view app-background-card">
+        <div class="list-view-item">
+          <span>（示例）参数1</span>
+          <nz-input-group class="size-sm">
+            <input nz-input [(ngModel)]="p1">
+          </nz-input-group>
+        </div>
+      </div>
+    </div>
+    <div #sec2 class="section2 section">
+      <p class="header">（示例）其他</p>
+      <div class="list-view app-background-card">
+        <div class="list-view-item">
+          <span>（示例）参数 2-1</span>
+          <nz-input-group class="size-sm">
+            <input nz-input>
+          </nz-input-group>
+        </div>
+        <nz-divider></nz-divider>
+        <div class="list-view-item">
+          <span>（示例）参数 2-2</span>
+          <nz-input-group class="size-lg">
+            <input nz-input>
+          </nz-input-group>
+        </div>
+        <nz-divider></nz-divider>
+        <div class="list-view-item">
+          <span>（示例）参数 2-3</span>
+          <nz-switch></nz-switch>
+        </div>
+      </div>
+    </div>
+    <div #sec3 class="section3 section">
+      <p class="header">（示例）占位块</p>
+      <div class="list-view app-background-card" style="height:1000px;"></div>
+    </div>
+    <!--以上都是示例-->
+
+  </div>
+</div>

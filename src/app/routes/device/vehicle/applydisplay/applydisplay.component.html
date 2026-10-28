@@ -1,0 +1,36 @@
+<!--  TVdisplay：控制任务展示；最后一列可编辑备注 -->
+<crud-template
+  #$crud
+  [selectable]="false"
+  [addable]="false"
+  [editable]="false"
+  [deletable]="false"
+  [defination]="defination"
+  [api]="api"
+  [row-operation-template]="$operation"
+>
+  <ng-template #$state let-row>
+    <div class="status-display">
+      <ng-container [ngSwitch]="row.status">
+        <i *ngSwitchCase="'0'" nz-icon nzType="clock-circle" class="app-foreground-secondary" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.applydisplay.state1' | translate"></i>
+        <i *ngSwitchCase="'7'" nz-icon nzType="swap" class="app-foreground-accent" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.applydisplay.state5' | translate"></i>
+        <i *ngSwitchCase="'10'" nz-icon nzType="swap" class="app-foreground-success" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.applydisplay.state2' | translate"></i>
+        <i *ngSwitchCase="'11'" nz-icon nzType="swap" class="app-foreground-success" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.applydisplay.state3' | translate"></i>
+        <i *ngSwitchCase="'12'" nz-icon nzType="check-circle" nzTheme="fill" class="app-foreground-primary" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.applydisplay.state4' | translate"></i>
+        <i *ngSwitchCase="'999'" nz-icon nzType="close-circle" nzTheme="fill" class="app-foreground-warn" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.applydisplay.state6' | translate"></i>
+        <i *ngSwitchDefault nz-icon nzType="clock-circle" class="app-foreground-warning" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.applydisplay.state1' | translate"></i>
+      </ng-container>
+    </div>
+  </ng-template>
+
+  <ng-template #$type let-row>
+    <nz-tag [nzColor]="row.type == 2 ? 'warning' : row.type == 5 ? 'success' : row.type == 3 || row.type == 4 ? 'processing' : 'default'">{{ 'routes.device.vehicle.applydisplay.types.' + (row.type || 'unknown') | translate }}</nz-tag>
+  </ng-template>
+  <ng-template #$time let-row let-col="field.id">{{ row[col] | date:'yyyy-MM-dd  HH:mm:ss' }}</ng-template>
+
+  <ng-template #$operation let-row>
+    <button nz-button nzType="text" nzSize="small" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.applydisplay.edit' | translate" (click)="editRemark(row)">
+      <i nz-icon nzType="edit"></i>
+    </button>
+  </ng-template>
+</crud-template>

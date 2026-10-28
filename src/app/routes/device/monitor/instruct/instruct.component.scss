@@ -1,0 +1,17 @@
+.instruct-dialog {
+  min-width: 360px;
+}
+
+.instruct-title {
+  margin: 0 0 16px;
+  color: var(--app-text);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.instruct-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}

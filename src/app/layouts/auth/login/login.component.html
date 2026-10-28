@@ -1,0 +1,81 @@
+<div class="login-page">
+  <div class="login-toolbar">
+    <button
+      nz-button
+      nzType="text"
+      class="toolbar-btn"
+      nz-tooltip
+      [nzTooltipTitle]="(isCardLoginMode ? 'layouts.auth.login.accountLogin' : 'layouts.auth.login.cardLogin') | translate"
+      (click)="toggleCardLoginMode()">
+      <i nz-icon [nzType]="isCardLoginMode ? 'user' : 'credit-card'"></i>
+    </button>
+    <button
+      nz-button
+      nzType="text"
+      class="toolbar-btn"
+      nz-dropdown
+      [nzDropdownMenu]="$language"
+      nzPlacement="bottomRight"
+      [nzTrigger]="'click'"
+      nz-tooltip
+      [nzTooltipTitle]="'layouts.auth.login.language' | translate">
+      <i nz-icon nzType="global"></i>
+    </button>
+    <nz-dropdown-menu #$language="nzDropdownMenu">
+      <ul nz-menu nzMode="vertical" class="login-language-menu">
+        <li nz-menu-item *ngFor="let item of languages" (click)="language = item.lang">
+          <img class="flag" [src]="'assets/images/' + item.lang + '.svg'">
+          <span>{{ item.desc }}</span>
+        </li>
+      </ul>
+    </nz-dropdown-menu>
+  </div>
+
+  <div class="login-center">
+    <nz-card class="login-card" [nzBordered]="false">
+      <div class="login-brand">
+        <div class="login-logo">
+          <ng-container [ngSwitch]="settings.appLogoMode">
+            <i *ngSwitchCase="'ico'" nz-icon [nzType]="logoType"></i>
+            <img *ngSwitchDefault [src]="'/assets/images/' + settings.appLogo">
+          </ng-container>
+        </div>
+        <h1>{{ settings.appFullName | translate }}</h1>
+        <p class="login-subtitle">{{ settings.appDescription | translate }}</p>
+      </div>
+
+      <app-card-login *ngIf="isCardLoginMode"></app-card-login>
+
+      <form *ngIf="!isCardLoginMode" nz-form nzLayout="vertical" [formGroup]="form" class="login-form">
+        <nz-form-item>
+          <nz-form-control>
+            <nz-input-group nzSize="large" [nzPrefix]="accountPrefix">
+              <input nz-input formControlName="account" [placeholder]="'layouts.auth.login.account' | translate">
+            </nz-input-group>
+          </nz-form-control>
+        </nz-form-item>
+        <nz-form-item>
+          <nz-form-control>
+            <nz-input-group nzSize="large" [nzPrefix]="passwordPrefix">
+              <input nz-input type="password" formControlName="password" [placeholder]="'layouts.auth.login.password' | translate">
+            </nz-input-group>
+          </nz-form-control>
+        </nz-form-item>
+        <button
+          nz-button
+          nzType="primary"
+          nzBlock
+          nzSize="large"
+          [nzLoading]="loading"
+          [disabled]="loading || form.invalid"
+          (click)="login()">
+          {{ 'layouts.auth.login.submit' | translate | uppercase }}
+        </button>
+      </form>
+    </nz-card>
+    <div class="login-copyright">{{ settings.appCopyright | translate }}</div>
+  </div>
+</div>
+
+<ng-template #accountPrefix><i nz-icon nzType="user"></i></ng-template>
+<ng-template #passwordPrefix><i nz-icon nzType="lock"></i></ng-template>

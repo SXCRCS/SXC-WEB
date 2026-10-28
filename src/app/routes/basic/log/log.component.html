@@ -1,0 +1,32 @@
+<crud-template [selectable]="false" [addable]="false" [editable]="false" [deletable]="false" [defination]="defination" [api]="api">
+  <!--时间列-->
+  <ng-template #$time let-row>{{ row.time | date:'yyyy-MM-dd  HH:mm:ss' }}</ng-template>
+  <!--请求列-->
+  <ng-template #$request let-row>
+    <a [ngClass]="row.data && 'col-request'" (click)="data(row.data)">{{ row.request }}</a>
+  </ng-template>
+  <!--用户列-->
+  <ng-template #$operator let-row>
+    <div *ngIf="row.operator" class="col-operator">
+      <img [src]="row.operator.avatar || avatar">
+      <span>{{ row.operator.name }}</span>
+    </div>
+  </ng-template>
+  <!--报文框-->
+  <ng-template #$data let-data let-modalRef="modalRef">
+    <div class="request-dialog">
+      <div class="request-dialog__header">
+        <span>{{ 'routes.basic.log.data' | translate }}</span>
+        <button nz-button nzType="text" nzSize="small" [nz-tooltip]="'routes.basic.log.copy' | translate" (click)="copy(data)">
+          <i nz-icon nzType="copy"></i>
+        </button>
+      </div>
+      <div class="request-dialog__body">
+        <pre>{{ data }}</pre>
+      </div>
+      <div class="request-dialog__actions">
+        <button nz-button nzType="primary" (click)="modalRef.close()">{{ 'shared.dialog.ok' | translate | uppercase }}</button>
+      </div>
+    </div>
+  </ng-template>
+</crud-template>

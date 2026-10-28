@@ -1,0 +1,38 @@
+.scanner-dialog-title {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  justify-content: space-between;
+  line-height: 1.4;
+  width: 100%;
+}
+
+.scanner-id,
+.scanner-time {
+  font: inherit;
+  font-weight: inherit;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.scanner-dialog {
+  min-width: 360px;
+}
+
+.scanner-dialog-title {
+  margin: 0 0 16px;
+  color: var(--app-text);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.scanner-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+nz-input-group i {
+  cursor: pointer;
+}

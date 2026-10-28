@@ -1,0 +1,31 @@
+<crud-template #$crud [selectable]="false" [addable]="false" [editable]="false" [deletable]="false"
+  [defination]="defination" [api]="api" [row-class]="getRowClass">
+  <!--状态列-->
+  <ng-template #$state let-row>
+    <ng-container [ngSwitch]="row.status">
+      <i *ngSwitchCase="0" nz-icon nzType="clock-circle" class="app-foreground-secondary" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.instruction.state.0' | translate"></i>
+      <i *ngSwitchCase="1" nz-icon nzType="swap" class="app-foreground-accent" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.instruction.state.1' | translate"></i>
+      <i *ngSwitchCase="2" nz-icon nzType="swap" class="app-foreground-primary" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.instruction.state.2' | translate"></i>
+      <i *ngSwitchCase="3" nz-icon nzType="swap" class="app-foreground-success" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.instruction.state.3' | translate"></i>
+      <i *ngSwitchCase="6" nz-icon nzType="close-circle" nzTheme="fill" class="app-foreground-warn" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.instruction.state.4' | translate"></i>
+      <i *ngSwitchCase="900" nz-icon nzType="close-circle" nzTheme="fill" class="app-foreground-warn" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.instruction.state.900' | translate"></i>
+      <i *ngSwitchCase="999" nz-icon nzType="check-circle" nzTheme="fill" class="app-foreground-primary" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.instruction.state.999' | translate"></i>
+    </ng-container>
+  </ng-template>
+
+  <ng-template #$taskNo let-row>
+    <span class="taskno-wrapper" [ngClass]="{'taskno-warning': row.status === 6}">
+      {{ row.taskNo }}
+    </span>
+  </ng-template>
+
+  <ng-template #$taskTind let-row>
+    <nz-tag [nzColor]="row.taskTind == 4 ? 'success' : 'processing'">{{ 'routes.device.vehicle.instruction.taskTinds.' + (row.taskTind || 'unknown') | translate }}</nz-tag>
+  </ng-template>
+  <ng-template #$commandType let-row>
+    <nz-tag [nzColor]="row.commandType == 2 ? 'warning' : row.commandType == 5 ? 'success' : row.commandType == 3 || row.commandType == 99 ? 'processing' : 'default'">{{ 'routes.device.vehicle.instruction.commandTypes.' + (row.commandType || 'unknown') | translate }}</nz-tag>
+  </ng-template>
+  <ng-template #$deviceCommand let-row>{{ 'routes.device.vehicle.instruction.devicecCmmandIndexs.' + (row.devicecCmmandIndex || 'unknown') | translate }}</ng-template>
+  <!--时间列-->
+  <ng-template #$time let-row let-col="field.id">{{ row[col] | date:'yyyy-MM-dd HH:mm:ss' }}</ng-template>
+</crud-template>

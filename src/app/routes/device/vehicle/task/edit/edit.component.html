@@ -1,0 +1,56 @@
+<div class="edit-dialog">
+  <h2 class="edit-title">{{ (onlyShowStatus ? 'routes.device.vehicle.task.editStepTitle' : 'routes.device.vehicle.task.send') | translate }}</h2>
+  <form nz-form nzLayout="vertical" autocomplete="off" [formGroup]="form">
+    <nz-form-item *ngIf="!onlyShowStatus">
+      <nz-form-label [nzRequired]="true">{{ 'routes.device.vehicle.task.type' | translate }}</nz-form-label>
+      <nz-form-control [nzErrorTip]="typeError">
+        <nz-select formControlName="type">
+          <nz-option *ngFor="let item of instruction" [nzValue]="item" [nzLabel]="'routes.device.types.rgv.instructions.' + item | translate"></nz-option>
+        </nz-select>
+      </nz-form-control>
+      <ng-template #typeError>{{ 'routes.device.vehicle.task.typeRequired' | translate }}</ng-template>
+    </nz-form-item>
+    <nz-form-item *ngIf="!onlyShowStatus">
+      <nz-form-label [nzRequired]="true">{{ 'routes.device.vehicle.task.device' | translate }}</nz-form-label>
+      <nz-form-control>
+        <nz-select formControlName="device" nzShowSearch nzAllowClear [nzPlaceHolder]="'routes.device.vehicle.task.device' | translate">
+          <nz-option *ngFor="let item of device" [nzValue]="item" [nzLabel]="item"></nz-option>
+        </nz-select>
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item *ngIf="!onlyShowStatus">
+      <nz-form-label>{{ 'routes.device.vehicle.task.original' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="original" [cleave]="{delimiter:'-',blocks:[2,2,2]}">
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item *ngIf="!onlyShowStatus">
+      <nz-form-label>{{ 'routes.device.vehicle.task.destination' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="destination" [cleave]="{delimiter:'-',blocks:[2,2,2]}">
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item *ngIf="!onlyShowStatus">
+      <nz-form-label>{{ 'routes.device.vehicle.task.barcode' | translate }}</nz-form-label>
+      <nz-form-control>
+        <input nz-input formControlName="barcode">
+      </nz-form-control>
+    </nz-form-item>
+    <nz-form-item>
+      <nz-form-label>{{ 'routes.device.vehicle.task.step' | translate }}</nz-form-label>
+      <nz-form-control>
+        <nz-select formControlName="status">
+          <nz-option nzValue="0" [nzLabel]="'routes.device.types.rgv.steps.0' | translate"></nz-option>
+          <nz-option nzValue="1" [nzLabel]="'routes.device.types.rgv.steps.1' | translate"></nz-option>
+          <nz-option nzValue="2" [nzLabel]="'routes.device.types.rgv.steps.2' | translate"></nz-option>
+          <nz-option nzValue="3" [nzLabel]="'routes.device.types.rgv.steps.3' | translate"></nz-option>
+          <nz-option nzValue="4" [nzLabel]="'routes.device.types.rgv.steps.4' | translate"></nz-option>
+        </nz-select>
+      </nz-form-control>
+    </nz-form-item>
+  </form>
+  <div class="edit-actions">
+    <button nz-button nzType="primary" [disabled]="form.invalid" (click)="save()">{{ 'shared.dialog.ok' | translate | uppercase }}</button>
+    <button nz-button (click)="close()">{{ 'shared.dialog.cancel' | translate | uppercase }}</button>
+  </div>
+</div>
