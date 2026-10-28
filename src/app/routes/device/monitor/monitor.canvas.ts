@@ -80,7 +80,11 @@ export class MonitorCanvas extends EventEmitter {
   private _rgvWheelMaterial: MeshLambertMaterial;
   // yzc - 四向车两端灯条，固定浅色，不受光照影响
   private _rgvLightMaterial: MeshBasicMaterial;
-  private _animate = (pos0: Vector3, pos1: Vector3) => ({
+  // yzc - 输送线/提升机链条（黑色）、提升机载货台与链轮（钢灰）、提升机顶部电机（深灰），固定颜色不随状态变化
+  private _chainMaterial: MeshLambertMaterial;
+  private _steelMaterial: MeshLambertMaterial;
+  private _motorMaterial: MeshLambertMaterial;
+  private _animate =(pos0: Vector3, pos1: Vector3) => ({
     duration: 500 * Math.abs(pos0.distanceTo(pos1)) / this._world.top.position.y
   });
 
@@ -479,6 +483,33 @@ export class MonitorCanvas extends EventEmitter {
               load.userData = { id: item.id, scaleX: squire / (item.size.x - 1), scaleY: squire / (item.size.y - 1) };
               group.add(load);
             }
+            else {
+              // children[1] 约定为货物，没有货物时放空占位，避免链条被当成货物隐藏
+              group.add(new Group());
+            }
+            // yzc - 链式输送机：顶面两侧各一条黑色链条，沿输送方向（pos.d 指定 x/y，否则取长边）
+            {
+              const alongX = item.pos.d ? String(item.pos.d).replace('-', '') === 'x' : item.size.x >= item.size.y;
+              const length = alongX ? item.size.x : item.size.y;
+              const span = alongX ? item.size.y : item.size.x;
+              // 环形输送线（size.b 为四边框宽：上、右、下、左）链条走在两侧边框中线上，普通输送线靠边内缩
+              const rails = item.size.b
+                ? (alongX ? [item.size.b[0], item.size.b[2]] : [item.size.b[3], item.size.b[1]])
+                : [1.4, 1.4];
+              const width = Math.min(.55, .6 * Math.min(rails[0], rails[1]));
+              const thick = .3;
+              const chains = new Geometry();
+              [-(span / 2 - rails[0] / 2), span / 2 - rails[1] / 2].forEach(offset => {
+                const strand = new Mesh(this._chainGeometry(length - .4, alongX ? 'x' : 'z', 'y', width, thick));
+                strand.position.set(alongX ? 0 : offset, item.size.z / 2 + thick / 2, alongX ? offset : 0);
+                strand.updateMatrix();
+                chains.merge(new Geometry().fromBufferGeometry(strand.geometry), strand.matrix);
+              });
+              this._chainMaterial ??= new MeshLambertMaterial({ color: '#1d2228' });
+              const chainMesh = new Mesh(chains.toBufferGeometry(), this._chainMaterial);
+              chainMesh.userData = { id: item.id };
+              group.add(chainMesh);
+            }
             break;
           }
           case 'jacking': {
@@ -496,7 +527,10 @@ export class MonitorCanvas extends EventEmitter {
             group.add(object, load);
             break;
           }
-          case 'elevator':
+          case 'elevator': {
+            group = this._buildElevator(item, scope, data);
+            break;
+          }
           case 'pallet': {
             const geometry = new Geometry().fromBufferGeometry(new BoxGeometry(item.size.x, item.size.z, item.size.y, 3, 1, 3));
             switch (item.pos.d) {
@@ -1080,6 +1114,217 @@ export class MonitorCanvas extends EventEmitter {
   }
 
   /**
+   * yzc - 链条几何：沿 dir 方向排列的内外链板（外链板宽长、内链板窄短交替），中心在原点
+   * dir 链条走向，thickAxis 链板厚度方向，剩下的轴为链条宽度方向
+   */
+  private _chainGeometry(length: number, dir: 'x' | 'y' | 'z', thickAxis: 'x' | 'y' | 'z', width: number, thick: number, pitch = .9): BufferGeometry {
+    const geometry = new Geometry();
+    const count = Math.max(1, Math.floor(length / pitch));
+    const start = -(count - 1) * pitch / 2;
+    for (let i = 0; i < count; i++) {
+      const outer = i % 2 === 0;
+      const size = { x: 0, y: 0, z: 0 };
+      size[dir] = pitch * (outer ? .62 : .98);
+      size[thickAxis] = thick * (outer ? 1 : .75);
+      const widthAxis = (['x', 'y', 'z'] as const).find(a => a !== dir && a !== thickAxis);
+      size[widthAxis] = width * (outer ? 1 : .7);
+      const link = new Mesh(new BoxGeometry(size.x, size.y, size.z));
+      link.position[dir] = start + i * pitch;
+      link.updateMatrix();
+      geometry.merge(new Geometry().fromBufferGeometry(link.geometry), link.matrix);
+    }
+    return geometry.toBufferGeometry();
+  }
+
+  /**
+   * yzc - 判断提升机载货台的输送方向：哪一侧（x 两侧 / y 两侧）贴着输送线，就沿哪个方向；都不贴时取长边
+   */
+  private _elevatorTransferAlongX(item: any, scope: number): boolean {
+    const gap = 2;
+    const x0 = item.pos.x, x1 = item.pos.x + item.size.x, y0 = item.pos.y, y1 = item.pos.y + item.size.y;
+    let xSide = 0, ySide = 0;
+    for (const other of this._layout[scope].device) {
+      if (other.type !== 'conveyor') {
+        continue;
+      }
+      const ox0 = other.pos.x, ox1 = other.pos.x + other.size.x, oy0 = other.pos.y, oy1 = other.pos.y + other.size.y;
+      const overlapX = ox0 < x1 && ox1 > x0, overlapY = oy0 < y1 && oy1 > y0;
+      if (overlapY && (Math.abs(ox1 - x0) <= gap || Math.abs(ox0 - x1) <= gap)) {
+        xSide++;
+      }
+      if (overlapX && (Math.abs(oy1 - y0) <= gap || Math.abs(oy0 - y1) <= gap)) {
+        ySide++;
+      }
+    }
+    return xSide || ySide ? xSide > ySide : item.size.x >= item.size.y;
+  }
+
+  /**
+   * yzc - 往复式提升机：四立柱钢框架（状态色）+ 两侧垂直提升链条与上下链轮 + 顶部电机，载货台自带链式输送机，随 currentLayer 升降
+   * 子对象约定：children[0] 框架（材质 [状态色, 状态色]），children[1] 货物（随载货台升降），children[2] 载货台，children[3] 提升机构，children[4] 点选碰撞体
+   * 楼层台面高度取 pos.l（如 [5,15,25]），未配置时沿用同设备组四向车的 pos.l，再缺省 [5,15,25]
+   */
+  private _buildElevator(item: any, scope: number, data: any): Group {
+    const W = item.size.x, D = item.size.y, H = item.size.z; // 场景坐标：X=W，Y(高)=H，Z=D
+    const post = Math.min(1.2, .08 * Math.min(W, D));
+    const addBox = (geometry: Geometry, w: number, h: number, d: number, x: number, y: number, z: number) => {
+      const box = new Mesh(new BoxGeometry(w, h, d));
+      box.position.set(x, y, z);
+      box.updateMatrix();
+      geometry.merge(new Geometry().fromBufferGeometry(box.geometry), box.matrix);
+    };
+    const addCylinder = (geometry: Geometry, r: number, len: number, axis: 'x' | 'z', x: number, y: number, z: number) => {
+      const cylinder = new Mesh(new CylinderGeometry(r, r, len, 16));
+      if (axis === 'x') {
+        cylinder.rotation.z = Math.PI / 2;
+      }
+      else {
+        cylinder.rotation.x = Math.PI / 2;
+      }
+      cylinder.position.set(x, y, z);
+      cylinder.updateMatrix();
+      geometry.merge(new Geometry().fromBufferGeometry(cylinder.geometry), cylinder.matrix);
+    };
+    // 框架：四根立柱 + 顶部、底部一圈横梁
+    const frame = new Geometry();
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        addBox(frame, post, H, post, sx * (W / 2 - post / 2), 0, sz * (D / 2 - post / 2));
+      }
+    }
+    for (const y of [H / 2 - post / 2, -H / 2 + post / 2]) {
+      for (const s of [-1, 1]) {
+        addBox(frame, W, post, post, 0, y, s * (D / 2 - post / 2));
+        addBox(frame, post, post, D, s * (W / 2 - post / 2), y, 0);
+      }
+    }
+    frame.faces.forEach(face => face.materialIndex = 0);
+    const object = new Mesh(frame.toBufferGeometry(), [this._material.state.offline, this._material.state.offline]);
+    object.userData = { id: item.id };
+
+    this._chainMaterial ??= new MeshLambertMaterial({ color: '#1d2228' });
+    this._steelMaterial ??= new MeshLambertMaterial({ color: '#9aa4ae' });
+    this._motorMaterial ??= new MeshLambertMaterial({ color: '#3a414b' });
+
+    // 载货台：钢平台 + 沿输送方向的两条链条（与对接输送线方向一致）
+    const alongX = item.pos.d ? String(item.pos.d).replace('-', '') === 'x' : this._elevatorTransferAlongX(item, scope);
+    const pw = W - 2 * post - .6, pd = D - 2 * post - .6, pt = .8;
+    const carriage = new Group();
+    const platform = new Mesh(new BoxGeometry(pw, pt, pd), this._steelMaterial);
+    platform.position.y = -pt / 2;
+    platform.userData = { id: item.id };
+    const carriageChains = new Geometry();
+    const length = alongX ? pw : pd, span = alongX ? pd : pw;
+    for (const offset of [-(span / 2 - 1.2), span / 2 - 1.2]) {
+      const strand = new Mesh(this._chainGeometry(length - .4, alongX ? 'x' : 'z', 'y', .55, .3));
+      strand.position.set(alongX ? 0 : offset, .15, alongX ? offset : 0);
+      strand.updateMatrix();
+      carriageChains.merge(new Geometry().fromBufferGeometry(strand.geometry), strand.matrix);
+    }
+    const carriageChainMesh = new Mesh(carriageChains.toBufferGeometry(), this._chainMaterial);
+    carriageChainMesh.userData = { id: item.id };
+    carriage.add(platform, carriageChainMesh);
+
+    // 货物：放在载货台链条上，随载货台升降
+    const h = item.size.h || 5;
+    const load = new Mesh(new BoxGeometry(pw - 1, h, pd - 1), this._material.state.loaded);
+    load.visible = false;
+    const squire = .75 * Math.min(pw, pd);
+    load.userData = { id: item.id, scaleX: squire / (pw - 1), scaleY: squire / (pd - 1) };
+
+    // 提升机构：不进出货的两侧立面中间各一组垂直链条（上下链轮之间的一圈），顶部传动轴 + 电机
+    const lift = new Geometry();
+    const liftChains = new Geometry();
+    const r = Math.min(1.1, .09 * (alongX ? D : W));
+    const sideOffset = (alongX ? D : W) / 2 - post - .35; // 链条所在立面（垂直于输送方向的两侧）
+    const top = H / 2 - post - r - .3, bottom = -H / 2 + post + r + .3;
+    for (const s of [-1, 1]) {
+      for (const y of [top, bottom]) {
+        addCylinder(lift, r + .15, .5, alongX ? 'z' : 'x', alongX ? 0 : s * sideOffset, y, alongX ? s * sideOffset : 0);
+      }
+      for (const strandOffset of [-r, r]) {
+        const strand = new Mesh(this._chainGeometry(top - bottom, 'y', alongX ? 'z' : 'x', .45, .25, .8));
+        strand.position.set(alongX ? strandOffset : s * sideOffset, (top + bottom) / 2, alongX ? s * sideOffset : strandOffset);
+        strand.updateMatrix();
+        liftChains.merge(new Geometry().fromBufferGeometry(strand.geometry), strand.matrix);
+      }
+      // 载货台与提升链条之间的连接耳板（随载货台走，放到 carriage 里）
+      const lug = new Mesh(new BoxGeometry(alongX ? 2.4 * r : .5, 1.2, alongX ? .5 : 2.4 * r), this._steelMaterial);
+      lug.position.set(alongX ? 0 : s * (sideOffset - .1), -pt / 2, alongX ? s * (sideOffset - .1) : 0);
+      lug.userData = { id: item.id };
+      carriage.add(lug);
+    }
+    addCylinder(lift, .25, (alongX ? D : W) - 2 * post, alongX ? 'z' : 'x', 0, top, 0);
+    const liftMesh = new Mesh(lift.toBufferGeometry(), this._steelMaterial);
+    liftMesh.userData = { id: item.id };
+    const liftChainMesh = new Mesh(liftChains.toBufferGeometry(), this._chainMaterial);
+    liftChainMesh.userData = { id: item.id };
+    const motor = new Geometry();
+    addBox(motor, alongX ? 2.2 : 3.2, 1.8, alongX ? 3.2 : 2.2, 0, H / 2 + .9, 0);
+    addCylinder(motor, .7, 2, alongX ? 'x' : 'z', alongX ? 2.4 : 0, H / 2 + .9, alongX ? 0 : 2.4);
+    const motorMesh = new Mesh(motor.toBufferGeometry(), this._motorMaterial);
+    motorMesh.userData = { id: item.id };
+    const mechanism = new Group();
+    mechanism.add(liftMesh, liftChainMesh, motorMesh);
+
+    // 点选碰撞体：框架是镂空的，用整机大小的透明盒子保证点击/悬停仍能选中提升机
+    const collider = new Mesh(new BoxGeometry(W, H, D), this._material.hidden);
+    collider.userData = { id: item.id, collider: true };
+
+    const group = new Group();
+    group.position.set(item.pos.x + W / 2, item.pos.z + H / 2, item.pos.y + D / 2);
+    group.add(object, load, carriage, mechanism, collider);
+    const levels: number[] = Array.isArray(item.pos.l) ? item.pos.l
+      : this._layout[scope].device.find((d: any) => d.type === 'rgv' && Array.isArray(d.pos?.l))?.pos.l ?? [5, 15, 25];
+    data.feature = { l: levels, loadHalf: h / 2 };
+    // 初始停在一层（data 之后会成为 group.userData，所以当前高度记在 data 上）
+    this._setElevatorLift(group, levels[0] - group.position.y, h / 2);
+    data.liftY = levels[0] - group.position.y;
+    return group;
+  }
+
+  /**
+   * yzc - 提升机载货台与货物移动到局部高度 y（载货台台面所在高度）
+   */
+  private _setElevatorLift(group: Group, y: number, loadHalf: number): void {
+    group.children[2].position.y = y;
+    group.children[1].position.y = y + .5 + loadHalf;
+    group.userData.liftY = y;
+  }
+
+  /**
+   * yzc - 提升机升降联动：按推送的当前层（currentLayer，缺省 positionlayer/layer）把载货台移到对应楼层台面
+   */
+  private _applyElevatorLift(key: string, raw: any, tween: boolean): void {
+    const group = this._device[key];
+    const feature = group?.userData.feature;
+    const floor = Number(raw?.currentLayer ?? raw?.positionlayer ?? raw?.layer);
+    if (!feature?.l || !Number.isFinite(floor) || floor < 1) {
+      return;
+    }
+    const height = feature.l[Math.min(floor, feature.l.length) - 1];
+    if (!Number.isFinite(height)) {
+      return;
+    }
+    const target = height - group.position.y;
+    if (group.userData.liftY === target) {
+      return;
+    }
+    const tweenKey = `${key}#elevator`;
+    this._tween[tweenKey]?.stop();
+    if (tween) {
+      this._tween[tweenKey] = new Tween({ pos: group.userData.liftY ?? target })
+        .to({ pos: target }, 1500)
+        .easing(Easing.Quadratic.InOut)
+        .onUpdate(e => this._setElevatorLift(group, e.pos, feature.loadHalf))
+        .start();
+    }
+    else {
+      this._setElevatorLift(group, target, feature.loadHalf);
+    }
+  }
+
+  /**
    * yzc - 四向车顶升联动：HighStatus 3 顶升位升满、2 中间位升一半、1 换向位/0 不在位落下；货物随台面一起升降
    */
   private _applyRgvLift(key: string, highStatus: any, tween: boolean): void {
@@ -1391,6 +1636,10 @@ export class MonitorCanvas extends EventEmitter {
                 this._device[key].position[feature.dir] = pos;
               }
             }
+            break;
+          }
+          case 'elevator': {
+            this._applyElevatorLift(key, data[key].raw, tween);
             break;
           }
           //车正反的 Bay变负数
