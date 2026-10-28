@@ -91,7 +91,7 @@ export class MonitorCanvas extends EventEmitter {
   private _envReady = false;
   // yzc - 拟真外观：透视图里设备用工业配色、状态改由发光灯条表示；俯视（分层视图）仍整块状态色，便于一眼看全局
   private _viewMode: 'perspective' | 'top' = 'perspective';
-  private _looks = new WeakMap<Object3D, { body: Material, deck?: Mesh, deckMaterial?: Material, accents: Mesh[], details?: Object3D }>();
+  private _looks = new WeakMap<Object3D, { body: Material, deck?: Mesh, deckMaterial?: Material, accents: Mesh[], details?: Object3D[], topOnly?: Mesh[] }>();
   private _glowMap = new Map<Material, MeshStandardMaterial>();
   private _lookMaterial: { [name: string]: MeshStandardMaterial } = {};
   private _hemiLight: HemisphereLight;
@@ -573,7 +573,7 @@ export class MonitorCanvas extends EventEmitter {
               glowMesh.userData = { id: item.id };
               parts.add(glowMesh);
               group.add(chainMesh, parts);
-              this._looks.set(group, { body: this._industrial('conveyor'), accents: [glowMesh] });
+              this._looks.set(group, { body: this._industrial('conveyor'), accents: [glowMesh], details: [chainMesh, parts] });
               // 货物落在链条上
               if (item.size.h) {
                 group.children[1].position.y = item.size.h / 2 + top + railH + thick + .02;
@@ -890,7 +890,7 @@ export class MonitorCanvas extends EventEmitter {
               deck,
               deckMaterial: this._industrial('rgvDeck'),
               accents: [lightMesh, bandMesh],
-              details
+              details: [details]
             });
             if (param.angle) {
               group.rotateY(param.angle);
@@ -1474,7 +1474,13 @@ export class MonitorCanvas extends EventEmitter {
     beacon.position.set(W / 2 - post / 2, H / 2 + .45, D / 2 - post / 2);
     beacon.userData = { id: item.id };
     mechanism.add(statusBand, beacon);
-    this._looks.set(group, { body: this._industrial('frame'), accents: [statusBand, beacon] });
+    // 俯视（分层视图）只显示一块状态色顶盖，和原来的平面风格一致；内部机构与载货台只在透视图显示
+    const cap = new Mesh(new BoxGeometry(W, .2, D));
+    cap.position.y = H / 2 + .1;
+    cap.userData = { id: item.id };
+    cap.visible = false;
+    mechanism.parent ? mechanism.parent.add(cap) : group.add(cap);
+    this._looks.set(group, { body: this._industrial('frame'), accents: [statusBand, beacon], details: [carriage, mechanism], topOnly: [cap] });
     const levels: number[] = Array.isArray(item.pos.l) ? item.pos.l
       : this._layout[scope].device.find((d: any) => d.type === 'rgv' && Array.isArray(d.pos?.l))?.pos.l ?? [5, 15, 25];
     data.feature = { l: levels, loadHalf: h / 2 };
@@ -1658,10 +1664,21 @@ export class MonitorCanvas extends EventEmitter {
     this._sunLight = new DirectionalLight(0xffffff, .75);
     this._sunLight.castShadow = true;
     this._sunLight.shadow.mapSize.set(2048, 2048);
-    this._sunLight.shadow.bias = -.0004;
-    this._sunLight.shadow.normalBias = .04;
+    // 偏移取大一些，避免大平面（输送线台面、地面）出现条纹状的自阴影
+    this._sunLight.shadow.bias = -.0015;
+    this._sunLight.shadow.normalBias = .25;
     this._sunLight.shadow.radius = 3;
     this._three.scene.add(this._sunLight, this._sunLight.target);
+  }
+
+  /**
+   * yzc - 阴影只在透视图开启；俯视（分层视图）是平面监控风格，不要阴影
+   */
+  private _setShadowsForView(): void {
+    if (this._sunLight) {
+      this._sunLight.castShadow = this._viewMode === 'perspective';
+      this._shadowDirty = true;
+    }
   }
 
   private _shadowDirty = true;
@@ -1717,7 +1734,8 @@ export class MonitorCanvas extends EventEmitter {
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       const ghost = materials.some((m: any) => m === this._material.hidden || m?.transparent);
       object.castShadow = !ghost;
-      object.receiveShadow = true;
+      // 设备之间不互相投影（阴影贴图精度有限，投在台面上会成斑纹），只投到地面
+      object.receiveShadow = false;
     });
   }
 
@@ -1773,7 +1791,7 @@ export class MonitorCanvas extends EventEmitter {
       this._ensureDeviceMaterials();
       const color = (state as MeshLambertMaterial).color ?? new Color('#1677ff');
       // 场景灯光是按原来的 Lambert 材质配的，总亮度对物理材质偏高；固有色按 PAINT_GAIN 压暗，受光面显示出来的正好是状态色，不发白发青
-      paint = new MeshStandardMaterial({ color: color.clone().multiplyScalar(PAINT_GAIN), metalness: .15, roughness: .4, envMapIntensity: .45, side: DoubleSide });
+      paint = new MeshStandardMaterial({ color: color.clone().multiplyScalar(PAINT_GAIN), metalness: .1, roughness: .62, envMapIntensity: .25, side: DoubleSide });
       this._paintMap.set(state, paint);
     }
     return paint;
@@ -1832,18 +1850,19 @@ export class MonitorCanvas extends EventEmitter {
       if (look.deck) {
         look.deck.material = look.deckMaterial;
       }
-      if (look.details) {
-        look.details.visible = true;
-      }
+      look.details?.forEach(o => o.visible = true);
+      look.topOnly?.forEach(o => o.visible = false);
     }
     else {
       materials[0] = state;
       if (look.deck) {
         look.deck.material = materials;
       }
-      if (look.details) {
-        look.details.visible = false;
-      }
+      look.details?.forEach(o => o.visible = false);
+      look.topOnly?.forEach(o => {
+        o.visible = true;
+        o.material = state;
+      });
     }
     const glow = this._glowOf(state);
     look.accents.forEach(mesh => mesh.material = glow);
@@ -1868,6 +1887,7 @@ export class MonitorCanvas extends EventEmitter {
     // 载货样式
     this._material.state.loaded.opacity = .25;
     this._viewMode = 'perspective';
+    this._setShadowsForView();
     for (const key in this._device) {
       const material = ((this._device[key].children[0] as Mesh).material as Material[]);
       material[1] = material[0];
@@ -1916,6 +1936,7 @@ export class MonitorCanvas extends EventEmitter {
         // 载货样式
         this._material.state.loaded.opacity = 1;
         this._viewMode = 'top';
+        this._setShadowsForView();
         for (const key in this._device) {
           const material = ((this._device[key].children[0] as Mesh).material as Material[]);
           material[1] = this._material.hidden;
