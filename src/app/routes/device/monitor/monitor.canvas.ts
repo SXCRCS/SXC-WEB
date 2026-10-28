@@ -13,6 +13,9 @@ import { Tween, Easing, update, getAll as getAllTweens } from '@tweenjs/tween.js
 import { Three } from '../../../shared/utilities/three';
 import { MonitorCanvasEx, ViewConfig } from './monitor.canvas.ex';
 
+/** yzc - 设备工业漆固有色系数：抵消场景总光照偏强，使受光面颜色接近状态色 */
+const PAINT_GAIN = .58;
+
 /** yzc - 监控画布主题色，由组件从 --canvas-* / --state-* 读取后传入 */
 export interface MonitorCanvasTheme {
   font: string;
@@ -1628,13 +1631,14 @@ export class MonitorCanvas extends EventEmitter {
     const ambient = Number(this._theme?.lightAmbient);
     const point = Number(this._theme?.lightPoint);
     // yzc - 环境光/点光源按主题值打折，余下亮度交给天空光 + 带阴影的主光，顶面亮度与原来接近、侧面更有层次
-    this._three.ambientLight.intensity = .55 * (Number.isFinite(ambient) ? ambient : 1);
-    this._three.pointLight.intensity = .3 * (Number.isFinite(point) ? point : 1);
+    // 货架、地面等原有 Lambert 材质的亮度基本保持原样（不发灰），主光只补一点方向感和阴影
+    this._three.ambientLight.intensity = .85 * (Number.isFinite(ambient) ? ambient : 1);
+    this._three.pointLight.intensity = .6 * (Number.isFinite(point) ? point : 1);
     if (this._hemiLight && this._sunLight) {
       // 主题里没有明暗标记，按地面颜色亮度判断
       const dark = new Color(this._theme?.ground ?? '#e8e8e8').getHSL({ h: 0, s: 0, l: 0 }).l < .35;
-      this._hemiLight.intensity = dark ? .3 : .4;
-      this._sunLight.intensity = dark ? .55 : .75;
+      this._hemiLight.intensity = dark ? .2 : .25;
+      this._sunLight.intensity = dark ? .45 : .55;
     }
   }
 
@@ -1758,6 +1762,23 @@ export class MonitorCanvas extends EventEmitter {
     merged.forEach(g => geometry.addGroup(g.start, g.count, g.materialIndex));
   }
 
+  private _paintMap = new Map<Material, MeshStandardMaterial>();
+
+  /**
+   * yzc - 状态色对应的工业漆材质（随主题色同步）
+   */
+  private _paintOf(state: Material): MeshStandardMaterial {
+    let paint = this._paintMap.get(state);
+    if (!paint) {
+      this._ensureDeviceMaterials();
+      const color = (state as MeshLambertMaterial).color ?? new Color('#1677ff');
+      // 场景灯光是按原来的 Lambert 材质配的，总亮度对物理材质偏高；固有色按 PAINT_GAIN 压暗，受光面显示出来的正好是状态色，不发白发青
+      paint = new MeshStandardMaterial({ color: color.clone().multiplyScalar(PAINT_GAIN), metalness: .15, roughness: .4, envMapIntensity: .45, side: DoubleSide });
+      this._paintMap.set(state, paint);
+    }
+    return paint;
+  }
+
   /**
    * yzc - 状态色对应的发光灯条材质（随主题色同步）
    */
@@ -1802,9 +1823,11 @@ export class MonitorCanvas extends EventEmitter {
     const materials = body.material as Material[];
     const state = group.userData.stateMaterial ?? this._material.state.offline;
     if (this._viewMode === 'perspective') {
-      materials[0] = look.body;
+      // 主体用状态色的“工业漆”（带光泽的物理材质），远看颜色清楚，近看有质感
+      const paint = this._paintOf(state);
+      materials[0] = paint;
       if (materials[1] !== this._material.hidden) {
-        materials[1] = look.body;
+        materials[1] = paint;
       }
       if (look.deck) {
         look.deck.material = look.deckMaterial;
@@ -2089,7 +2112,13 @@ export class MonitorCanvas extends EventEmitter {
     for (const key in theme.state) {
       this._material.state[key]?.color.set(theme.state[key]);
     }
-    // yzc - 状态灯条跟随新的状态色
+    // yzc - 工业漆和状态灯条跟随新的状态色
+    this._paintMap.forEach((paint, state) => {
+      const color = (state as MeshLambertMaterial).color;
+      if (color) {
+        paint.color.copy(color).multiplyScalar(PAINT_GAIN);
+      }
+    });
     this._glowMap.forEach((glow, state) => {
       const color = (state as MeshLambertMaterial).color;
       if (color) {
