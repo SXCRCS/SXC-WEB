@@ -121,6 +121,8 @@ export class Three {
 
   public initRaycaster(): void {
     this.raycaster = new Raycaster();
+    // yzc - 图层 1 放“只拾取、不渲染”的网格（如货位点选网格），相机只渲染图层 0
+    this.raycaster.layers.enable(1);
   }
 
   public getIntersects(event: MouseEvent | TouchEvent, objects?: Object3D[], recursive = false): Intersection[] {

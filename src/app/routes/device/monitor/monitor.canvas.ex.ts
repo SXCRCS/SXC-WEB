@@ -56,6 +56,9 @@ export class MonitorCanvasEx {
   private _mesh: { [index: string]: Mesh } = {};
   private _group: { [index: string]: number } = {};
   private _face: { [index: string]: { [index: number]: string } } = {};
+  // yzc - 性能：货位原网格只用于点选（放在图层 1，相机不渲染），显示改用两个合并网格：底板 1 次绘制、有货方块 1 次绘制
+  private _cubes: { [index: string]: { mesh: Mesh, start: { [id: string]: number }, loaded: Set<string> } } = {};
+  private _cubesDirty = new Set<string>();
   // yzc - 轨道透明货格（几何与 stock 同款，仅 hidden 材质）
   private _trackMesh: { [index: string]: Mesh } = {};
   private _trackFace: { [index: string]: { [index: number]: string } } = {};
@@ -80,6 +83,9 @@ export class MonitorCanvasEx {
     for (let z = 0; z < data.length; z++) {
       const index = (z + 1).toString().padStart(2, '0');
       const geometry = new Geometry();
+      const flats = new Geometry();
+      const cubes = new Geometry();
+      const cubeStart: { [id: string]: number } = {};
       let group = -1;
       let face = 0;
       this._face[index] = {};
@@ -104,6 +110,10 @@ export class MonitorCanvasEx {
             geometry.merge(geometry1, cube.matrix, 0);
             const cubeFaceCount = geometry1.faces.length;
             const id = `${(z + 1).toString().padStart(2, '0')}-${y.toString().padStart(2, '0')}-${Math.abs(x).toString().padStart(2, '0')}`;
+            // 显示用合并网格（非索引几何：每个三角面 3 个顶点，按合并顺序排列）
+            flats.merge(geometry0, flat.matrix, 0);
+            cubeStart[id] = cubes.faces.length * 3;
+            cubes.merge(geometry1, cube.matrix, 0);
             this._group[id] = (group += 2);
             for (let i = 0; i < flatFaceCount + cubeFaceCount; i++) {
               this._face[index][face++] = id;
@@ -116,6 +126,13 @@ export class MonitorCanvasEx {
         index: index,
         layer: 1 << z
       };
+      // 原网格保留分组和面序号（点选/悬停按 faceIndex 反查货位），但移到图层 1 只参与拾取、不参与渲染
+      layer.layers.set(1);
+      const flatMesh = new Mesh(flats.toBufferGeometry(), this._material.infra);
+      const cubeMesh = new Mesh(cubes.toBufferGeometry(), this._material.state.loaded);
+      cubeMesh.geometry.setIndex([]);
+      layer.add(flatMesh, cubeMesh);
+      this._cubes[index] = { mesh: cubeMesh, start: cubeStart, loaded: new Set() };
       this._three.scene.add(layer);
       this._geometry[index] = layer.geometry;
       this._mesh[index] = layer;
@@ -171,6 +188,8 @@ export class MonitorCanvasEx {
         layer: 1 << z,
         track: true
       };
+      // 轨道货格本来就是全透明、只用于点选：放到图层 1，不再参与渲染
+      layer.layers.set(1);
       this._three.scene.add(layer);
       this._trackMesh[index] = layer;
     }
@@ -347,10 +366,41 @@ export class MonitorCanvasEx {
    * 刷新状态
    */
   public refresh(id: string, state: boolean): void {
-    const group = this._geometry[id.substring(0, 2)]?.groups[this._group[id]];
+    const index = id.substring(0, 2);
+    const group = this._geometry[index]?.groups[this._group[id]];
     if (group) {
       group.materialIndex = state ? 1 : 0;
     }
+    // 显示网格：记录有货货位，同一轮刷新结束后统一重建一次绘制索引
+    const cubes = this._cubes[index];
+    if (cubes && cubes.start[id] !== undefined && cubes.loaded.has(id) !== !!state) {
+      state ? cubes.loaded.add(id) : cubes.loaded.delete(id);
+      if (!this._cubesDirty.size) {
+        Promise.resolve().then(() => this._rebuildCubes());
+      }
+      this._cubesDirty.add(index);
+    }
+  }
+
+  /**
+   * yzc - 只把有货的方块写进绘制索引：每层 1 次绘制，空货位不画
+   */
+  private _rebuildCubes(): void {
+    for (const index of this._cubesDirty) {
+      const cubes = this._cubes[index];
+      if (!cubes) {
+        continue;
+      }
+      const indices: number[] = [];
+      for (const id of cubes.loaded) {
+        const start = cubes.start[id];
+        for (let i = 0; i < 36; i++) {
+          indices.push(start + i);
+        }
+      }
+      cubes.mesh.geometry.setIndex(indices);
+    }
+    this._cubesDirty.clear();
   }
 
   /**

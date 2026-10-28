@@ -2,13 +2,14 @@ import { ElementRef } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { EventEmitter } from 'events';
 import { debounce } from 'lodash-es';
-import { Color, Quaternion, Vector2, Vector3, Group, Mesh, Material, MeshBasicMaterial, MeshLambertMaterial, LineBasicMaterial, BoxGeometry, CylinderGeometry, ConeGeometry, ShapeGeometry, ExtrudeGeometry, EdgesGeometry, BufferGeometry, DoubleSide, Shape, LineSegments, CanvasTexture, Object3D, Box3 } from 'three';
+import { Color, Quaternion, Vector2, Vector3, Group, Mesh, Material, MeshBasicMaterial, MeshLambertMaterial, LineBasicMaterial, BoxGeometry, CylinderGeometry, ConeGeometry, ShapeGeometry, ExtrudeGeometry, EdgesGeometry, BufferGeometry, DoubleSide, Shape, LineSegments, CanvasTexture, Object3D, Box3, MeshStandardMaterial, RepeatWrapping, PMREMGenerator, HemisphereLight, DirectionalLight, PCFShadowMap, BufferAttribute } from 'three';
 import { Geometry, Face3 } from 'three/examples/jsm/deprecated/Geometry.js';
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CSG } from 'three-csg-ts';
-import { Tween, Easing, update } from '@tweenjs/tween.js';
+import { Tween, Easing, update, getAll as getAllTweens } from '@tweenjs/tween.js';
 import { Three } from '../../../shared/utilities/three';
 import { MonitorCanvasEx, ViewConfig } from './monitor.canvas.ex';
 
@@ -81,9 +82,17 @@ export class MonitorCanvas extends EventEmitter {
   // yzc - 四向车两端灯条，固定浅色，不受光照影响
   private _rgvLightMaterial: MeshBasicMaterial;
   // yzc - 输送线/提升机链条（黑色）、提升机载货台与链轮（钢灰）、提升机顶部电机（深灰），固定颜色不随状态变化
-  private _chainMaterial: MeshLambertMaterial;
-  private _steelMaterial: MeshLambertMaterial;
-  private _motorMaterial: MeshLambertMaterial;
+  private _chainMaterial: MeshStandardMaterial;
+  private _steelMaterial: MeshStandardMaterial;
+  private _motorMaterial: MeshStandardMaterial;
+  private _envReady = false;
+  // yzc - 拟真外观：透视图里设备用工业配色、状态改由发光灯条表示；俯视（分层视图）仍整块状态色，便于一眼看全局
+  private _viewMode: 'perspective' | 'top' = 'perspective';
+  private _looks = new WeakMap<Object3D, { body: Material, deck?: Mesh, deckMaterial?: Material, accents: Mesh[], details?: Object3D }>();
+  private _glowMap = new Map<Material, MeshStandardMaterial>();
+  private _lookMaterial: { [name: string]: MeshStandardMaterial } = {};
+  private _hemiLight: HemisphereLight;
+  private _sunLight: DirectionalLight;
   private _animate =(pos0: Vector3, pos1: Vector3) => ({
     duration: 500 * Math.abs(pos0.distanceTo(pos1)) / this._world.top.position.y
   });
@@ -178,6 +187,7 @@ export class MonitorCanvas extends EventEmitter {
       this._three.initCSS2DRenderer();
       this._three.initAmbientLight();
       this._three.initPointLight();
+      this._setupRealisticLighting();
       this._applyLightTheme();
       this._three.initControls();
       this._three.initRaycaster();
@@ -216,6 +226,7 @@ export class MonitorCanvas extends EventEmitter {
         }
       };
       this._three.onrender.subscribe(update);
+      this._three.onrender.subscribe(() => this._tickShadows());
       this._ex = new MonitorCanvasEx(this._three, this._material, this._httpClient);
       // yzc - 滚轮缩放时同步调整坐标标签疏密
       this._three.controls.addEventListener('change', () => this._updateAxisDensity());
@@ -487,8 +498,10 @@ export class MonitorCanvas extends EventEmitter {
               // children[1] 约定为货物，没有货物时放空占位，避免链条被当成货物隐藏
               group.add(new Group());
             }
-            // yzc - 链式输送机：顶面两侧各一条黑色链条，沿输送方向（pos.d 指定 x/y，否则取长边）
+            // yzc - 链式输送机：两侧钢导轨上各走一条滚子链，两端链轮，驱动端外侧挂减速电机；
+            // 沿输送方向（pos.d 指定 x/y，否则取长边）。children[2] 链条，children[3] 导轨/链轮/电机
             {
+              this._ensureDeviceMaterials();
               const alongX = item.pos.d ? String(item.pos.d).replace('-', '') === 'x' : item.size.x >= item.size.y;
               const length = alongX ? item.size.x : item.size.y;
               const span = alongX ? item.size.y : item.size.x;
@@ -496,19 +509,72 @@ export class MonitorCanvas extends EventEmitter {
               const rails = item.size.b
                 ? (alongX ? [item.size.b[0], item.size.b[2]] : [item.size.b[3], item.size.b[1]])
                 : [1.4, 1.4];
-              const width = Math.min(.55, .6 * Math.min(rails[0], rails[1]));
-              const thick = .3;
+              const width = Math.min(.42, .5 * Math.min(rails[0], rails[1]));
+              const railH = .3, thick = .18, sprocketR = .32;
+              const top = item.size.z / 2;
+              const place = (geometry: Geometry, source: BufferGeometry, along: number, y: number, across: number, rotateAcross = false) => {
+                const mesh = new Mesh(source);
+                if (rotateAcross) {
+                  // 圆柱轴线沿“横向”（垂直于输送方向的水平轴）
+                  alongX ? mesh.rotation.x = Math.PI / 2 : mesh.rotation.z = Math.PI / 2;
+                }
+                mesh.position.set(alongX ? along : across, y, alongX ? across : along);
+                mesh.updateMatrix();
+                geometry.merge(new Geometry().fromBufferGeometry(mesh.geometry), mesh.matrix);
+              };
               const chains = new Geometry();
-              [-(span / 2 - rails[0] / 2), span / 2 - rails[1] / 2].forEach(offset => {
-                const strand = new Mesh(this._chainGeometry(length - .4, alongX ? 'x' : 'z', 'y', width, thick));
-                strand.position.set(alongX ? 0 : offset, item.size.z / 2 + thick / 2, alongX ? offset : 0);
-                strand.updateMatrix();
-                chains.merge(new Geometry().fromBufferGeometry(strand.geometry), strand.matrix);
-              });
-              this._chainMaterial ??= new MeshLambertMaterial({ color: '#1d2228' });
+              const steel = new Geometry();
+              const offsets = [-(span / 2 - rails[0] / 2), span / 2 - rails[1] / 2];
+              for (const offset of offsets) {
+                // 导轨（略宽于链条）
+                place(steel, new BoxGeometry(alongX ? length - .2 : width + .24, railH, alongX ? width + .24 : length - .2), 0, top + railH / 2, offset);
+                // 链条压在导轨上，两端绕过链轮
+                place(chains, this._chainStrip(length - 2 * sprocketR - .2, alongX ? 'x' : 'z', 'y', width, thick), 0, top + railH + thick / 2, offset);
+                for (const end of [-1, 1]) {
+                  place(steel, new CylinderGeometry(sprocketR, sprocketR, width + .1, 20), end * (length / 2 - sprocketR - .1), top + railH + thick / 2 - sprocketR + .09, offset, true);
+                }
+              }
+              // 驱动：+端一根横向传动轴连两侧链轮，外侧挂减速机 + 电机（环形输送线不画驱动）
+              const drive = new Geometry();
+              if (!item.size.b && length >= 6) {
+                const along = length / 2 - sprocketR - .1, y = top + railH + thick / 2 - sprocketR + .09;
+                place(steel, new CylinderGeometry(.12, .12, span - .6, 12), along, y, 0, true);
+                const side = offsets[1] + width / 2 + .7;
+                place(drive, new BoxGeometry(alongX ? .9 : 1.1, 1.0, alongX ? 1.1 : .9), along - .2, y - .1, side);
+                const motor = new Mesh(new CylinderGeometry(.38, .38, 1.5, 20));
+                alongX ? motor.rotation.z = Math.PI / 2 : motor.rotation.x = Math.PI / 2;
+                motor.position.set(alongX ? along - 1.35 : side, y - .1, alongX ? side : along - 1.35);
+                motor.updateMatrix();
+                drive.merge(new Geometry().fromBufferGeometry(motor.geometry), motor.matrix);
+              }
               const chainMesh = new Mesh(chains.toBufferGeometry(), this._chainMaterial);
               chainMesh.userData = { id: item.id };
-              group.add(chainMesh);
+              const steelMesh = new Mesh(steel.toBufferGeometry(), this._steelMaterial);
+              steelMesh.userData = { id: item.id };
+              const parts = new Group();
+              parts.add(steelMesh);
+              if (drive.faces.length) {
+                const driveMesh = new Mesh(drive.toBufferGeometry(), this._motorMaterial);
+                driveMesh.userData = { id: item.id };
+                parts.add(driveMesh);
+              }
+              // 状态灯带：机架两条长边外侧各一条细灯带（透视图里机架是深灰钢色）
+              const glowStrips = new Geometry();
+              for (const s of [-1, 1]) {
+                const strip = new Mesh(new BoxGeometry(alongX ? length - .4 : .08, .22 * Math.max(.6, item.size.z), alongX ? .08 : length - .4));
+                strip.position.set(alongX ? 0 : s * (span / 2 + .04), top - .2 * Math.max(.6, item.size.z), alongX ? s * (span / 2 + .04) : 0);
+                strip.updateMatrix();
+                glowStrips.merge(new Geometry().fromBufferGeometry(strip.geometry), strip.matrix);
+              }
+              const glowMesh = new Mesh(glowStrips.toBufferGeometry());
+              glowMesh.userData = { id: item.id };
+              parts.add(glowMesh);
+              group.add(chainMesh, parts);
+              this._looks.set(group, { body: this._industrial('conveyor'), accents: [glowMesh] });
+              // 货物落在链条上
+              if (item.size.h) {
+                group.children[1].position.y = item.size.h / 2 + top + railH + thick + .02;
+              }
             }
             break;
           }
@@ -756,11 +822,12 @@ export class MonitorCanvas extends EventEmitter {
             const placeholder = new Group();
             column.material = this._rgvWheelMaterial;
             this._fitRgvColumn(column, bodyTop, 0);
-            // yzc - 两端指示灯条：车头车尾各一条柔和浅色灯条，固定颜色不随状态变化
+            // yzc - 两端状态灯条：车头车尾各一条，透视图里按设备状态发光（见 _applyLook）
+            const bodyH = bodyTop - bodyBottom;
             const lights = new Geometry();
             for (const sz of [-1, 1]) {
-              const light = new Mesh(new BoxGeometry(.36 * s, .14 * (bodyTop - bodyBottom), .02 * f));
-              light.position.set(0, bodyBottom + .62 * (bodyTop - bodyBottom), sz * (f / 2 + .01 * f));
+              const light = new Mesh(new BoxGeometry(.5 * s, .16 * bodyH, .02 * f));
+              light.position.set(0, bodyBottom + .62 * bodyH, sz * (f / 2 + .01 * f));
               light.updateMatrix();
               lights.merge(new Geometry().fromBufferGeometry(light.geometry), light.matrix);
             }
@@ -776,6 +843,52 @@ export class MonitorCanvas extends EventEmitter {
             group = new Group();
             group.position.set(item.pos.x + item.size.x / 2, item.pos.z + item.size.z / 2, item.pos.y + item.size.y / 2);
             group.add(object, load, placeholder, deck, column, lightMesh, wheelsZ, wheelsX);
+            // yzc - children[8] 细节件（只在透视图显示）：车身一圈状态色腰线、两端黑色橡胶防撞块、端面光电传感器
+            const details = new Group();
+            const band = new Geometry();
+            const bandH = .08 * bodyH, bandY = bodyBottom + .32 * bodyH;
+            for (const sz of [-1, 1]) {
+              const strip = new Mesh(new BoxGeometry(.66 * s, bandH, .015 * f));
+              strip.position.set(0, bandY, sz * (f / 2 + .006 * f));
+              strip.updateMatrix();
+              band.merge(new Geometry().fromBufferGeometry(strip.geometry), strip.matrix);
+            }
+            for (const sx of [-1, 1]) {
+              const strip = new Mesh(new BoxGeometry(.015 * s, bandH, .66 * f));
+              strip.position.set(sx * (s / 2 + .006 * s), bandY, 0);
+              strip.updateMatrix();
+              band.merge(new Geometry().fromBufferGeometry(strip.geometry), strip.matrix);
+            }
+            const bandMesh = new Mesh(band.toBufferGeometry());
+            bandMesh.userData = { id: item.id };
+            const bumpers = new Geometry();
+            const sensors = new Geometry();
+            for (const sz of [-1, 1]) {
+              for (const sx of [-1, 1]) {
+                const bumper = new Mesh(new BoxGeometry(.13 * s, .42 * bodyH, .045 * f));
+                bumper.position.set(sx * .37 * s, bodyBottom + .45 * bodyH, sz * (f / 2 + .02 * f));
+                bumper.updateMatrix();
+                bumpers.merge(new Geometry().fromBufferGeometry(bumper.geometry), bumper.matrix);
+                const sensor = new Mesh(new CylinderGeometry(.035 * s, .035 * s, .03 * f, 12));
+                sensor.rotation.x = Math.PI / 2;
+                sensor.position.set(sx * .2 * s, bodyBottom + .3 * bodyH, sz * (f / 2 + .012 * f));
+                sensor.updateMatrix();
+                sensors.merge(new Geometry().fromBufferGeometry(sensor.geometry), sensor.matrix);
+              }
+            }
+            const bumperMesh = new Mesh(bumpers.toBufferGeometry(), this._industrial('rubber'));
+            bumperMesh.userData = { id: item.id };
+            const sensorMesh = new Mesh(sensors.toBufferGeometry(), this._industrial('sensor'));
+            sensorMesh.userData = { id: item.id };
+            details.add(bandMesh, bumperMesh, sensorMesh);
+            group.add(details);
+            this._looks.set(group, {
+              body: this._industrial('rgvBody'),
+              deck,
+              deckMaterial: this._industrial('rgvDeck'),
+              accents: [lightMesh, bandMesh],
+              details
+            });
             if (param.angle) {
               group.rotateY(param.angle);
             }
@@ -836,6 +949,8 @@ export class MonitorCanvas extends EventEmitter {
           group.userData = data;
           this._three.scene.add(group);
           this._device[item.id] = group;
+          this._prepareShadows(group);
+          this._applyLook(group);
         }
       }
       // 绘制扩展项
@@ -855,8 +970,11 @@ export class MonitorCanvas extends EventEmitter {
         ground.rotateX(Math.PI / 2);
         ground.translateZ(.1);
         ground.userData = { layer: 255 };
+        ground.receiveShadow = true;
         this._three.scene.add(ground);
       }
+      // yzc - 资源控制：货位（大面积半透明、多层叠加）不接收阴影，只有地面和设备接收
+      this._shadowDirty = true;
       // 世界参数
       this._world.center.set(
         xmin + (xmax - xmin) / 2,
@@ -872,6 +990,7 @@ export class MonitorCanvas extends EventEmitter {
       this._three.camera.position.copy(this._world.panoramic.position);
       this._three.camera.quaternion.copy(this._world.panoramic.quaternion);
       this._three.pointLight.position.set(this._world.center.x, ymax * 2, zmax * 2);
+      this._placeSunLight(this._world.center, this._world.span, ymax);
       this._three.controls.target.copy(this._focusSpan.x > 0 ? this._focusCenter : this._world.center)
       this._three.controls.update();
       resolve();
@@ -1114,26 +1233,87 @@ export class MonitorCanvas extends EventEmitter {
   }
 
   /**
-   * yzc - 链条几何：沿 dir 方向排列的内外链板（外链板宽长、内链板窄短交替），中心在原点
-   * dir 链条走向，thickAxis 链板厚度方向，剩下的轴为链条宽度方向
+   * yzc - 输送线/提升机部件材质：链条（滚子链纹理）、钢件、电机用金属质感的物理材质，
+   * 并给场景加一次室内环境光（只影响 MeshStandardMaterial，原有货架/四向车的 Lambert 材质不受影响）
    */
-  private _chainGeometry(length: number, dir: 'x' | 'y' | 'z', thickAxis: 'x' | 'y' | 'z', width: number, thick: number, pitch = .9): BufferGeometry {
-    const geometry = new Geometry();
-    const count = Math.max(1, Math.floor(length / pitch));
-    const start = -(count - 1) * pitch / 2;
-    for (let i = 0; i < count; i++) {
-      const outer = i % 2 === 0;
-      const size = { x: 0, y: 0, z: 0 };
-      size[dir] = pitch * (outer ? .62 : .98);
-      size[thickAxis] = thick * (outer ? 1 : .75);
-      const widthAxis = (['x', 'y', 'z'] as const).find(a => a !== dir && a !== thickAxis);
-      size[widthAxis] = width * (outer ? 1 : .7);
-      const link = new Mesh(new BoxGeometry(size.x, size.y, size.z));
-      link.position[dir] = start + i * pitch;
-      link.updateMatrix();
-      geometry.merge(new Geometry().fromBufferGeometry(link.geometry), link.matrix);
+  private _ensureDeviceMaterials(): void {
+    if (!this._envReady && this._three?.renderer) {
+      const pmrem = new PMREMGenerator(this._three.renderer);
+      this._three.scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+      pmrem.dispose();
+      this._envReady = true;
     }
-    return geometry.toBufferGeometry();
+    this._chainMaterial ??= new MeshStandardMaterial({ map: this._makeChainTexture(), color: '#ffffff', metalness: .55, roughness: .45, envMapIntensity: .45 });
+    this._steelMaterial ??= new MeshStandardMaterial({ color: '#9aa3ad', metalness: .6, roughness: .38, envMapIntensity: .5 });
+    this._motorMaterial ??= new MeshStandardMaterial({ color: '#2f4f6e', metalness: .35, roughness: .5, envMapIntensity: .4 });
+  }
+
+  /**
+   * yzc - 滚子链俯视纹理：一个纹理周期 = 两个节距（外链板 + 内链板），销轴高光；远处 mipmap 自然融成深色金属
+   */
+  private _makeChainTexture(): CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 32;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#141619';
+    g.fillRect(0, 0, 128, 32);
+    const plate = (x: number, w: number, h: number, color: string) => {
+      const y = (32 - h) / 2, r = h / 2;
+      g.fillStyle = color;
+      g.beginPath();
+      g.moveTo(x + r, y);
+      g.arcTo(x + w, y, x + w, y + h, r);
+      g.arcTo(x + w, y + h, x, y + h, r);
+      g.arcTo(x, y + h, x, y, r);
+      g.arcTo(x, y, x + w, y, r);
+      g.fill();
+    };
+    // 销轴在 x=16、x=80（节距 64px）。内链板（窄、暗）连 80→144，跨过纹理边界，左右各画一份保证平铺无缝
+    plate(68, 88, 18, '#2c3036');
+    plate(-60, 88, 18, '#2c3036');
+    // 外链板（宽、亮）连 16→80
+    plate(4, 88, 26, '#4b525b');
+    // 销轴，带一点高光
+    for (const x of [16, 80]) {
+      g.fillStyle = '#1b1e22';
+      g.beginPath();
+      g.arc(x, 16, 6, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#9aa3ad';
+      g.beginPath();
+      g.arc(x - 1.2, 14.8, 3, 0, Math.PI * 2);
+      g.fill();
+    }
+    const texture = new CanvasTexture(canvas);
+    texture.wrapS = RepeatWrapping;
+    texture.anisotropy = 8;
+    return texture;
+  }
+
+  /**
+   * yzc - 一段链条：连续链条带 + 滚子链纹理（每个纹理周期 = 1 个场景单位，即两个节距）
+   * dir 链条走向，thickAxis 链板厚度方向，另一个轴为链条宽度方向；中心在原点
+   */
+  private _chainStrip(length: number, dir: 'x' | 'y' | 'z', thickAxis: 'x' | 'y' | 'z', width: number, thick: number): BufferGeometry {
+    const geometry = new BoxGeometry(length, thick, width);
+    const uv = geometry.attributes.uv, normal = geometry.attributes.normal;
+    for (let i = 0; i < uv.count; i++) {
+      // 除两个端面外，各面的 u 都沿链条长度方向，按长度重复纹理
+      if (Math.abs(normal.getX(i)) < .5) {
+        uv.setX(i, uv.getX(i) * length);
+      }
+    }
+    if (dir === 'z') {
+      geometry.rotateY(Math.PI / 2);
+    }
+    else if (dir === 'y') {
+      geometry.rotateZ(Math.PI / 2);
+      if (thickAxis === 'z') {
+        geometry.rotateY(Math.PI / 2);
+      }
+    }
+    return geometry;
   }
 
   /**
@@ -1174,7 +1354,7 @@ export class MonitorCanvas extends EventEmitter {
       geometry.merge(new Geometry().fromBufferGeometry(box.geometry), box.matrix);
     };
     const addCylinder = (geometry: Geometry, r: number, len: number, axis: 'x' | 'z', x: number, y: number, z: number) => {
-      const cylinder = new Mesh(new CylinderGeometry(r, r, len, 16));
+      const cylinder = new Mesh(new CylinderGeometry(r, r, len, 28));
       if (axis === 'x') {
         cylinder.rotation.z = Math.PI / 2;
       }
@@ -1202,11 +1382,9 @@ export class MonitorCanvas extends EventEmitter {
     const object = new Mesh(frame.toBufferGeometry(), [this._material.state.offline, this._material.state.offline]);
     object.userData = { id: item.id };
 
-    this._chainMaterial ??= new MeshLambertMaterial({ color: '#1d2228' });
-    this._steelMaterial ??= new MeshLambertMaterial({ color: '#9aa4ae' });
-    this._motorMaterial ??= new MeshLambertMaterial({ color: '#3a414b' });
+    this._ensureDeviceMaterials();
 
-    // 载货台：钢平台 + 沿输送方向的两条链条（与对接输送线方向一致）
+    // 载货台：钢平台 + 两条导轨上的链条，沿输送方向（与对接输送线方向一致）
     const alongX = item.pos.d ? String(item.pos.d).replace('-', '') === 'x' : this._elevatorTransferAlongX(item, scope);
     const pw = W - 2 * post - .6, pd = D - 2 * post - .6, pt = .8;
     const carriage = new Group();
@@ -1214,16 +1392,23 @@ export class MonitorCanvas extends EventEmitter {
     platform.position.y = -pt / 2;
     platform.userData = { id: item.id };
     const carriageChains = new Geometry();
+    const carriageRails = new Geometry();
     const length = alongX ? pw : pd, span = alongX ? pd : pw;
-    for (const offset of [-(span / 2 - 1.2), span / 2 - 1.2]) {
-      const strand = new Mesh(this._chainGeometry(length - .4, alongX ? 'x' : 'z', 'y', .55, .3));
-      strand.position.set(alongX ? 0 : offset, .15, alongX ? offset : 0);
+    for (const offset of [-(span / 2 - 1.4), span / 2 - 1.4]) {
+      const rail = new Mesh(new BoxGeometry(alongX ? length - .2 : .66, .3, alongX ? .66 : length - .2));
+      rail.position.set(alongX ? 0 : offset, .15, alongX ? offset : 0);
+      rail.updateMatrix();
+      carriageRails.merge(new Geometry().fromBufferGeometry(rail.geometry), rail.matrix);
+      const strand = new Mesh(this._chainStrip(length - .6, alongX ? 'x' : 'z', 'y', .42, .18));
+      strand.position.set(alongX ? 0 : offset, .39, alongX ? offset : 0);
       strand.updateMatrix();
       carriageChains.merge(new Geometry().fromBufferGeometry(strand.geometry), strand.matrix);
     }
     const carriageChainMesh = new Mesh(carriageChains.toBufferGeometry(), this._chainMaterial);
     carriageChainMesh.userData = { id: item.id };
-    carriage.add(platform, carriageChainMesh);
+    const carriageRailMesh = new Mesh(carriageRails.toBufferGeometry(), this._steelMaterial);
+    carriageRailMesh.userData = { id: item.id };
+    carriage.add(platform, carriageRailMesh, carriageChainMesh);
 
     // 货物：放在载货台链条上，随载货台升降
     const h = item.size.h || 5;
@@ -1243,7 +1428,7 @@ export class MonitorCanvas extends EventEmitter {
         addCylinder(lift, r + .15, .5, alongX ? 'z' : 'x', alongX ? 0 : s * sideOffset, y, alongX ? s * sideOffset : 0);
       }
       for (const strandOffset of [-r, r]) {
-        const strand = new Mesh(this._chainGeometry(top - bottom, 'y', alongX ? 'z' : 'x', .45, .25, .8));
+        const strand = new Mesh(this._chainStrip(top - bottom, 'y', alongX ? 'z' : 'x', .45, .22));
         strand.position.set(alongX ? strandOffset : s * sideOffset, (top + bottom) / 2, alongX ? s * sideOffset : strandOffset);
         strand.updateMatrix();
         liftChains.merge(new Geometry().fromBufferGeometry(strand.geometry), strand.matrix);
@@ -1274,6 +1459,19 @@ export class MonitorCanvas extends EventEmitter {
     const group = new Group();
     group.position.set(item.pos.x + W / 2, item.pos.z + H / 2, item.pos.y + D / 2);
     group.add(object, load, carriage, mechanism, collider);
+    // yzc - 状态显示：顶部角上一个警示灯 + 顶框外侧一圈状态色灯带（透视图里框架是浅灰钢色）
+    const status = new Geometry();
+    for (const s of [-1, 1]) {
+      addBox(status, W + .12, .28, .1, 0, H / 2 - post * .5, s * (D / 2 + .05));
+      addBox(status, .1, .28, D + .12, s * (W / 2 + .05), H / 2 - post * .5, 0);
+    }
+    const statusBand = new Mesh(status.toBufferGeometry());
+    statusBand.userData = { id: item.id };
+    const beacon = new Mesh(new CylinderGeometry(.45, .55, .9, 20));
+    beacon.position.set(W / 2 - post / 2, H / 2 + .45, D / 2 - post / 2);
+    beacon.userData = { id: item.id };
+    mechanism.add(statusBand, beacon);
+    this._looks.set(group, { body: this._industrial('frame'), accents: [statusBand, beacon] });
     const levels: number[] = Array.isArray(item.pos.l) ? item.pos.l
       : this._layout[scope].device.find((d: any) => d.type === 'rgv' && Array.isArray(d.pos?.l))?.pos.l ?? [5, 15, 25];
     data.feature = { l: levels, loadHalf: h / 2 };
@@ -1429,8 +1627,203 @@ export class MonitorCanvas extends EventEmitter {
     }
     const ambient = Number(this._theme?.lightAmbient);
     const point = Number(this._theme?.lightPoint);
-    this._three.ambientLight.intensity = Number.isFinite(ambient) ? ambient : 1;
-    this._three.pointLight.intensity = Number.isFinite(point) ? point : 1;
+    // yzc - 环境光/点光源按主题值打折，余下亮度交给天空光 + 带阴影的主光，顶面亮度与原来接近、侧面更有层次
+    this._three.ambientLight.intensity = .55 * (Number.isFinite(ambient) ? ambient : 1);
+    this._three.pointLight.intensity = .3 * (Number.isFinite(point) ? point : 1);
+    if (this._hemiLight && this._sunLight) {
+      // 主题里没有明暗标记，按地面颜色亮度判断
+      const dark = new Color(this._theme?.ground ?? '#e8e8e8').getHSL({ h: 0, s: 0, l: 0 }).l < .35;
+      this._hemiLight.intensity = dark ? .3 : .4;
+      this._sunLight.intensity = dark ? .55 : .75;
+    }
+  }
+
+  /**
+   * yzc - 拟真光照：高分屏按实际像素渲染（上限 2 倍，照顾核显），天空光 + 方向主光 + 柔和阴影
+   */
+  private _setupRealisticLighting(): void {
+    const renderer = this._three.renderer;
+    // 资源控制：像素比上限 1.5；阴影用 PCF（比 PCFSoft 便宜），且不逐帧重算，只在设备变化/动画时按需更新（见 _tickShadows）
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+    this._hemiLight = new HemisphereLight(0xffffff, 0xb8bec6, .4);
+    this._three.scene.add(this._hemiLight);
+    this._sunLight = new DirectionalLight(0xffffff, .75);
+    this._sunLight.castShadow = true;
+    this._sunLight.shadow.mapSize.set(2048, 2048);
+    this._sunLight.shadow.bias = -.0004;
+    this._sunLight.shadow.normalBias = .04;
+    this._sunLight.shadow.radius = 3;
+    this._three.scene.add(this._sunLight, this._sunLight.target);
+  }
+
+  private _shadowDirty = true;
+  private _shadowAt = 0;
+
+  /**
+   * yzc - 阴影按需更新：有数据刷新或补间动画（升降、行驶、顶升）时才重算，且最多每 100ms 一次；静止时不重算
+   */
+  private _tickShadows(): void {
+    const shadowMap = this._three?.renderer?.shadowMap;
+    if (!shadowMap?.enabled) {
+      return;
+    }
+    const now = performance.now();
+    if ((this._shadowDirty || getAllTweens().length > 0) && now - this._shadowAt >= 100) {
+      shadowMap.needsUpdate = true;
+      this._shadowAt = now;
+      this._shadowDirty = false;
+    }
+  }
+
+  /**
+   * yzc - 主光与阴影范围跟随场景：从左前上方照射，阴影相机刚好罩住整个场景
+   */
+  private _placeSunLight(center: Vector3, span: Vector3, ceil: number): void {
+    if (!this._sunLight) {
+      return;
+    }
+    const reach = Math.max(span.x, span.z) * .6 + 20;
+    this._sunLight.position.set(center.x - .35 * reach, ceil + reach, center.z + .55 * reach);
+    this._sunLight.target.position.copy(center);
+    const cam = this._sunLight.shadow.camera;
+    cam.left = -reach;
+    cam.right = reach;
+    cam.top = reach;
+    cam.bottom = -reach;
+    cam.near = 1;
+    cam.far = 4 * reach + ceil;
+    cam.updateProjectionMatrix();
+  }
+
+  /**
+   * yzc - 设备投射/接收阴影（透明货物、碰撞体不投影），其余场景物体只接收阴影
+   */
+  private _prepareShadows(group: Object3D): void {
+    group.traverse((object: any) => {
+      if (!object.isMesh) {
+        return;
+      }
+      if (Array.isArray(object.material)) {
+        this._compactGroups(object.geometry);
+      }
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      const ghost = materials.some((m: any) => m === this._material.hidden || m?.transparent);
+      object.castShadow = !ghost;
+      object.receiveShadow = true;
+    });
+  }
+
+  /**
+   * yzc - 性能：多材质网格每个分组就是一次绘制调用。把材质相同的分组挪到一起合并成一段（非索引几何），
+   * 例如四向车车身从 24 次绘制降到 1~2 次；只改顶点顺序，不改外观
+   */
+  private _compactGroups(geometry: BufferGeometry): void {
+    const groups = geometry.groups;
+    if (geometry.index || groups.length <= 1) {
+      return;
+    }
+    const order = [...new Set(groups.map(g => g.materialIndex))].sort((a, b) => a - b);
+    if (order.length === groups.length) {
+      return;
+    }
+    const ranges: { start: number, count: number }[] = [];
+    const merged: { start: number, count: number, materialIndex: number }[] = [];
+    let cursor = 0;
+    for (const materialIndex of order) {
+      const start = cursor;
+      for (const g of groups) {
+        if (g.materialIndex === materialIndex) {
+          ranges.push(g);
+          cursor += g.count;
+        }
+      }
+      merged.push({ start, count: cursor - start, materialIndex });
+    }
+    for (const name of Object.keys(geometry.attributes)) {
+      const attribute = geometry.attributes[name] as BufferAttribute;
+      const size = attribute.itemSize;
+      const array = new (attribute.array.constructor as any)(cursor * size);
+      let offset = 0;
+      for (const range of ranges) {
+        array.set((attribute.array as any).subarray(range.start * size, (range.start + range.count) * size), offset);
+        offset += range.count * size;
+      }
+      geometry.setAttribute(name, new BufferAttribute(array, size, attribute.normalized));
+    }
+    geometry.clearGroups();
+    merged.forEach(g => geometry.addGroup(g.start, g.count, g.materialIndex));
+  }
+
+  /**
+   * yzc - 状态色对应的发光灯条材质（随主题色同步）
+   */
+  private _glowOf(state: Material): MeshStandardMaterial {
+    let glow = this._glowMap.get(state);
+    if (!glow) {
+      const color = (state as MeshLambertMaterial).color ?? new Color('#1677ff');
+      // 纯自发光（底色黑、几乎不反光），显示出来的颜色与页面图例的状态色一致，不被光照提亮
+      glow = new MeshStandardMaterial({ color: '#000000', emissive: color.clone(), emissiveIntensity: 1, roughness: .9, metalness: 0, envMapIntensity: 0 });
+      this._glowMap.set(state, glow);
+    }
+    return glow;
+  }
+
+  /**
+   * yzc - 工业配色材质：四向车石墨灰机身、拉丝钢顶升板、提升机/输送线浅灰钢架、黑色橡胶防撞块、深色传感器
+   */
+  private _industrial(name: 'rgvBody' | 'rgvDeck' | 'frame' | 'conveyor' | 'rubber' | 'sensor' | 'warning'): MeshStandardMaterial {
+    this._ensureDeviceMaterials();
+    // 环境反射强度压低（envMapIntensity），否则浅色环境会把金属件反射成一片白
+    const spec = {
+      rgvBody: { color: '#30353c', metalness: .3, roughness: .45, envMapIntensity: .5 },
+      rgvDeck: { color: '#b9c0c7', metalness: .7, roughness: .32, envMapIntensity: .55 },
+      frame: { color: '#b4bcc4', metalness: .35, roughness: .5, envMapIntensity: .35 },
+      conveyor: { color: '#4f5862', metalness: .3, roughness: .55, envMapIntensity: .35 },
+      rubber: { color: '#16181b', metalness: 0, roughness: .85, envMapIntensity: .2 },
+      sensor: { color: '#0d0f12', metalness: .6, roughness: .2, envMapIntensity: .6 },
+      warning: { color: '#f2b51d', metalness: .15, roughness: .5, envMapIntensity: .35 }
+    }[name];
+    return this._lookMaterial[name] ??= new MeshStandardMaterial(spec);
+  }
+
+  /**
+   * yzc - 按当前视图切换设备外观：透视图用工业配色 + 状态灯条，俯视用整块状态色并收起细节件
+   */
+  private _applyLook(group: Object3D): void {
+    const look = this._looks.get(group);
+    if (!look) {
+      return;
+    }
+    const body = group.children[0] as Mesh;
+    const materials = body.material as Material[];
+    const state = group.userData.stateMaterial ?? this._material.state.offline;
+    if (this._viewMode === 'perspective') {
+      materials[0] = look.body;
+      if (materials[1] !== this._material.hidden) {
+        materials[1] = look.body;
+      }
+      if (look.deck) {
+        look.deck.material = look.deckMaterial;
+      }
+      if (look.details) {
+        look.details.visible = true;
+      }
+    }
+    else {
+      materials[0] = state;
+      if (look.deck) {
+        look.deck.material = materials;
+      }
+      if (look.details) {
+        look.details.visible = false;
+      }
+    }
+    const glow = this._glowOf(state);
+    look.accents.forEach(mesh => mesh.material = glow);
   }
 
   private _hasRgvCoordinate(raw: any): boolean {
@@ -1451,10 +1844,12 @@ export class MonitorCanvas extends EventEmitter {
     this._three.controls.mouseButtons.RIGHT = 2;
     // 载货样式
     this._material.state.loaded.opacity = .25;
+    this._viewMode = 'perspective';
     for (const key in this._device) {
       const material = ((this._device[key].children[0] as Mesh).material as Material[]);
       material[1] = material[0];
       this._device[key].children[1]?.scale.set(1, 1, 1);
+      this._applyLook(this._device[key]);
     }
     // 切换透视相机
     this._three.changeCamera('perspective');
@@ -1497,10 +1892,12 @@ export class MonitorCanvas extends EventEmitter {
       .onComplete(() => {
         // 载货样式
         this._material.state.loaded.opacity = 1;
+        this._viewMode = 'top';
         for (const key in this._device) {
           const material = ((this._device[key].children[0] as Mesh).material as Material[]);
           material[1] = this._material.hidden;
           this._device[key].children[1]?.scale.set(this._device[key].children[1].userData.scaleX, 1, this._device[key].children[1].userData.scaleY);
+          this._applyLook(this._device[key]);
         }
         // 切换正交相机
         this._three.changeCamera('orthographic');
@@ -1601,6 +1998,7 @@ export class MonitorCanvas extends EventEmitter {
    * 刷新状态
    */
   public refresh(data: { [key: string]: any }, tween: boolean): void {
+    this._shadowDirty = true;
     for (const key in data) {
       if (this._device[key]) {
         this._device[key].userData.data = this._device[key].userData.data ? Object.assign(this._device[key].userData.data, data[key]) : data[key];
@@ -1613,6 +2011,8 @@ export class MonitorCanvas extends EventEmitter {
           if (material[1] != this._material.hidden) {
             material[1] = material[0];
           }
+          this._device[key].userData.stateMaterial = material[0];
+          this._applyLook(this._device[key]);
         }
         // 载货
         if (data[key].loaded !== undefined && data[key].loaded !== null && this._device[key].children[1]) {
@@ -1689,6 +2089,13 @@ export class MonitorCanvas extends EventEmitter {
     for (const key in theme.state) {
       this._material.state[key]?.color.set(theme.state[key]);
     }
+    // yzc - 状态灯条跟随新的状态色
+    this._glowMap.forEach((glow, state) => {
+      const color = (state as MeshLambertMaterial).color;
+      if (color) {
+        glow.emissive.copy(color);
+      }
+    });
     this._applyTooltipTheme();
     this._ex.theme({ axis: theme.axis });
   }
