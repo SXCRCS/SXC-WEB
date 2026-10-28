@@ -309,7 +309,15 @@ export class CrudComponent implements OnDestroy {
           sticky: 'start'
         });
       }
-      this._selection['_multiple'] = value != 'single';
+      // CDK 22 的 SelectionModel 仍没有公开的单选/多选切换 API。_multiple 是其构造参数属性
+      // （d.ts 标为 private，运行时为普通实例字段，isMultipleSelection()/_markSelected() 都直接读它），
+      // 直接改写可保持原有行为：已选中项不清空、不触发 changed 事件。
+      const multiple = value != 'single';
+      (this._selection as unknown as { _multiple: boolean })._multiple = multiple;
+      if (this._selection.isMultipleSelection() !== multiple) {
+        // 兜底：若将来 CDK 改了内部字段导致上面的写入无效，则按新模式重建（单选模式只保留第一个已选项）
+        this._selection = new SelectionModel<any>(multiple, this._selection.selected);
+      }
     }
     else {
       if (this._columns?.length && this._columns[0].id == '@selection') {

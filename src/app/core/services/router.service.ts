@@ -1,5 +1,5 @@
-import { Injectable } from '@angular/core';
-import { Router, NavigationEnd } from '@angular/router';
+import { Injectable, inject } from '@angular/core';
+import { Router, NavigationEnd, UrlHandlingStrategy, UrlTree } from '@angular/router';
 import { DynamicReuseStrategy } from '@app/core/strategies/dynamic.strategy';
 
 export interface RouterItem {
@@ -26,6 +26,7 @@ export class RouterService {
   private _path: { [key: string]: number[]; } = {};
   private _active: number[] = [];
   private _permission: { [key: string]: boolean; };
+  private _urlHandlingStrategy = inject(UrlHandlingStrategy);
 
   constructor(
     private _router: Router
@@ -143,7 +144,13 @@ export class RouterService {
     }
     else {
       let urlTree = this._router.createUrlTree(typeof url == 'string' ? [url] : url);
-      urlTree = this._router['urlHandlingStrategy'].merge(urlTree, this._router['rawUrlTree']);
+      // 与 Router.navigateByUrl() 内部一致：urlHandlingStrategy.merge(urlTree, rawUrlTree)。
+      // UrlHandlingStrategy 为公开的根级单例，注入得到的就是 Router 内部使用的同一实例。
+      // Router 没有公开 rawUrlTree 的 API：Angular 22 中它是 Router 上的 private getter
+      // （转发 StateManager.getRawUrlTree()），运行时仍存在，这里继续读取；万一缺失则退回当前 url。
+      const rawUrlTree: UrlTree = (this._router as unknown as { rawUrlTree?: UrlTree }).rawUrlTree
+        ?? this._router.parseUrl(this._router.url);
+      urlTree = this._urlHandlingStrategy.merge(urlTree, rawUrlTree);
       const strategy = this._router.routeReuseStrategy as DynamicReuseStrategy;
       if (value) {
         strategy.addUrl(urlTree.toString());
