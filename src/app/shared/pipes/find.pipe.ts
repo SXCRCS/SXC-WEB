@@ -2,6 +2,7 @@ import { Pipe, PipeTransform } from '@angular/core';
 import { find } from 'lodash-es';
 
 @Pipe({
+  standalone: false,
   name: 'find'
 })
 export class FindPipe implements PipeTransform {

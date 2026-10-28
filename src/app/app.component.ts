@@ -1,9 +1,11 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { I18nService } from '@app/core/services/i18n.service';
 import { MediaService } from '@app/core/services/media.service';
 import { ThemeService } from '@app/core/services/theme.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'body',
   template: '<router-outlet></router-outlet>',
   host: {

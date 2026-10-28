@@ -1,4 +1,4 @@
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { NzModalRef } from 'ng-zorro-antd/modal';
 import { HttpService } from '@app/core/services/http.service';
@@ -10,6 +10,8 @@ export interface ApplydisplayEditDialogData {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'app-device-applydisplayedit',
   templateUrl: './applydisplayedit.component.html',
   styleUrls: ['./applydisplayedit.component.scss'],

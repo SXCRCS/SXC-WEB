@@ -2,6 +2,7 @@ import { Directive, ElementRef, Input } from '@angular/core';
 import Cleave from 'cleave.js';
 
 @Directive({
+  standalone: false,
   selector: '[cleave]'
 })
 export class CleaveDirective {

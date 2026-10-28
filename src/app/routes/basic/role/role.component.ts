@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { DialogService } from '@app/core/services/dialog.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { ToastService } from '@app/core/services/toast.service';
@@ -6,6 +6,8 @@ import { CrudComponent } from '@app/routes/.templates/crud/crud.component';
 import { RoleMenuComponent } from './menu/menu.component';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'app-basic-role',
   templateUrl: './role.component.html',
   queries: {

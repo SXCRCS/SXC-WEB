@@ -1,4 +1,4 @@
-import { Component, ElementRef, EventEmitter, Input, OnDestroy, Output, TemplateRef, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnDestroy, Output, TemplateRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { ValidatorFn } from '@angular/forms';
 import { SelectionModel } from '@angular/cdk/collections';
 import { DialogService } from '@app/core/services/dialog.service';
@@ -10,6 +10,8 @@ import { CrudEditComponent } from './edit/edit.component';
 import { CrudFilterComponent } from './filter/filter.component';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'crud-template',
   templateUrl: './crud.component.html',
   styleUrls: ['./crud.component.scss'],

@@ -1,9 +1,9 @@
 import { NgModule, APP_INITIALIZER } from '@angular/core';
-import { HttpClient, HTTP_INTERCEPTORS } from '@angular/common/http';
+import { HTTP_INTERCEPTORS } from '@angular/common/http';
 import { BrowserModule } from '@angular/platform-browser';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
-import { TranslateModule, TranslateLoader,TranslateCompiler } from '@ngx-translate/core';
-import { TranslateHttpLoader } from '@ngx-translate/http-loader';
+import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 import { CoreModule } from '@app/core/core.module';
 import { SharedModule } from '@app/shared/shared.module';
 import { RoutesModule } from '@app/routes/routes.module';
@@ -23,21 +23,14 @@ import { AppComponent } from './app.component';
     BrowserAnimationsModule,
     CoreModule,
     SharedModule,
-    RoutesModule,
-    TranslateModule.forRoot({
-      // 语言包
-      loader: {
-        provide: TranslateLoader,
-        useFactory: (http: HttpClient) => new TranslateHttpLoader(http, './assets/i18n/', '.json?'),
-        deps: [HttpClient]
-      },
-      compiler: {
-        provide: TranslateCompiler,
-        useClass: TranslateMessageFormatCompiler
-      }
-    })
+    RoutesModule
   ],
   providers: [
+    // 语言包
+    provideTranslateService({
+      loader: provideTranslateHttpLoader({ prefix: './assets/i18n/', suffix: '.json?', failOnError: true }),
+      compiler: TranslateMessageFormatCompiler
+    }),
     // NG-ZORRO 图标、语言、全局配置（只在根模块提供一次）
     ...NG_ZORRO_ROOT_PROVIDERS,
     {

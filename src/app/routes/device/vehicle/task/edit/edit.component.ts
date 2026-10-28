@@ -1,4 +1,4 @@
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, Validators, FormBuilder } from '@angular/forms';
 import { NzModalRef } from 'ng-zorro-antd/modal';
 import { HttpService } from '@app/core/services/http.service';
@@ -7,6 +7,8 @@ import { ToastService } from '@app/core/services/toast.service';
 import { InstructionConfig } from '@app/routes/device/instruction/instruction.config';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'app-device-vehicle-task-edit',
   templateUrl: './edit.component.html',
   styleUrls: ['./edit.component.scss']

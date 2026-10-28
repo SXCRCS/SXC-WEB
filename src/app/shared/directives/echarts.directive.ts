@@ -2,6 +2,7 @@ import { AfterViewInit, Directive, ElementRef, Input } from '@angular/core';
 import { ECharts, init } from 'echarts';
 
 @Directive({
+  standalone: false,
   selector: '[echarts]'
 })
 export class EchartsDirective implements AfterViewInit {

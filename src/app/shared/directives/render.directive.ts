@@ -1,6 +1,7 @@
 import { AfterViewInit, Directive, EventEmitter, Input, Output } from '@angular/core';
 
 @Directive({
+  standalone: false,
   selector: '[hook=ngAfterViewInit]'
 })
 export class RenderDirective implements AfterViewInit {

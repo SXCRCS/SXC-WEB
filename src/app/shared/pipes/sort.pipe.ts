@@ -2,6 +2,7 @@ import { Pipe, PipeTransform } from '@angular/core';
 import { orderBy } from 'lodash-es';
 
 @Pipe({
+  standalone: false,
   name: 'sort'
 })
 export class SortPipe implements PipeTransform {

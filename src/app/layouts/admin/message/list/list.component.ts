@@ -1,13 +1,15 @@
-import { Component, EventEmitter, Output, ViewEncapsulation } from '@angular/core';
+import { Component, EventEmitter, Output, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
 import { SelectionModel } from '@angular/cdk/collections';
 import { FormBuilder, FormGroup } from '@angular/forms';
-import * as moment from 'moment';
+import moment from 'moment';
 import { appSettings } from '@app/core/services/setting.service';
 import { EventService } from '@app/core/services/event.service';
 import { HttpService } from '@app/core/services/http.service';
 import { RouterService } from '@app/core/services/router.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'app-message-list',
   templateUrl: './list.component.html',
   styleUrls: ['./list.component.scss'],

@@ -5,7 +5,7 @@
       <nz-form-label [nzRequired]="required"><span [innerHTML]="content"></span></nz-form-label>
       <nz-form-control>
         <nz-select *ngIf="type === 'select'" [(ngModel)]="value" [nzAllowClear]="!required">
-          <nz-option *ngFor="let item of range | keyvalue" [nzValue]="item.key" [nzLabel]="item.value"></nz-option>
+          <nz-option *ngFor="let item of range | keyvalue" [nzValue]="item.key" [nzLabel]="$any(item.value)"></nz-option>
         </nz-select>
         <nz-input-number *ngIf="type === 'number'" [(ngModel)]="value" [nzMin]="range && range[0]" [nzMax]="range && range[1]"></nz-input-number>
         <input *ngIf="type !== 'select' && type !== 'number'" nz-input [type]="type" [(ngModel)]="value" [minlength]="range && range[0]" [maxlength]="range && range[1]">

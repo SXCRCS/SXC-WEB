@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { lastValueFrom } from 'rxjs';
 import { tap } from 'rxjs/operators';
 
 export const webApis: { [key: string]: string } = {};
@@ -48,7 +49,7 @@ export class HttpService {
     if (onProgress) {
       observable = observable.pipe(tap(onProgress));
     }
-    return observable.toPromise();
+    return lastValueFrom(observable);
   }
 
   public get(
@@ -77,7 +78,7 @@ export class HttpService {
     if (httpOptions.reportProgress) {
       observable = observable.pipe(tap(options.onProgress));
     }
-    return observable.toPromise();
+    return lastValueFrom(observable);
   }
 
   public post(
@@ -108,7 +109,7 @@ export class HttpService {
     if (httpOptions.reportProgress) {
       observable = observable.pipe(tap(options.onProgress));
     }
-    return observable.toPromise();
+    return lastValueFrom(observable);
   }
 
   public put(
@@ -140,7 +141,7 @@ export class HttpService {
     if (httpOptions.reportProgress) {
       observable = observable.pipe(tap(options.onProgress));
     }
-    return observable.toPromise();
+    return lastValueFrom(observable);
   }
 
   public patch(
@@ -172,7 +173,7 @@ export class HttpService {
     if (httpOptions.reportProgress) {
       observable = observable.pipe(tap(options.onProgress));
     }
-    return observable.toPromise();
+    return lastValueFrom(observable);
   }
 
   public delete(
@@ -201,7 +202,7 @@ export class HttpService {
     if (httpOptions.reportProgress) {
       observable = observable.pipe(tap(options.onProgress));
     }
-    return observable.toPromise();
+    return lastValueFrom(observable);
   }
 
   public download(

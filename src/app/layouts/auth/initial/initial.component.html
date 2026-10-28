@@ -7,16 +7,16 @@
     <form nz-form nzLayout="vertical" [formGroup]="form" class="auth-form">
       <nz-form-item>
         <nz-form-control>
-          <nz-input-group nzSize="large">
-            <input nz-input type="password" formControlName="replacement" [placeholder]="'layouts.auth.initial.replacement' | translate">
-          </nz-input-group>
+          <nz-input-wrapper>
+            <input nz-input nzSize="large" type="password" formControlName="replacement" [placeholder]="'layouts.auth.initial.replacement' | translate">
+          </nz-input-wrapper>
         </nz-form-control>
       </nz-form-item>
       <nz-form-item>
         <nz-form-control>
-          <nz-input-group nzSize="large">
-            <input nz-input type="password" formControlName="confirm" [placeholder]="'layouts.auth.initial.confirm' | translate">
-          </nz-input-group>
+          <nz-input-wrapper>
+            <input nz-input nzSize="large" type="password" formControlName="confirm" [placeholder]="'layouts.auth.initial.confirm' | translate">
+          </nz-input-wrapper>
         </nz-form-control>
       </nz-form-item>
       <button

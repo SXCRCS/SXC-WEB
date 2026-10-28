@@ -82,18 +82,19 @@ export class DialogService {
       const modal = this._modal.create({
         nzTitle: options?.title || this._translate.instant('shared.dialog.edit'),
         nzContent: DialogPromptComponent,
-        nzComponentParams: {
-          content: content,
-          value: value,
-          title: options?.title,
-          type: options?.type,
-          range: options?.range,
-          required: options?.required
-        },
         nzWidth: 600,
         nzFooter: null,
         nzClosable: false,
         nzMaskClosable: false
+      });
+      // NG-ZORRO 22 已移除 nzComponentParams，创建后立即赋值（早于首次变更检测），语义与原来一致
+      Object.assign(modal.componentInstance, {
+        content: content,
+        value: value,
+        title: options?.title,
+        type: options?.type,
+        range: options?.range,
+        required: options?.required
       });
       modal.afterClose.subscribe(result => {
         if (result && result.submit) {
@@ -109,6 +110,10 @@ export class DialogService {
   public open<T, D = any>(component: Type<T>, config?: DialogConfig<D>): Promise<any> {
     return new Promise(resolve => {
       const modal = this._modal.create(this._componentOptions(component, config));
+      if (config?.data !== undefined) {
+        // NG-ZORRO 22 已移除 nzComponentParams，创建后立即赋值
+        Object.assign(modal.componentInstance, { data: config.data });
+      }
       modal.afterClose.subscribe(result => resolve(result));
     });
   }
@@ -116,7 +121,7 @@ export class DialogService {
   public show<T, D = any, R = any>(template: TemplateRef<T>, config?: DialogConfig<D>): NzModalRef<T, R> {
     return this._modal.create({
       nzContent: template,
-      nzComponentParams: config?.data,
+      nzData: config?.data,
       nzWidth: config?.width || '600px',
       nzFooter: null,
       nzClosable: false,
@@ -131,7 +136,6 @@ export class DialogService {
   private _componentOptions<T>(component: Type<T>, config?: DialogConfig<any>) {
     const options: any = {
       nzContent: component,
-      nzComponentParams: config?.data !== undefined ? { data: config.data } : undefined,
       nzWidth: config?.width || '600px',
       nzFooter: null,
       nzClosable: false,

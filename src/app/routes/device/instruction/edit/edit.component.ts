@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, Validators, FormBuilder } from '@angular/forms';
 import { NzModalRef } from 'ng-zorro-antd/modal';
 import { HttpService } from '@app/core/services/http.service';
@@ -7,6 +7,8 @@ import { ToastService } from '@app/core/services/toast.service';
 import { InstructionConfig } from '../instruction.config';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'app-device-instruction-edit',
   templateUrl: './edit.component.html',
   styleUrls: ['./edit.component.scss']

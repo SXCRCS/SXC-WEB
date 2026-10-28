@@ -143,7 +143,7 @@ export class RouterService {
     }
     else {
       let urlTree = this._router.createUrlTree(typeof url == 'string' ? [url] : url);
-      urlTree = this._router.urlHandlingStrategy.merge(urlTree, this._router['rawUrlTree']);
+      urlTree = this._router['urlHandlingStrategy'].merge(urlTree, this._router['rawUrlTree']);
       const strategy = this._router.routeReuseStrategy as DynamicReuseStrategy;
       if (value) {
         strategy.addUrl(urlTree.toString());

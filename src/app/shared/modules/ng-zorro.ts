@@ -9,7 +9,6 @@ import { NzAffixModule } from 'ng-zorro-antd/affix';
 import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { NzAutocompleteModule } from 'ng-zorro-antd/auto-complete';
 import { NzAvatarModule } from 'ng-zorro-antd/avatar';
-import { NzBackTopModule } from 'ng-zorro-antd/back-top';
 import { NzBadgeModule } from 'ng-zorro-antd/badge';
 import { NzBreadCrumbModule } from 'ng-zorro-antd/breadcrumb';
 import { NzButtonModule } from 'ng-zorro-antd/button';
@@ -20,7 +19,7 @@ import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzDescriptionsModule } from 'ng-zorro-antd/descriptions';
 import { NzDividerModule } from 'ng-zorro-antd/divider';
 import { NzDrawerModule } from 'ng-zorro-antd/drawer';
-import { NzDropDownModule } from 'ng-zorro-antd/dropdown';
+import { NzDropdownModule } from 'ng-zorro-antd/dropdown';
 import { NzEmptyModule } from 'ng-zorro-antd/empty';
 import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzGridModule } from 'ng-zorro-antd/grid';
@@ -29,9 +28,7 @@ import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzLayoutModule } from 'ng-zorro-antd/layout';
 import { NzListModule } from 'ng-zorro-antd/list';
 import { NzMenuModule } from 'ng-zorro-antd/menu';
-import { NzMessageModule } from 'ng-zorro-antd/message';
 import { NzModalModule } from 'ng-zorro-antd/modal';
-import { NzNotificationModule } from 'ng-zorro-antd/notification';
 import { NzPageHeaderModule } from 'ng-zorro-antd/page-header';
 import { NzPaginationModule } from 'ng-zorro-antd/pagination';
 import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
@@ -52,7 +49,7 @@ import { NzTabsModule } from 'ng-zorro-antd/tabs';
 import { NzTagModule } from 'ng-zorro-antd/tag';
 import { NzTimePickerModule } from 'ng-zorro-antd/time-picker';
 import { NzTimelineModule } from 'ng-zorro-antd/timeline';
-import { NzToolTipModule } from 'ng-zorro-antd/tooltip';
+import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
 import { NzTreeModule } from 'ng-zorro-antd/tree';
 import { NzTypographyModule } from 'ng-zorro-antd/typography';
 import { NzUploadModule } from 'ng-zorro-antd/upload';
@@ -142,7 +139,7 @@ export const NG_ZORRO_ROOT_PROVIDERS: Provider[] = [
     useFactory: (translateService: TranslateService, nzI18nService: NzI18nService) => () => {
       // yzc 语言以 en 开头用英文包，其余（zh-CN 等）都用中文包
       const apply = (lang: string) => nzI18nService.setLocale(/^en/i.test(lang || '') ? en_US : zh_CN);
-      apply(translateService.currentLang);
+      apply(translateService.getCurrentLang());
       translateService.onLangChange.subscribe(e => apply(e.lang));
     }
   }
@@ -159,7 +156,6 @@ export const NG_ZORRO_ROOT_PROVIDERS: Provider[] = [
     NzAlertModule,
     NzAutocompleteModule,
     NzAvatarModule,
-    NzBackTopModule,
     NzBadgeModule,
     NzBreadCrumbModule,
     NzButtonModule,
@@ -170,7 +166,7 @@ export const NG_ZORRO_ROOT_PROVIDERS: Provider[] = [
     NzDescriptionsModule,
     NzDividerModule,
     NzDrawerModule,
-    NzDropDownModule,
+    NzDropdownModule,
     NzEmptyModule,
     NzFormModule,
     NzGridModule,
@@ -180,9 +176,7 @@ export const NG_ZORRO_ROOT_PROVIDERS: Provider[] = [
     NzLayoutModule,
     NzListModule,
     NzMenuModule,
-    NzMessageModule,
     NzModalModule,
-    NzNotificationModule,
     NzPageHeaderModule,
     NzPaginationModule,
     NzPopconfirmModule,
@@ -203,7 +197,7 @@ export const NG_ZORRO_ROOT_PROVIDERS: Provider[] = [
     NzTagModule,
     NzTimePickerModule,
     NzTimelineModule,
-    NzToolTipModule,
+    NzTooltipModule,
     NzTreeModule,
     NzTypographyModule,
     NzUploadModule

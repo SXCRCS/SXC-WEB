@@ -1,5 +1,5 @@
 /** 异常完成：管理任务列表，出库(type=2)行可改 Interface1 */
-import { AfterViewInit, Component, TemplateRef, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, TemplateRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { I18nService } from '@app/core/services/i18n.service';
 import { ToastService } from '@app/core/services/toast.service';
 import { DialogService } from '@app/core/services/dialog.service';
@@ -8,6 +8,8 @@ import { ControleditComponent } from './edit/controledit.component';
 import { ControlCreateComponent } from './create/create.component';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'app-device-vehical-control',
   templateUrl: './control.component.html',
   styleUrls: ['./control.component.scss'],

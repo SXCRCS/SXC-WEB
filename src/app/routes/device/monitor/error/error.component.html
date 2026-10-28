@@ -35,7 +35,7 @@
     <nz-table #table [nzData]="rows" [nzLoading]="loading" [nzFrontPagination]="false" [nzShowPagination]="false" [nzSize]="'small'" [nzBordered]="false">
       <thead>
         <tr>
-          <th *ngFor="let col of columns" [nzSortOrder]="sortOrder(col.id)" (nzSortOrderChange)="sortChange(col.id, $event)">{{ col.header | translate }}</th>
+          <th *ngFor="let col of columns" [nzSortOrder]="sortOrder(col.id)" (nzSortOrderChange)="sortChange(col.id, $any($event))">{{ col.header | translate }}</th>
         </tr>
       </thead>
       <tbody>
@@ -59,10 +59,10 @@
   </div>
 
   <div class="error-footer">
-    <nz-tabset [nzSelectedIndex]="tab == 'active' ? 0 : 1" (nzSelectChange)="selectTab($event)">
+    <nz-tabs [nzSelectedIndex]="tab == 'active' ? 0 : 1" (nzSelectChange)="selectTab($any($event))">
       <nz-tab [nzTitle]="'routes.device.monitor.active' | translate"></nz-tab>
       <nz-tab [nzTitle]="'routes.device.monitor.history' | translate"></nz-tab>
-    </nz-tabset>
+    </nz-tabs>
     <div class="footer-actions">
       <button nz-button nzType="primary" (click)="export()" [disabled]="loading || exporting">{{ (exporting ? 'routes.device.monitor.exporting' : 'routes.device.monitor.export') | translate | uppercase }}</button>
       <nz-pagination [nzPageIndex]="pageIndex + 1" [nzPageSize]="pageSize" [nzTotal]="total" [nzShowSizeChanger]="true" [nzPageSizeOptions]="[10, 30, 50, 100]" (nzPageIndexChange)="pageIndexChange($event)" (nzPageSizeChange)="pageSizeChange($event)"></nz-pagination>

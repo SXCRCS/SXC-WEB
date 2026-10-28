@@ -49,3 +49,5 @@ Thumbs.db
 src/assets/settings/3d.json
 .env
 *.log
+# Angular build cache
+/.angular/

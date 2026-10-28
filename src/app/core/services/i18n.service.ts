@@ -1,4 +1,5 @@
-import { Injectable, EventEmitter } from '@angular/core';
+import { Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
 import { TranslateService, LangChangeEvent } from '@ngx-translate/core';
 
 export interface I18nItem {
@@ -19,7 +20,7 @@ export class I18nService {
     _translateService.use(localStorage.getItem('i18n') || _translateService.getBrowserCultureLang());
   }
 
-  public get onchange(): EventEmitter<LangChangeEvent> {
+  public get onchange(): Observable<LangChangeEvent> {
     return this._translateService.onLangChange;
   }
 
@@ -28,7 +29,7 @@ export class I18nService {
   };
 
   public get current(): string {
-    return this._translateService.currentLang;
+    return this._translateService.getCurrentLang();
   }
 
   public set current(value: string) {

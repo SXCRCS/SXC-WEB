@@ -1,5 +1,5 @@
 
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { NzModalRef } from 'ng-zorro-antd/modal';
 import { HttpService } from '@app/core/services/http.service';
@@ -22,6 +22,8 @@ function initialRouteFlag(flag: number | string | null | undefined): '0' | '1' {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'app-device-devicerouteedit',
   templateUrl: './devicerouteedit.component.html',
   styleUrls: ['./devicerouteedit.component.scss'],

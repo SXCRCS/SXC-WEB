@@ -1,5 +1,5 @@
 // 导入Angular核心功能：生命周期、获取页面元素
-import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 // 导入网络请求工具
 import { HttpClient } from '@angular/common/http';
 import { Subscription } from 'rxjs';
@@ -26,6 +26,8 @@ import { FormBuilder, FormGroup } from '@angular/forms';
 
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'app-device-monitor',
   templateUrl: './monitor.component.html',
   styleUrls: ['./monitor.component.scss'],

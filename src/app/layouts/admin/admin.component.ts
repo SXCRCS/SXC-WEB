@@ -1,5 +1,5 @@
-import { Component, OnDestroy, ViewChild, ViewEncapsulation } from '@angular/core';
-import { NgProgressComponent } from 'ngx-progressbar';
+import { Component, OnDestroy, ViewChild, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
+import { NgProgressbar } from 'ngx-progressbar';
 import { AppSettings, appSettings } from '@app/core/services/setting.service';
 import { DialogService } from '@app/core/services/dialog.service';
 import { EventService } from '@app/core/services/event.service';
@@ -43,6 +43,8 @@ const MENU_ICONS: { [key: string]: string } = {
 };
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'app-admin',
   templateUrl: './admin.component.html',
   styleUrls: ['./admin.component.scss'],
@@ -53,7 +55,7 @@ const MENU_ICONS: { [key: string]: string } = {
 })
 export class AdminComponent implements OnDestroy {
 
-  private _$progress: NgProgressComponent;
+  private _$progress: NgProgressbar;
   private _alive: boolean;
   private _onlineHub: any;
   private _messageHub: any;

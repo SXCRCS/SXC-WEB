@@ -53,7 +53,7 @@
                 <table-row-selection [model]="selection" [data]="rows" *ngIf="selectable=='multiple'"></table-row-selection>
               </th>
               <th *ngSwitchCase="'@operation'" class="crud-cell-operation"></th>
-              <th *ngSwitchDefault [ngStyle]="item.style" [nzSortOrder]="sortOrder(item)" [nzShowSort]="item.sortable !== false && !!api" (nzSortOrderChange)="sortChange(item, $event)">
+              <th *ngSwitchDefault [ngStyle]="item.style" [nzSortOrder]="sortOrder(item)" [nzShowSort]="item.sortable !== false && !!api" (nzSortOrderChange)="sortChange(item, $any($event))">
                 {{ item.header | translate }}
               </th>
             </ng-container>

@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, TemplateRef, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, TemplateRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { appSettings } from '@app/core/services/setting.service';
 import { DialogService } from '@app/core/services/dialog.service';
@@ -7,6 +7,8 @@ import { ToastService } from '@app/core/services/toast.service';
 import { json } from 'vkbeautify';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'app-basic-log',
   templateUrl: './log.component.html',
   styleUrls: ['./log.component.scss'],

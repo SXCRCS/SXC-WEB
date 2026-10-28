@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewEncapsulation } from '@angular/core';
+import { Component, OnInit, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, FormBuilder, Validators } from '@angular/forms';
 import { AppSettings, appSettings } from '@app/core/services/setting.service';
 import { DialogService } from '@app/core/services/dialog.service';
@@ -7,6 +7,8 @@ import { I18nService, I18nItem } from '@app/core/services/i18n.service';
 import { RouterService } from '@app/core/services/router.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'app-login',
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.scss'],

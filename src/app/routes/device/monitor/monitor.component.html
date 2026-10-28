@@ -25,18 +25,16 @@
     </nz-radio-group>
 
     <div class="toolbar-right">
-      <nz-input-group class="search-input" [nzSuffix]="$searchSuffix" nzSearch>
+      <nz-input-wrapper class="search-input">
         <input
           nz-input
           [(ngModel)]="searchValue"
           [placeholder]="'routes.device.monitor.search' | translate"
           (keydown.enter)="searchDevice()">
-      </nz-input-group>
-      <ng-template #$searchSuffix>
-        <button nz-button nzType="text" (click)="searchDevice()">
+        <button nz-button nzType="text" nzInputSuffix (click)="searchDevice()">
           <i nz-icon nzType="search"></i>
         </button>
-      </ng-template>
+      </nz-input-wrapper>
 
       <div class="toolbar-actions">
         <button

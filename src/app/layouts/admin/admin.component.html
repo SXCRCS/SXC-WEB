@@ -186,7 +186,7 @@
       </nz-header>
 
       <nz-content class="app-content">
-        <ng-progress #$progress [fixed]="false" [meteor]="false" [spinner]="false" [color]="null"></ng-progress>
+        <ng-progress #$progress ngProgressRouter relative flat [spinner]="false"></ng-progress>
         <router-outlet></router-outlet>
       </nz-content>
     </nz-layout>

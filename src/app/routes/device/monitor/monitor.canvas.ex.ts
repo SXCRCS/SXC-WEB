@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Object3D, Vector2, Vector3, Mesh, MeshLambertMaterial, LineBasicMaterial, BoxGeometry, ShapeGeometry, EdgesGeometry, Shape, LineSegments, BufferGeometry } from 'three';
-import { Geometry } from 'three/examples/jsm/deprecated/Geometry';
-import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer';
+import { Geometry } from 'three/examples/jsm/deprecated/Geometry.js';
+import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Three } from '../../../shared/utilities/three';
 
 /** shk - 货位坐标标签样式（3d.json axis 可配置） */

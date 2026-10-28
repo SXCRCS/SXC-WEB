@@ -7,7 +7,7 @@
     <ng-template #$tree>
       <nz-tree [nzData]="tree" [nzExpandAll]="true" [nzShowExpand]="true" [nzSelectMode]="false">
         <ng-template #nzTreeTemplate let-node let-origin="origin">
-          <nz-tree-node builtin [title]="title" [isSelectable]="false">
+          <nz-tree-node builtin [title]="$any(title)" [isSelectable]="false">
             <ng-template #title>
               <label nz-checkbox [ngModel]="selection.isSelected(origin.data.id)" [nzDisabled]="origin.data.disabled" (ngModelChange)="toggle(origin)">
                 <span>{{ origin.data.name | translate }}</span>

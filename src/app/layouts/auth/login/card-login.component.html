@@ -24,5 +24,5 @@
     <span></span>
   </div>
   <input #cardInput class="card-login-input" autocomplete="off" [focus]="true"
-    (keydown.enter)="onCardSwipe($event)" (blur)="refocus()">
+    (keydown.enter)="onCardSwipe($any($event))" (blur)="refocus()">
 </div>

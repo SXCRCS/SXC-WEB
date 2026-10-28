@@ -1,5 +1,5 @@
 /** lishuo 异常完成：弹窗确认出库任务异常完成，Interface1 固定为 2 */
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { NzModalRef } from 'ng-zorro-antd/modal';
 import { HttpService } from '@app/core/services/http.service';
@@ -14,6 +14,8 @@ export interface ControlEditDialogData {
 const ABNORMAL_COMPLETE_INTERFACE1 = '2';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'app-device-controledit',
   templateUrl: './controledit.component.html',
   styleUrls: ['./controledit.component.scss'],

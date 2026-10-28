@@ -1,10 +1,12 @@
 /** lishuo 路径状态：四向车模块下路径列表与改状态入口 */
-import { AfterViewInit, Component, TemplateRef, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, TemplateRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { DialogService } from '@app/core/services/dialog.service';
 import { CrudComponent } from '@app/routes/.templates/crud/crud.component';
 import { DevicerouteEditComponent } from './edit/devicerouteedit.component';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'app-device-deviceroute',
   templateUrl: './deviceroute.component.html',
   styleUrls: ['./deviceroute.component.scss'],

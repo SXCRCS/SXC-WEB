@@ -1,11 +1,13 @@
 // yzc - 车辆遥控器弹窗组件：方向键控制车辆移动，下发手工避让任务
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { NzModalRef } from 'ng-zorro-antd/modal';
 import { HttpService } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { ToastService } from '@app/core/services/toast.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'app-vehicle-controller',
   templateUrl: './vehicle-controller.component.html',
   styleUrls: ['./vehicle-controller.component.scss']

@@ -49,16 +49,18 @@
       <form *ngIf="!isCardLoginMode" nz-form nzLayout="vertical" [formGroup]="form" class="login-form">
         <nz-form-item>
           <nz-form-control>
-            <nz-input-group nzSize="large" [nzPrefix]="accountPrefix">
-              <input nz-input formControlName="account" [placeholder]="'layouts.auth.login.account' | translate">
-            </nz-input-group>
+            <nz-input-wrapper>
+              <i nz-icon nzType="user" nzInputPrefix></i>
+              <input nz-input nzSize="large" formControlName="account" [placeholder]="'layouts.auth.login.account' | translate">
+            </nz-input-wrapper>
           </nz-form-control>
         </nz-form-item>
         <nz-form-item>
           <nz-form-control>
-            <nz-input-group nzSize="large" [nzPrefix]="passwordPrefix">
-              <input nz-input type="password" formControlName="password" [placeholder]="'layouts.auth.login.password' | translate">
-            </nz-input-group>
+            <nz-input-wrapper>
+              <i nz-icon nzType="lock" nzInputPrefix></i>
+              <input nz-input nzSize="large" type="password" formControlName="password" [placeholder]="'layouts.auth.login.password' | translate">
+            </nz-input-wrapper>
           </nz-form-control>
         </nz-form-item>
         <button
@@ -77,5 +79,3 @@
   </div>
 </div>
 
-<ng-template #accountPrefix><i nz-icon nzType="user"></i></ng-template>
-<ng-template #passwordPrefix><i nz-icon nzType="lock"></i></ng-template>

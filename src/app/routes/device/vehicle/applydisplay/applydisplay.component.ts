@@ -1,10 +1,12 @@
 /**  TVdisplay：四向车模块下控制任务展示列表，列与 controltask 一致；行内可编辑备注 */
-import { AfterViewInit, Component, TemplateRef, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, TemplateRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { DialogService } from '@app/core/services/dialog.service';
 import { CrudComponent } from '@app/routes/.templates/crud/crud.component';
 import { ApplydisplayeditComponent } from './edit/applydisplayedit.component';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'app-device-applydisplay',
   templateUrl: './applydisplay.component.html',
   styleUrls: ['./applydisplay.component.scss'],

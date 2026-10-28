@@ -154,7 +154,7 @@ export function buildErrorXlsxBlob(sheetName: string, headers: string[], rows: s
     { name: 'xl/_rels/workbook.xml.rels', content: workbookRels },
     { name: 'xl/worksheets/sheet1.xml', content: sheetXml }
   ]);
-  return new Blob([zipBytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  return new Blob([zipBytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 
 // lishuo故障导出 — 保存文件（优先弹出路径选择对话框）

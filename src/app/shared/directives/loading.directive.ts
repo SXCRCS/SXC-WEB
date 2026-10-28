@@ -1,6 +1,7 @@
 import { Directive, ElementRef, Input, Renderer2, AfterViewInit } from '@angular/core';
 
 @Directive({
+  standalone: false,
   selector: '[loading]'
 })
 export class LoadingDirective implements AfterViewInit {

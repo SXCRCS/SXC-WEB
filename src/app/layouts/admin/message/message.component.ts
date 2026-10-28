@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { EventService } from '@app/core/services/event.service';
 import { DialogService } from '@app/core/services/dialog.service';
@@ -10,6 +10,8 @@ import { MessageListComponent } from './list/list.component';
 import { MessageContentComponent } from './content/content.component';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false,
   selector: 'app-message',
   templateUrl: './message.component.html',
   styleUrls: ['./message.component.scss'],

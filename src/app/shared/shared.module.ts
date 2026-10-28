@@ -4,9 +4,9 @@ import { DragDropModule } from '@angular/cdk/drag-drop';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { HttpClientModule } from '@angular/common/http';
 import { RouterModule } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
-import { NgProgressModule } from 'ngx-progressbar';
-import { NgProgressRouterModule } from 'ngx-progressbar/router';
+import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
+import { NgProgressbar } from 'ngx-progressbar';
+import { NgProgressRouter } from 'ngx-progressbar/router';
 import { NgZorroModule } from './modules/ng-zorro';
 import { DialogPromptComponent } from './components/dialog-prompt/dialog-prompt.component';
 import { TableColumnPatternComponent } from './components/table-column-pattern/table-column-pattern.component';
@@ -27,9 +27,10 @@ import { UrlPipe } from './pipes/url.pipe';
 const MODULES = [
   DragDropModule,
   NgZorroModule,
-  NgProgressModule,
-  NgProgressRouterModule,
-  TranslateModule
+  NgProgressbar,
+  NgProgressRouter,
+  TranslatePipe,
+  TranslateDirective
 ];
 const COMPONENTS = [
   DialogPromptComponent,

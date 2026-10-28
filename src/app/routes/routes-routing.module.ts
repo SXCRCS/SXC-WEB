@@ -57,7 +57,7 @@ const routes: Routes = [
 @NgModule({
   imports: [
     LayoutsModule,
-    RouterModule.forRoot(routes, { relativeLinkResolution: 'legacy' })
+    RouterModule.forRoot(routes)
   ],
   exports: [
     RouterModule

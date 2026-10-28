@@ -8,12 +8,10 @@
     <nz-form-item>
       <nz-form-label>{{ 'routes.device.monitor.barcode' | translate }}</nz-form-label>
       <nz-form-control>
-        <nz-input-group [nzSuffix]="editSuffix">
+        <nz-input-wrapper>
           <input nz-input formControlName="barcode" [readonly]="!edit" [required]="!!edit">
-        </nz-input-group>
-        <ng-template #editSuffix>
-          <i nz-icon nzType="edit" [class.app-foreground-primary]="!!edit" [nz-tooltip]="'shared.operation.edit' | translate" (click)="switch()"></i>
-        </ng-template>
+          <i nz-icon nzType="edit" nzInputSuffix [class.app-foreground-primary]="!!edit" [nz-tooltip]="'shared.operation.edit' | translate" (click)="switch()"></i>
+        </nz-input-wrapper>
       </nz-form-control>
     </nz-form-item>
   </form>
