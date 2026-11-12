@@ -14,7 +14,11 @@ import { Three } from '../../../shared/utilities/three';
 import { MonitorCanvasEx, ViewConfig } from './monitor.canvas.ex';
 
 /** yzc - 设备工业漆固有色系数：抵消场景总光照偏强，使受光面颜色接近状态色 */
-const PAINT_GAIN = .58;
+const PAINT_GAIN = .54;
+/** yzc - 工业漆去饱和比例：状态色向中性灰靠一点，画面更柔和，不刺眼 */
+const PAINT_SOFTEN = .32;
+/** yzc - 状态色 → 工业漆颜色 */
+const toPaint = (color: Color) => color.clone().lerp(new Color('#8a96a3'), PAINT_SOFTEN).multiplyScalar(PAINT_GAIN);
 
 /** yzc - 监控画布主题色，由组件从 --canvas-* / --state-* 读取后传入 */
 export interface MonitorCanvasTheme {
@@ -91,7 +95,7 @@ export class MonitorCanvas extends EventEmitter {
   private _envReady = false;
   // yzc - 拟真外观：透视图里设备用工业配色、状态改由发光灯条表示；俯视（分层视图）仍整块状态色，便于一眼看全局
   private _viewMode: 'perspective' | 'top' = 'perspective';
-  private _looks = new WeakMap<Object3D, { body: Material, deck?: Mesh, deckMaterial?: Material, accents: Mesh[], details?: Object3D[], topOnly?: Mesh[] }>();
+  private _looks = new WeakMap<Object3D, { body: Material, deck?: Mesh, deckMaterial?: Material, accents: Mesh[], details?: Object3D[], topOnly?: Mesh[], neutral?: boolean }>();
   private _glowMap = new Map<Material, MeshStandardMaterial>();
   private _lookMaterial: { [name: string]: MeshStandardMaterial } = {};
   private _hemiLight: HemisphereLight;
@@ -564,20 +568,31 @@ export class MonitorCanvas extends EventEmitter {
                 parts.add(driveMesh);
                 perspectiveOnly.push(driveMesh);
               }
-              // 状态灯带：机架两条长边外侧各一条细灯带（透视图里机架是深灰钢色）
+              // 状态边条：机身是钢灰色，状态改由两条长边的状态色边条表示（顶面边缘 + 外侧面），俯视、透视都看得到
               const glowStrips = new Geometry();
-              for (const s of [-1, 1]) {
-                const strip = new Mesh(new BoxGeometry(alongX ? length - .4 : .08, .22 * Math.max(.6, item.size.z), alongX ? .08 : length - .4));
-                strip.position.set(alongX ? 0 : s * (span / 2 + .04), top - .2 * Math.max(.6, item.size.z), alongX ? s * (span / 2 + .04) : 0);
+              const addStrip = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+                const strip = new Mesh(new BoxGeometry(w, h, d));
+                strip.position.set(x, y, z);
                 strip.updateMatrix();
                 glowStrips.merge(new Geometry().fromBufferGeometry(strip.geometry), strip.matrix);
+              };
+              const sideH = .32 * Math.max(.6, item.size.z);
+              for (const s of [-1, 1]) {
+                // 外侧面一条
+                addStrip(alongX ? length - .4 : .1, sideH, alongX ? .1 : length - .4,
+                  alongX ? 0 : s * (span / 2 + .04), top - .2 * Math.max(.6, item.size.z), alongX ? s * (span / 2 + .04) : 0);
+                // 顶面边缘一条（环形输送线的边框上走链条，不加顶面边条）
+                if (!item.size.b) {
+                  const bandW = Math.min(.7, .085 * span);
+                  addStrip(alongX ? length - .2 : bandW, .03, alongX ? bandW : length - .2,
+                    alongX ? 0 : s * (span / 2 - bandW / 2), top + .015, alongX ? s * (span / 2 - bandW / 2) : 0);
+                }
               }
               const glowMesh = new Mesh(glowStrips.toBufferGeometry());
               glowMesh.userData = { id: item.id };
               parts.add(glowMesh);
-              perspectiveOnly.push(glowMesh);
               group.add(chainMesh, parts);
-              this._looks.set(group, { body: this._industrial('conveyor'), accents: [glowMesh], details: perspectiveOnly });
+              this._looks.set(group, { body: this._industrial('conveyor'), accents: [glowMesh], details: perspectiveOnly, neutral: true });
               // 货物落在链条上
               if (item.size.h) {
                 group.children[1].position.y = item.size.h / 2 + top + railH + thick + .02;
@@ -1251,7 +1266,7 @@ export class MonitorCanvas extends EventEmitter {
       this._envReady = true;
     }
     this._chainMaterial ??= new MeshStandardMaterial({ map: this._makeChainTexture(), color: '#ffffff', metalness: .55, roughness: .45, envMapIntensity: .45 });
-    this._steelMaterial ??= new MeshStandardMaterial({ color: '#9aa3ad', metalness: .6, roughness: .38, envMapIntensity: .5 });
+    this._steelMaterial ??= new MeshStandardMaterial({ color: '#9aa3ad', metalness: .55, roughness: .48, envMapIntensity: .45 });
     this._motorMaterial ??= new MeshStandardMaterial({ color: '#2f4f6e', metalness: .35, roughness: .5, envMapIntensity: .4 });
   }
 
@@ -1644,8 +1659,9 @@ export class MonitorCanvas extends EventEmitter {
     if (this._hemiLight && this._sunLight) {
       // 主题里没有明暗标记，按地面颜色亮度判断
       const dark = new Color(this._theme?.ground ?? '#e8e8e8').getHSL({ h: 0, s: 0, l: 0 }).l < .35;
-      this._hemiLight.intensity = dark ? .2 : .25;
-      this._sunLight.intensity = dark ? .45 : .55;
+      // 天空光多一点、主光少一点：明暗过渡和阴影更柔和
+      this._hemiLight.intensity = dark ? .28 : .38;
+      this._sunLight.intensity = dark ? .32 : .4;
     }
   }
 
@@ -1782,6 +1798,15 @@ export class MonitorCanvas extends EventEmitter {
   }
 
   private _paintMap = new Map<Material, MeshStandardMaterial>();
+  private _neutralTop: MeshLambertMaterial;
+
+  /**
+   * yzc - 俯视时钢灰机身（输送线）用的平涂材质：与地面、货位拉开层次，又不抢四向车的状态色
+   */
+  private _neutralTopMaterial(): MeshLambertMaterial {
+    // 深湖蓝：俯视正上方受光强，固有色要更深，显示出来才与透视图一致
+    return this._neutralTop ??= new MeshLambertMaterial({ color: '#1a4a59', side: DoubleSide });
+  }
 
   /**
    * yzc - 状态色对应的工业漆材质（随主题色同步）
@@ -1792,7 +1817,7 @@ export class MonitorCanvas extends EventEmitter {
       this._ensureDeviceMaterials();
       const color = (state as MeshLambertMaterial).color ?? new Color('#1677ff');
       // 场景灯光是按原来的 Lambert 材质配的，总亮度对物理材质偏高；固有色按 PAINT_GAIN 压暗，受光面显示出来的正好是状态色，不发白发青
-      paint = new MeshStandardMaterial({ color: color.clone().multiplyScalar(PAINT_GAIN), metalness: .1, roughness: .62, envMapIntensity: .25, side: DoubleSide });
+      paint = new MeshStandardMaterial({ color: toPaint(color), metalness: .08, roughness: .72, envMapIntensity: .22, side: DoubleSide });
       this._paintMap.set(state, paint);
     }
     return paint;
@@ -1823,7 +1848,8 @@ export class MonitorCanvas extends EventEmitter {
       rgvDeck: { color: '#b9c0c7', metalness: .7, roughness: .32, envMapIntensity: .55 },
       platform: { color: '#5f6871', metalness: .45, roughness: .5, envMapIntensity: .3 },
       frame: { color: '#b4bcc4', metalness: .35, roughness: .5, envMapIntensity: .35 },
-      conveyor: { color: '#4f5862', metalness: .3, roughness: .55, envMapIntensity: .35 },
+      // 输送线机身：深湖蓝（偏绿的蓝），哑光
+      conveyor: { color: '#1c5a6e', metalness: .2, roughness: .66, envMapIntensity: .25 },
       rubber: { color: '#16181b', metalness: 0, roughness: .85, envMapIntensity: .2 },
       sensor: { color: '#0d0f12', metalness: .6, roughness: .2, envMapIntensity: .6 },
       warning: { color: '#f2b51d', metalness: .15, roughness: .5, envMapIntensity: .35 }
@@ -1844,7 +1870,8 @@ export class MonitorCanvas extends EventEmitter {
     const state = group.userData.stateMaterial ?? this._material.state.offline;
     if (this._viewMode === 'perspective') {
       // 主体用状态色的“工业漆”（带光泽的物理材质），远看颜色清楚，近看有质感
-      const paint = this._paintOf(state);
+      // neutral：机身固定钢灰色（如输送线），状态只看边条；否则主体用状态色工业漆
+      const paint = look.neutral ? look.body : this._paintOf(state);
       materials[0] = paint;
       if (materials[1] !== this._material.hidden) {
         materials[1] = paint;
@@ -1856,7 +1883,7 @@ export class MonitorCanvas extends EventEmitter {
       look.topOnly?.forEach(o => o.visible = false);
     }
     else {
-      materials[0] = state;
+      materials[0] = look.neutral ? this._neutralTopMaterial() : state;
       if (look.deck) {
         look.deck.material = materials;
       }
@@ -2139,7 +2166,7 @@ export class MonitorCanvas extends EventEmitter {
     this._paintMap.forEach((paint, state) => {
       const color = (state as MeshLambertMaterial).color;
       if (color) {
-        paint.color.copy(color).multiplyScalar(PAINT_GAIN);
+        paint.color.copy(toPaint(color));
       }
     });
     this._glowMap.forEach((glow, state) => {
