@@ -446,7 +446,7 @@ export class MonitorCanvas extends EventEmitter {
         let group: Group; // [设备，载货]
         switch (item.type) {
           case 'conveyor': {
-            const geometry = new Geometry().fromBufferGeometry(item.size.b ? new BoxGeometry(item.size.x, item.size.z, item.size.y, 3, 1, 3) : new BoxGeometry(item.size.x, item.size.z, item.size.y));
+            const geometry = new Geometry().fromBufferGeometry(item.size.b ? new BoxGeometry(item.size.x, item.size.z, item.size.y, 3, 1, 3) : this._bevelBox(item.size.x, item.size.z, item.size.y, .15));
             geometry.faces.forEach(item => item.materialIndex = 0);
             if (item.size.b) {
               geometry.faces[0].materialIndex = 1;
@@ -780,7 +780,7 @@ export class MonitorCanvas extends EventEmitter {
               const bevelThickness = Math.min(.18 * t, bevelSize);
               const g = new ExtrudeGeometry(
                 roundedRect(w - 2 * bevelSize, d - 2 * bevelSize, .16 * Math.min(w, d)),
-                { depth: Math.max(.01, t - 2 * bevelThickness), bevelEnabled: true, bevelThickness, bevelSize, bevelSegments: 1, curveSegments: 3 }
+                { depth: Math.max(.01, t - 2 * bevelThickness), bevelEnabled: true, bevelThickness, bevelSize, bevelSegments: 3, curveSegments: 8 }
               );
               g.rotateX(-Math.PI / 2);
               g.translate(0, bottom + bevelThickness, 0);
@@ -821,7 +821,7 @@ export class MonitorCanvas extends EventEmitter {
               const g = new Geometry();
               for (const sx of [-1, 1]) {
                 for (const sz of [-1, 1]) {
-                  const wheel = new Mesh(new CylinderGeometry(wheelR, wheelR, wheelW, 8));
+                  const wheel = new Mesh(new CylinderGeometry(wheelR, wheelR, wheelW, 20));
                   if (rollAlongZ) {
                     wheel.rotation.z = Math.PI / 2;
                     wheel.position.set(sx * (s / 2 - wheelW / 2 - .06 * s), -.25 * hv + wheelR, sz * (f / 2 - wheelR - .1 * f));
@@ -902,7 +902,10 @@ export class MonitorCanvas extends EventEmitter {
             bumperMesh.userData = { id: item.id };
             const sensorMesh = new Mesh(sensors.toBufferGeometry(), this._industrial('sensor'));
             sensorMesh.userData = { id: item.id };
-            details.add(bandMesh, bumperMesh, sensorMesh);
+            // 接触阴影：车底一片柔和暗影，贴在车轮着地的高度
+            const contact = this._contactShadow(1.25 * s, 1.25 * f, .5);
+            contact.position.y = -.25 * hv + .02;
+            details.add(bandMesh, bumperMesh, sensorMesh, contact);
             group.add(details);
             this._looks.set(group, {
               body: this._industrial('rgvBody'),
@@ -1260,10 +1263,17 @@ export class MonitorCanvas extends EventEmitter {
    */
   private _ensureDeviceMaterials(): void {
     if (!this._envReady && this._three?.renderer) {
-      const pmrem = new PMREMGenerator(this._three.renderer);
-      this._three.scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
-      pmrem.dispose();
+      // 环境反射贴图生成要几十毫秒，放到下一轮事件里做，避免和建场景挤在同一个长任务里卡住打开
       this._envReady = true;
+      setTimeout(() => {
+        if (!this._three?.renderer) {
+          return;
+        }
+        const pmrem = new PMREMGenerator(this._three.renderer);
+        this._three.scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+        pmrem.dispose();
+        this._three.markActive(300);
+      }, 120);
     }
     this._chainMaterial ??= new MeshStandardMaterial({ map: this._makeChainTexture(), color: '#ffffff', metalness: .55, roughness: .45, envMapIntensity: .45 });
     this._steelMaterial ??= new MeshStandardMaterial({ color: '#9aa3ad', metalness: .55, roughness: .48, envMapIntensity: .45 });
@@ -1369,8 +1379,9 @@ export class MonitorCanvas extends EventEmitter {
   private _buildElevator(item: any, scope: number, data: any): Group {
     const W = item.size.x, D = item.size.y, H = item.size.z; // 场景坐标：X=W，Y(高)=H，Z=D
     const post = Math.min(1.2, .08 * Math.min(W, D));
+    // 框架、电机等都用倒角立方体，棱边受光有柔和过渡
     const addBox = (geometry: Geometry, w: number, h: number, d: number, x: number, y: number, z: number) => {
-      const box = new Mesh(new BoxGeometry(w, h, d));
+      const box = new Mesh(this._bevelBox(w, h, d, Math.min(.16, .15 * Math.min(w, h, d))));
       box.position.set(x, y, z);
       box.updateMatrix();
       geometry.merge(new Geometry().fromBufferGeometry(box.geometry), box.matrix);
@@ -1493,7 +1504,10 @@ export class MonitorCanvas extends EventEmitter {
     const beacon = new Mesh(new CylinderGeometry(.45, .55, .9, 20));
     beacon.position.set(W / 2 - post / 2, H / 2 + .45, D / 2 - post / 2);
     beacon.userData = { id: item.id };
-    mechanism.add(statusBand, beacon);
+    // 接触阴影：提升机底座周围一圈柔和暗影
+    const contact = this._contactShadow(W + 4, D + 4, .4);
+    contact.position.y = -H / 2 + .03;
+    mechanism.add(statusBand, beacon, contact);
     // 俯视（分层视图）：显示状态色框架 + 载货台（钢台面、输送链条，看得出进出货方向）；
     // 顶部电机、横穿的传动轴、警示灯/灯带从正上方看会显得乱，只在透视图显示
     this._looks.set(group, { body: this._industrial('frame'), accents: [statusBand, beacon], details: [mechanism] });
@@ -1670,8 +1684,16 @@ export class MonitorCanvas extends EventEmitter {
    */
   private _setupRealisticLighting(): void {
     const renderer = this._three.renderer;
-    // 资源控制：像素比上限 1.5；阴影用 PCF（比 PCFSoft 便宜），且不逐帧重算，只在设备变化/动画时按需更新（见 _tickShadows）
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    // 先按屏幕原生像素渲染，随后按像素预算决定超采样倍率；
+    // 阴影用 PCF（比 PCFSoft 便宜），且不逐帧重算，只在设备变化/动画/镜头移动时按需更新（见 _tickShadows）
+    renderer.setPixelRatio(window.devicePixelRatio || 1);
+    // 画质与资源：按像素预算超采样（小画布最高 1.5 倍屏幕像素，全屏时回到原生分辨率），空闲时每秒只渲染 10 帧
+    const dpr = window.devicePixelRatio || 1;
+    this._three.pixelBudget = 1.6e6;
+    this._three.maxPixelRatio = Math.min(2, dpr * 1.5);
+    this._three.idleFps = 10;
+    this._three.isBusy = () => getAllTweens().length > 0 || this._shadowDirty;
+    this._three.applyPixelBudget();
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
@@ -1709,6 +1731,7 @@ export class MonitorCanvas extends EventEmitter {
     if (!shadowMap?.enabled) {
       return;
     }
+    this._followShadowCamera();
     const now = performance.now();
     if ((this._shadowDirty || getAllTweens().length > 0) && now - this._shadowAt >= 100) {
       shadowMap.needsUpdate = true;
@@ -1717,24 +1740,103 @@ export class MonitorCanvas extends EventEmitter {
     }
   }
 
+  private _sceneReach = 200;
+  private _sceneCeil = 30;
+  private _sunAim = { x: NaN, z: NaN, reach: NaN };
+
   /**
-   * yzc - 主光与阴影范围跟随场景：从左前上方照射，阴影相机刚好罩住整个场景
+   * yzc - 记录场景范围，先按整个场景摆主光；之后由 _followShadowCamera 跟随镜头收紧阴影范围
    */
   private _placeSunLight(center: Vector3, span: Vector3, ceil: number): void {
+    this._sceneReach = Math.max(span.x, span.z) * .6 + 20;
+    this._sceneCeil = ceil;
+    this._aimSun(center, this._sceneReach);
+  }
+
+  /**
+   * yzc - 主光从左前上方照射，阴影相机罩住 center 周围 reach 范围（范围越小，阴影越细腻）
+   */
+  private _aimSun(center: Vector3, reach: number): void {
     if (!this._sunLight) {
       return;
     }
-    const reach = Math.max(span.x, span.z) * .6 + 20;
+    const ceil = this._sceneCeil;
     this._sunLight.position.set(center.x - .35 * reach, ceil + reach, center.z + .55 * reach);
-    this._sunLight.target.position.copy(center);
+    this._sunLight.target.position.set(center.x, 0, center.z);
     const cam = this._sunLight.shadow.camera;
     cam.left = -reach;
     cam.right = reach;
     cam.top = reach;
     cam.bottom = -reach;
     cam.near = 1;
-    cam.far = 4 * reach + ceil;
+    cam.far = 4 * reach + 2 * ceil;
     cam.updateProjectionMatrix();
+    this._sunAim = { x: center.x, z: center.z, reach };
+  }
+
+  /**
+   * yzc - 阴影跟随镜头：镜头拉近时阴影只覆盖看得到的区域，同样大小的阴影贴图精度高得多；镜头明显移动才重算
+   */
+  private _followShadowCamera(): void {
+    const controls = this._three?.controls;
+    if (!controls || !this._sunLight?.castShadow) {
+      return;
+    }
+    const target = controls.target;
+    const distance = this._three.camera.position.distanceTo(target);
+    const reach = Math.min(this._sceneReach, Math.max(35, distance * .85));
+    const moved = Math.hypot(target.x - this._sunAim.x, target.z - this._sunAim.z) > .2 * this._sunAim.reach;
+    if (moved || !(Math.abs(reach - this._sunAim.reach) < .2 * this._sunAim.reach)) {
+      this._aimSun(target, reach);
+      this._shadowDirty = true;
+    }
+  }
+
+
+  /**
+   * yzc - 倒角立方体：所有棱边带小圆角倒角（受光后有一条柔和高光），中心在原点
+   */
+  private _bevelBox(w: number, h: number, d: number, r = .12): BufferGeometry {
+    const b = Math.max(.01, Math.min(r, w / 2 - .01, h / 2 - .01, d / 2 - .01));
+    const shape = new Shape();
+    shape.moveTo(-w / 2 + b, -d / 2 + b);
+    shape.lineTo(w / 2 - b, -d / 2 + b);
+    shape.lineTo(w / 2 - b, d / 2 - b);
+    shape.lineTo(-w / 2 + b, d / 2 - b);
+    shape.lineTo(-w / 2 + b, -d / 2 + b);
+    const geometry = new ExtrudeGeometry(shape, { depth: Math.max(.001, h - 2 * b), bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 1 });
+    geometry.rotateX(-Math.PI / 2);
+    geometry.translate(0, -(h - 2 * b) / 2, 0);
+    return geometry;
+  }
+
+  private _blobMaterial: MeshBasicMaterial;
+
+  /**
+   * yzc - 接触阴影：设备脚下一片柔和的径向渐变暗影，让设备“落”在地面/货架上（只在透视图显示，几乎零开销）
+   */
+  private _contactShadow(w: number, d: number, opacity = .45): Mesh {
+    if (!this._blobMaterial) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 64;
+      const g = canvas.getContext('2d');
+      const gradient = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+      gradient.addColorStop(0, 'rgba(0,0,0,1)');
+      gradient.addColorStop(.55, 'rgba(0,0,0,.55)');
+      gradient.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gradient;
+      g.fillRect(0, 0, 64, 64);
+      this._blobMaterial = new MeshBasicMaterial({ map: new CanvasTexture(canvas), transparent: true, depthWrite: false, opacity });
+    }
+    const blob = new Mesh(new ShapeGeometry(new Shape([new Vector2(-w / 2, -d / 2), new Vector2(w / 2, -d / 2), new Vector2(w / 2, d / 2), new Vector2(-w / 2, d / 2)])), this._blobMaterial);
+    // ShapeGeometry 的 UV 等于形状坐标，换算到 0~1 才能铺满整张渐变贴图
+    const uv = blob.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) / w + .5, uv.getY(i) / d + .5);
+    }
+    blob.rotateX(-Math.PI / 2);
+    blob.renderOrder = -1;
+    return blob;
   }
 
   /**
@@ -2072,6 +2174,7 @@ export class MonitorCanvas extends EventEmitter {
    */
   public refresh(data: { [key: string]: any }, tween: boolean): void {
     this._shadowDirty = true;
+    this._three?.markActive(300);
     for (const key in data) {
       if (this._device[key]) {
         this._device[key].userData.data = this._device[key].userData.data ? Object.assign(this._device[key].userData.data, data[key]) : data[key];

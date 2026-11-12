@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Object3D, Vector2, Vector3, Mesh, MeshLambertMaterial, LineBasicMaterial, BoxGeometry, ShapeGeometry, EdgesGeometry, Shape, LineSegments, BufferGeometry } from 'three';
+import { Object3D, Vector2, Vector3, Mesh, MeshLambertMaterial, LineBasicMaterial, BoxGeometry, ShapeGeometry, EdgesGeometry, Shape, LineSegments, BufferGeometry, BufferAttribute } from 'three';
 import { Geometry } from 'three/examples/jsm/deprecated/Geometry.js';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Three } from '../../../shared/utilities/three';
@@ -83,9 +83,6 @@ export class MonitorCanvasEx {
     for (let z = 0; z < data.length; z++) {
       const index = (z + 1).toString().padStart(2, '0');
       const geometry = new Geometry();
-      const flats = new Geometry();
-      const cubes = new Geometry();
-      const cubeStart: { [id: string]: number } = {};
       let group = -1;
       let face = 0;
       this._face[index] = {};
@@ -110,10 +107,6 @@ export class MonitorCanvasEx {
             geometry.merge(geometry1, cube.matrix, 0);
             const cubeFaceCount = geometry1.faces.length;
             const id = `${(z + 1).toString().padStart(2, '0')}-${y.toString().padStart(2, '0')}-${Math.abs(x).toString().padStart(2, '0')}`;
-            // 显示用合并网格（非索引几何：每个三角面 3 个顶点，按合并顺序排列）
-            flats.merge(geometry0, flat.matrix, 0);
-            cubeStart[id] = cubes.faces.length * 3;
-            cubes.merge(geometry1, cube.matrix, 0);
             this._group[id] = (group += 2);
             for (let i = 0; i < flatFaceCount + cubeFaceCount; i++) {
               this._face[index][face++] = id;
@@ -128,8 +121,10 @@ export class MonitorCanvasEx {
       };
       // 原网格保留分组和面序号（点选/悬停按 faceIndex 反查货位），但移到图层 1 只参与拾取、不参与渲染
       layer.layers.set(1);
-      const flatMesh = new Mesh(flats.toBufferGeometry(), this._material.infra);
-      const cubeMesh = new Mesh(cubes.toBufferGeometry(), this._material.state.loaded);
+      // 显示网格直接从拾取网格里按分组切片拷贝（每个货位：底板分组 + 方块分组交替），不再重复合并几何体
+      const { flats, cubes, cubeStart } = this._splitStockGeometry(layer.geometry as BufferGeometry, index);
+      const flatMesh = new Mesh(flats, this._material.infra);
+      const cubeMesh = new Mesh(cubes, this._material.state.loaded);
       cubeMesh.geometry.setIndex([]);
       layer.add(flatMesh, cubeMesh);
       this._cubes[index] = { mesh: cubeMesh, start: cubeStart, loaded: new Set() };
@@ -380,6 +375,51 @@ export class MonitorCanvasEx {
       }
       this._cubesDirty.add(index);
     }
+  }
+
+  /**
+   * yzc - 把某层货位网格拆成“底板”和“方块”两份显示几何（非索引几何，按分组顶点范围直接拷贝属性数组）
+   */
+  private _splitStockGeometry(source: BufferGeometry, index: string): { flats: BufferGeometry, cubes: BufferGeometry, cubeStart: { [id: string]: number } } {
+    const groups = source.groups;
+    const cubeGroupToId: { [group: number]: string } = {};
+    for (const id in this._group) {
+      if (id.startsWith(index + '-')) {
+        cubeGroupToId[this._group[id]] = id;
+      }
+    }
+    const flatRanges: { start: number, count: number }[] = [];
+    const cubeRanges: { start: number, count: number }[] = [];
+    const cubeStart: { [id: string]: number } = {};
+    let cubeCursor = 0;
+    groups.forEach((g, i) => {
+      const id = cubeGroupToId[i];
+      if (id !== undefined) {
+        cubeStart[id] = cubeCursor;
+        cubeCursor += g.count;
+        cubeRanges.push(g);
+      }
+      else {
+        flatRanges.push(g);
+      }
+    });
+    const slice = (ranges: { start: number, count: number }[]) => {
+      const out = new BufferGeometry();
+      const total = ranges.reduce((n, r) => n + r.count, 0);
+      for (const name of Object.keys(source.attributes)) {
+        const attribute = source.attributes[name] as BufferAttribute;
+        const size = attribute.itemSize;
+        const array = new (attribute.array.constructor as any)(total * size);
+        let offset = 0;
+        for (const r of ranges) {
+          array.set((attribute.array as any).subarray(r.start * size, (r.start + r.count) * size), offset);
+          offset += r.count * size;
+        }
+        out.setAttribute(name, new BufferAttribute(array, size, attribute.normalized));
+      }
+      return out;
+    };
+    return { flats: slice(flatRanges), cubes: slice(cubeRanges), cubeStart };
   }
 
   /**

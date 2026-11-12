@@ -16,6 +16,14 @@ export class Three {
     this.onrender = new EventEmitter<any>();
     this._render = () => {
       this._frame = requestAnimationFrame(this._render);
+      // yzc - 帧率控制：有操作/动画时最高 60 帧（高刷屏也不满速跑），空闲时降到 idleFps，显卡不再一直满负荷
+      const now = performance.now();
+      const busy = now < this._activeUntil || !!this.isBusy?.();
+      const interval = 1000 / (busy || !this.idleFps ? 60 : this.idleFps);
+      if (now - this._lastFrame < interval - 2) {
+        return;
+      }
+      this._lastFrame = now;
       this.renderer.render(this.scene, this.camera);
       this.css2dRenderer?.render(this.scene, this.camera);
       this.controls?.update();
@@ -34,8 +42,39 @@ export class Three {
   public stats: Stats;
   public raycaster: Raycaster;
   public onrender: EventEmitter<any>;
+  // yzc - 空闲帧率（0 = 不限，始终 60 帧）；isBusy 返回 true 时按 60 帧渲染（如补间动画进行中）
+  public idleFps = 0;
+  public isBusy: () => boolean;
+  // yzc - 像素预算（0 = 不启用）：画布越小超采样倍率越高，画布大/全屏时自动回到原生分辨率，最高 maxPixelRatio
+  public pixelBudget = 0;
+  public maxPixelRatio = 2;
+  private _activeUntil = 0;
+  private _lastFrame = 0;
+
+  /**
+   * yzc - 标记接下来 ms 毫秒内按 60 帧渲染（交互、数据刷新时调用）
+   */
+  public markActive(ms = 600): void {
+    this._activeUntil = Math.max(this._activeUntil, performance.now() + ms);
+  }
+
+  /**
+   * yzc - 按像素预算设置渲染倍率
+   */
+  public applyPixelBudget(width = this._element.clientWidth, height = this._element.clientHeight): void {
+    if (!this.pixelBudget || !this.renderer) {
+      return;
+    }
+    const dpr = window.devicePixelRatio || 1;
+    const ratio = Math.min(Math.max(dpr, this.maxPixelRatio), Math.max(dpr, Math.sqrt(this.pixelBudget / Math.max(1, width * height))));
+    if (Math.abs(ratio - this.renderer.getPixelRatio()) > .01) {
+      this.renderer.setPixelRatio(ratio);
+    }
+  }
 
   public render(): void {
+    cancelAnimationFrame(this._frame);
+    this._lastFrame = 0;
     this._render(0);
   }
 
@@ -74,7 +113,9 @@ export class Three {
     }
     const w = Math.max(1, width);
     const h = Math.max(1, height);
+    this.applyPixelBudget(w, h);
     this.renderer.setSize(w, h);
+    this.markActive();
     this.css2dRenderer.setSize(w, h);
     const aspect = w / h;
     if (this._camera?.perspective) {
@@ -109,6 +150,11 @@ export class Three {
     this.controls.keys.RIGHT = 'ArrowLeft';
     this.controls.keys.BOTTOM = 'ArrowUp';
     this.controls.listenToKeyEvents(document.documentElement);
+    // yzc - 拖动/缩放/悬停时恢复 60 帧，停下后自动回到空闲帧率
+    this.controls.addEventListener('start', () => this.markActive(1000));
+    this.controls.addEventListener('change', () => this.markActive(400));
+    const target = this.css2dRenderer?.domElement || this.renderer.domElement;
+    ['pointermove', 'pointerdown', 'wheel'].forEach(type => target.addEventListener(type, () => this.markActive(600), { passive: true }));
   }
 
   public initStats(): void {
