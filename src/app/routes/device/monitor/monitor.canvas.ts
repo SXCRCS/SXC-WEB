@@ -556,10 +556,13 @@ export class MonitorCanvas extends EventEmitter {
               steelMesh.userData = { id: item.id };
               const parts = new Group();
               parts.add(steelMesh);
+              // 只在透视图显示的件：驱动电机、侧面灯带（俯视时会显得乱）；链条和导轨俯视也保留
+              const perspectiveOnly: Object3D[] = [];
               if (drive.faces.length) {
                 const driveMesh = new Mesh(drive.toBufferGeometry(), this._motorMaterial);
                 driveMesh.userData = { id: item.id };
                 parts.add(driveMesh);
+                perspectiveOnly.push(driveMesh);
               }
               // 状态灯带：机架两条长边外侧各一条细灯带（透视图里机架是深灰钢色）
               const glowStrips = new Geometry();
@@ -572,8 +575,9 @@ export class MonitorCanvas extends EventEmitter {
               const glowMesh = new Mesh(glowStrips.toBufferGeometry());
               glowMesh.userData = { id: item.id };
               parts.add(glowMesh);
+              perspectiveOnly.push(glowMesh);
               group.add(chainMesh, parts);
-              this._looks.set(group, { body: this._industrial('conveyor'), accents: [glowMesh], details: [chainMesh, parts] });
+              this._looks.set(group, { body: this._industrial('conveyor'), accents: [glowMesh], details: perspectiveOnly });
               // 货物落在链条上
               if (item.size.h) {
                 group.children[1].position.y = item.size.h / 2 + top + railH + thick + .02;
@@ -1391,7 +1395,8 @@ export class MonitorCanvas extends EventEmitter {
     const alongX = item.pos.d ? String(item.pos.d).replace('-', '') === 'x' : this._elevatorTransferAlongX(item, scope);
     const pw = W - 2 * post - .6, pd = D - 2 * post - .6, pt = .8;
     const carriage = new Group();
-    const platform = new Mesh(new BoxGeometry(pw, pt, pd), this._steelMaterial);
+    // 台面用中灰钢板色（俯视时正面受光，浅色钢会发白）
+    const platform = new Mesh(new BoxGeometry(pw, pt, pd), this._industrial('platform'));
     platform.position.y = -pt / 2;
     platform.userData = { id: item.id };
     const carriageChains = new Geometry();
@@ -1474,13 +1479,9 @@ export class MonitorCanvas extends EventEmitter {
     beacon.position.set(W / 2 - post / 2, H / 2 + .45, D / 2 - post / 2);
     beacon.userData = { id: item.id };
     mechanism.add(statusBand, beacon);
-    // 俯视（分层视图）只显示一块状态色顶盖，和原来的平面风格一致；内部机构与载货台只在透视图显示
-    const cap = new Mesh(new BoxGeometry(W, .2, D));
-    cap.position.y = H / 2 + .1;
-    cap.userData = { id: item.id };
-    cap.visible = false;
-    mechanism.parent ? mechanism.parent.add(cap) : group.add(cap);
-    this._looks.set(group, { body: this._industrial('frame'), accents: [statusBand, beacon], details: [carriage, mechanism], topOnly: [cap] });
+    // 俯视（分层视图）：显示状态色框架 + 载货台（钢台面、输送链条，看得出进出货方向）；
+    // 顶部电机、横穿的传动轴、警示灯/灯带从正上方看会显得乱，只在透视图显示
+    this._looks.set(group, { body: this._industrial('frame'), accents: [statusBand, beacon], details: [mechanism] });
     const levels: number[] = Array.isArray(item.pos.l) ? item.pos.l
       : this._layout[scope].device.find((d: any) => d.type === 'rgv' && Array.isArray(d.pos?.l))?.pos.l ?? [5, 15, 25];
     data.feature = { l: levels, loadHalf: h / 2 };
@@ -1814,12 +1815,13 @@ export class MonitorCanvas extends EventEmitter {
   /**
    * yzc - 工业配色材质：四向车石墨灰机身、拉丝钢顶升板、提升机/输送线浅灰钢架、黑色橡胶防撞块、深色传感器
    */
-  private _industrial(name: 'rgvBody' | 'rgvDeck' | 'frame' | 'conveyor' | 'rubber' | 'sensor' | 'warning'): MeshStandardMaterial {
+  private _industrial(name: 'rgvBody' | 'rgvDeck' | 'platform' | 'frame' | 'conveyor' | 'rubber' | 'sensor' | 'warning'): MeshStandardMaterial {
     this._ensureDeviceMaterials();
     // 环境反射强度压低（envMapIntensity），否则浅色环境会把金属件反射成一片白
     const spec = {
       rgvBody: { color: '#30353c', metalness: .3, roughness: .45, envMapIntensity: .5 },
       rgvDeck: { color: '#b9c0c7', metalness: .7, roughness: .32, envMapIntensity: .55 },
+      platform: { color: '#5f6871', metalness: .45, roughness: .5, envMapIntensity: .3 },
       frame: { color: '#b4bcc4', metalness: .35, roughness: .5, envMapIntensity: .35 },
       conveyor: { color: '#4f5862', metalness: .3, roughness: .55, envMapIntensity: .35 },
       rubber: { color: '#16181b', metalness: 0, roughness: .85, envMapIntensity: .2 },
