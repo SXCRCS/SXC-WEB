@@ -1,0 +1,183 @@
+<div class="surface" [class.picking]="pickMode" (wheel)="wheel($event)"
+     (pointerdown)="down($event)" (pointermove)="move($event)" (pointerup)="up()" (pointercancel)="up()">
+  <svg class="plan" [attr.viewBox]="viewBox" [style.transform]="'translate('+dx+'px,'+dy+'px) scale('+zoom+')'"
+       [attr.aria-label]="'routes.device.monitor.floor.plan' | translate" role="group">
+    <defs>
+      <marker id="blocking-tip" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M0 0 L9 4.5 L0 9 L2 4.5 Z" fill="var(--blocking)" />
+      </marker>
+      <linearGradient id="rack" x2="0" y2="1">
+        <stop stop-color="var(--map-shelf-top)" />
+        <stop offset="1" stop-color="var(--map-shelf)" />
+      </linearGradient>
+      <linearGradient id="steel" x2="1" y2="0">
+        <stop stop-color="var(--map-roller)"/><stop offset=".45" stop-color="var(--map-roller-light)"/><stop offset="1" stop-color="var(--map-roller)"/>
+      </linearGradient>
+      <!-- 四向车：与 monitor.plan3d.ts 的 _carShape 同一台车的俯视，改一处要同步另一处。车壳和货箱边框取 currentColor -->
+      <g id="shuttle">
+        <path d="M3 8.36h34v5.6H3ZM3 26.04h34v5.6H3ZM8.36 3h5.6v34h-5.6ZM26.04 3h5.6v34h-5.6Z" fill="var(--map-car-dark)"/>
+        <rect x="4.2" y="4.2" width="31.6" height="31.6" rx="5" fill="var(--map-car-edge)"/>
+        <rect x="4.55" y="4.55" width="30.9" height="30.9" rx="4.7" fill="var(--map-car-dark)"/>
+        <rect x="5.2" y="5.2" width="29.6" height="29.6" rx="5" fill="currentColor"/>
+        <rect x="8" y="14" width="24" height="12" rx="2.5" fill="var(--map-car)"/>
+        <path d="M6.5 16h1.8v8H6.5ZM31.7 16h1.8v8H31.7ZM16 6.5h8v1.8H16ZM16 31.7h8v1.8H16Z" fill="var(--map-car-dark)"/>
+        <g fill="var(--map-car-dark)" stroke="var(--map-car-edge)" stroke-width=".35">
+          <rect x="10.4" y="10.4" width="19.2" height="3.7" rx="1.1"/>
+          <rect x="10.4" y="25.9" width="19.2" height="3.7" rx="1.1"/>
+        </g>
+      </g>
+      <pattern id="rollers" width="7" height="7" patternUnits="userSpaceOnUse">
+        <rect width="5.5" height="7" fill="url(#steel)"/>
+      </pattern>
+    </defs>
+    <g class="axes">
+      @for (label of columns; track $index) {
+        <text [attr.x]="$index * 40 + 20" y="-12">{{ label }}</text>
+      }
+      @for (label of bays; track $index) {
+        <text x="-15" [attr.y]="$index * 40 + 20">{{ label }}</text>
+      }
+    </g>
+    @for (cell of cells; track cell.id) {
+      <g class="cell" [class.track]="cell.track" [class.origin]="start === cell.id"
+         [attr.transform]="'translate('+cell.x+' '+cell.y+')'" (click)="cellClick(cell,$event)">
+        <title>{{ cell.id }} · {{ ('routes.device.monitor.floor.' + (cell.charging ? 'charger' : cell.track ? 'rail' : 'shelf')) | translate }}</title>
+        <rect class="base" x="1.6" y="1.6" width="36.8" height="36.8" [attr.rx]="cell.track ? 3 : 7" />
+        @if (cell.charging) {
+          <rect class="charger" x="3" y="3" width="34" height="34" rx="5" />
+          <path d="M22 6L11 22H19L17 34L29 17H21Z" fill="#fff"/>
+        } @else if (cell.track) {
+          <circle cx="20" cy="20" r="2.3" class="node" />
+        } @else if (loaded.has(cell.id)) {
+          <rect x="6" y="6" width="28" height="28" rx="4" class="goods"/>
+          <path d="M7 14H33M17 7V16H23V7" fill="none" stroke="#fff" opacity=".72" stroke-width="1.6"/>
+        }
+      </g>
+    }
+    @for (unit of map.equipment; track unit.id) {
+      <g class="unit" [class.selected]="unit.id === selected" [class.pass]="pickMode && unit.pickByCell"
+         [attr.transform]="'translate('+unit.x+' '+unit.y+')'" role="button"
+         [attr.aria-label]="unit.id" [attr.tabindex]="pickMode && unit.pickByCell ? -1 : 0"
+         (keydown.enter)="deviceClick(unit)" (click)="deviceClick(unit,$event)">
+        <title>{{ ('routes.device.types.'+unit.kind+'.name') | translate }} {{ unit.id }} · {{ ('routes.device.monitor.states.'+(unit.data?.data?.enabled === false ? 'disabled' : unit.data?.data?.state || 'offline')) | translate }}</title>
+        @if (unit.kind === 'elevator') {
+          <rect x="1.5" y="1.5" width="37" height="37" rx="6" fill="var(--map-lift)" />
+          <rect x="6" y="5" width="28" height="30" rx="3" fill="var(--map-lift-well)"/>
+          <path d="M7 7V33 M33 7V33" stroke="var(--map-lift)" stroke-width="3" stroke-linecap="round"/>
+          <path d="M14 17L20 11L26 17M14 23L20 29L26 23" fill="none" stroke="var(--map-lift-mark)" stroke-width="2.8" stroke-linejoin="round"/>
+        } @else {
+          <g [attr.transform]="map.original ? 'translate('+unit.width+' 0) rotate(90)' : null">
+            <rect x="1.5" y="2" [attr.width]="(map.original ? unit.height : unit.width)-3" [attr.height]="(map.original ? unit.width : unit.height)-4" rx="4" [attr.fill]="frame(unit)" [attr.stroke]="frame(unit, true)"/>
+            <rect x="4" y="7" [attr.width]="(map.original ? unit.height : unit.width)-8" [attr.height]="(map.original ? unit.width : unit.height)-14" fill="var(--map-conveyor-slot)"/>
+            <rect x="5" y="8" [attr.width]="(map.original ? unit.height : unit.width)-10" [attr.height]="(map.original ? unit.width : unit.height)-16" fill="url(#rollers)" rx="2"/>
+          </g>
+        }
+        @if (unit.data?.data?.loaded) {
+          <rect [attr.x]="unit.width/2-10" [attr.y]="unit.height/2-10" width="20" height="20" rx="3" class="goods"/>
+        }
+        <rect class="unit-border" x="1" y="1" [attr.width]="unit.width-2" [attr.height]="unit.height-2" rx="5"/>
+        <circle [attr.cx]="unit.width-5" cy="5" r="4.5" stroke="var(--surface)" stroke-width="1.5"
+           [attr.fill]="'var(--state-'+(unit.data?.data?.enabled === false ? 'disabled' : unit.data?.data?.state || 'offline')+', var(--state-offline))'"/>
+      </g>
+    }
+    @for (route of routes; track route.id) {
+      <g class="path" [class.emphasis]="routeMode === 'all' && route.id === selected" [attr.data-vehicle]="route.id"
+         [style.--route-color]="route.color" [attr.transform]="'translate('+route.offset+' '+route.offset+')'">
+        @if (route.sent) {
+          <polyline [attr.points]="route.sent" class="halo" />
+          <polyline [attr.points]="route.sent" />
+          <polyline [attr.points]="route.sent" class="flow" />
+        }
+        @if (route.planned) {
+          <polyline [attr.points]="route.planned" class="halo" />
+          <polyline [attr.points]="route.planned" class="future" />
+        }
+        <circle [attr.cx]="route.end.x+20" [attr.cy]="route.end.y+20" r="7" fill="var(--surface)" stroke-width="4"/>
+      </g>
+    }
+    @for (car of vehicles; track car.id) {
+      <g class="car" [class.selected]="car.id === selected" [class.pass]="pickMode"
+         [style.transform]="'translate('+car.x+'px,'+car.y+'px)'" [style.color]="'var(--state-'+car.state+', var(--state-offline))'" [attr.tabindex]="pickMode ? -1 : 0" role="button"
+         [attr.aria-label]="car.id+' '+car.cell" (click)="carClick(car.id)" (keydown.enter)="carClick(car.id)">
+        <title>{{car.id}} · {{car.cell}} · {{ ('routes.device.monitor.states.'+car.state) | translate }}</title>
+        <rect class="ring" x="1" y="1" width="38" height="38" rx="9"/>
+        @if (!['offline', 'disabled'].includes(car.state)) { <rect class="glow" x="0" y="0" width="40" height="40" rx="10"/> }
+        @if (car.state === 'running' || car.state === 'error') { <rect class="pulse" x="2" y="2" width="36" height="36" rx="9"/> }
+        <use href="#shuttle"/>
+        @if (car.state === 'disabled') { <path d="M5.1 12h1.8v16H5.1ZM33.1 12h1.8v16H33.1ZM12 5.1h16v1.8H12ZM12 33.1h16v1.8H12Z" fill="var(--map-car-dark)"/> }
+        @if (car.loaded) {
+          <rect x="7.8" y="7.8" width="24.4" height="24.4" rx="1.5" class="goods"/>
+          <rect x="8.5" y="18.8" width="23" height="2.4" fill="#fff" opacity=".6"/>
+          <rect x="6.3" y="6.3" width="27.4" height="27.4" rx="2.8" fill="none" stroke="currentColor" stroke-width="3.6"/>
+          <rect x="8" y="14" width="24" height="12" rx="2.5" fill="var(--map-car-dark)"/>
+        }
+        <text x="20" y="20.8" [class.on-box]="car.loaded" [attr.font-size]="font(car.id, car.loaded ? 11 : 14)">{{car.id}}</text>
+      </g>
+    }
+    <g class="blocks pass" aria-hidden="true">
+      @for (block of blocks; track block.id) {
+        @if (block.cell) {
+          <rect [attr.x]="block.cell.x+1" [attr.y]="block.cell.y+1" width="38" height="38" rx="7"
+                [class.ahead]="block.kind === 'Ahead'"/>
+        }
+      }
+      @for (arrow of arrows; track arrow.id) {
+        <path [attr.d]="arrow.path" class="underlay"/>
+        <path [attr.d]="arrow.path" class="link" marker-end="url(#blocking-tip)" />
+      }
+    </g>
+  </svg>
+</div>
+@if (routeMode === 'all' && (routes.length || blocks.length)) {
+  <div class="traffic-strip">
+    @for (block of blocks; track block.id) {
+      <span class="block-summary" [class.ahead]="block.kind === 'Ahead'">
+        <strong>{{block.id}}</strong>
+        @if (block.blockerIds.length) {
+          {{ ('routes.device.monitor.floor.block.' + block.kind) | translate }}
+          <strong>{{block.blockerIds.join(block.reason === 'ZoneFull' ? ('routes.device.monitor.floor.block.or' | translate) : ' / ')}}</strong>
+        }
+        · {{ ('routes.device.monitor.floor.block.' + (block.kind === 'TargetOccupied' ? 'goal' : block.reason)) | translate }}
+        @if (block.cellCode) { <span>{{block.cellCode}}</span> }
+      </span>
+    }
+    @for (route of routes; track route.id) {
+      <button type="button" class="route-summary" [class.focused]="route.id === selected"
+              [style.--route-color]="route.color" [disabled]="pickMode" (click)="inspect.emit(route.id)">
+        <i></i><strong>{{route.id}}</strong> → {{route.end.id}}
+      </button>
+    }
+  </div>
+}
+<div class="floor-bar">
+  <app-monitor-map-key />
+  <div class="route-switch" role="group" [attr.aria-label]="'routes.device.monitor.floor.routes' | translate">
+    <button type="button" [attr.aria-pressed]="routeMode === 'single'" (click)="toggleRoute('single')">
+      {{ 'routes.device.monitor.floor.single' | translate }}
+    </button>
+    <button type="button" [attr.aria-pressed]="routeMode === 'all'" (click)="toggleRoute('all')">
+      {{ 'routes.device.monitor.floor.allRoutes' | translate }}
+    </button>
+  </div>
+  @if (routeMode !== 'off') {
+    <span class="route-key">
+      <b></b>{{ 'routes.device.monitor.floor.sent' | translate }}
+      <b class="dashed"></b>{{ 'routes.device.monitor.floor.planned' | translate }}
+      @if (routeMode === 'all') {
+        <i>⇢</i>{{ 'routes.device.monitor.floor.block.key' | translate }}
+      }
+    </span>
+  }
+  @if (routeMode === 'single' && active) {
+    <span class="route-summary">
+      {{active.id}} · {{ routes.length ? '→ ' + routes[0].end.id : (('routes.device.monitor.floor.' + (routeState || 'none')) | translate) }}
+    </span>
+  } @else if (routeMode === 'all' && routeState && !blocks.length) {
+    <span role="status">{{ ('routes.device.monitor.floor.' + routeState) | translate }}</span>
+  }
+  <div class="zoom-bar">
+    <button type="button" (click)="scale(.8)" [disabled]="zoom === 1" [attr.aria-label]="'routes.device.monitor.floor.out' | translate">−</button>
+    <button type="button" (click)="reset()" [attr.title]="'routes.device.monitor.floor.fit' | translate">{{ 'routes.device.monitor.floor.reset' | translate }} · {{ zoom | percent }}</button>
+    <button type="button" (click)="scale(1.25)" [disabled]="zoom === 5" [attr.aria-label]="'routes.device.monitor.floor.in' | translate">＋</button>
+  </div>
+</div>

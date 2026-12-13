@@ -1,0 +1,131 @@
+// yzc 全局状态胶囊：<span class="app-status tone-blue">…</span>
+// 配置类型见 routes/.templates/crud/status-pill.ts；整行色条用 table.scss 的 row-tone-xxx（同名 tone）
+.app-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px 3px 10px;
+  color: var(--app-text-2);
+  background: rgba(140, 140, 140, .12);
+  border: 1px solid rgba(140, 140, 140, .25);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: default;
+
+  .anticon {
+    font-size: 15px;
+  }
+
+  .anim-drive {
+    animation: app-status-drive 1.4s ease-in-out infinite;
+  }
+
+  .anim-drop {
+    animation: app-status-drop 1.2s ease-in-out infinite;
+  }
+
+  // 附加信息（如等待时长）
+  .app-status-extra {
+    font-variant-numeric: tabular-nums;
+    opacity: .8;
+  }
+
+  &.tone-gray {
+    color: var(--app-text-2);
+    background: rgba(140, 140, 140, .12);
+    border-color: rgba(140, 140, 140, .25);
+  }
+
+  &.tone-orange {
+    color: var(--app-orange);
+    background: rgba(250, 140, 22, .12);
+    border-color: rgba(250, 140, 22, .3);
+  }
+
+  &.tone-purple {
+    color: var(--app-purple);
+    background: rgba(114, 46, 209, .1);
+    border-color: rgba(114, 46, 209, .3);
+  }
+
+  &.tone-cyan {
+    color: var(--app-cyan);
+    background: rgba(19, 168, 168, .12);
+    border-color: rgba(19, 168, 168, .32);
+  }
+
+  &.tone-blue {
+    color: var(--app-primary);
+    background: rgba(22, 119, 255, .1);
+    border-color: rgba(22, 119, 255, .3);
+  }
+
+  &.tone-green {
+    color: var(--app-success);
+    background: rgba(82, 196, 26, .12);
+    border-color: rgba(82, 196, 26, .32);
+  }
+
+  &.tone-red {
+    color: var(--app-error);
+    background: rgba(255, 77, 79, .1);
+    border-color: rgba(255, 77, 79, .35);
+  }
+}
+
+// 运行中的呼吸点
+.app-status-dot {
+  position: relative;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: 50%;
+    background: currentColor;
+    animation: app-status-pulse 1.4s ease-out infinite;
+  }
+}
+
+@keyframes app-status-pulse {
+  from {
+    transform: scale(1);
+    opacity: .6;
+  }
+
+  to {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes app-status-drive {
+  0%, 100% {
+    transform: translateX(-2px);
+  }
+
+  50% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes app-status-drop {
+  0%, 100% {
+    transform: translateY(-1px);
+  }
+
+  50% {
+    transform: translateY(2px);
+  }
+}

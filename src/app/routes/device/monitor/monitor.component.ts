@@ -12,18 +12,16 @@ import { SignalrService } from '@app/core/services/signalr.service';
 import { ThemeService } from '@app/core/services/theme.service';
 import { ToastService } from '@app/core/services/toast.service';
 import { MonitorCanvas, MonitorCanvasTheme } from './monitor.canvas';
+import { mapTokens, MapColors } from './monitor.plan3d';
+import { buildFloor, FloorMap, FloorVehicle, cellId, kernelRoute, vehicleDisplayState } from './floor-map';
+import { FloorComponent } from './floor.component';
 import { MonitorErrorComponent } from './error/error.component';
 import { MonitorInstructComponent } from './instruct/instruct.component';
 import { MonitorScannerComponent } from './scanner/scanner.component';
 import { MonitorBinComponent } from './bin/bin.component';
 import { VehicleControllerComponent } from './vehicle-controller/vehicle-controller.component'; // yzc - 车辆遥控器
-import { VehicleTaskEditComponent } from '../vehicle/task/edit/edit.component';
+import { MoveVehicleComponent } from './move-vehicle.component';
 import { InstructionConfig } from '../instruction/instruction.config';
-import { FormBuilder, FormGroup } from '@angular/forms';
-
-
-
-
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -58,16 +56,23 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   private _rgvLive: { [id: string]: any } = {};
   // yzc - 选点建任务状态
   private _pickMode: boolean;
-  private _pickKind: 'bin' | 'conveyor' | 'elevator';
   private _pickStart: string;
-  private _pickEnd: string;
   private _pickHint: string;
   private _vehicles: { [id: string]: any } = {};
+  public floor: FloorMap | null = null;
+  public floorVehicles: FloorVehicle[] = [];
+  public floorFleet: {id: string, cell: string}[] = [];
+  public floorOpen = true;
+  public original = false;
+  public loadedCells = new Set<string>();
+  @ViewChild(FloorComponent) private floorView?: FloorComponent;
+  public get pickStart(): string { return this._pickStart; }
   private _tasks: any[] = [];
-  private _alarmTotal: number = 0;
   private _dashboardTimer: any = null;
   private _fullscreen = false;
   private _mapFullscreen = false;
+  private _asidePinned = true;
+  private _asideOpen = true;
   private _layerBefore3DFullscreen: number = null;
   private _fullscreenHandler = () => {
     const fullscreenElement = document.fullscreenElement;
@@ -83,12 +88,6 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     }
   };
 
-
-  private _instructForm: FormGroup;
-  private _fb: FormBuilder = new FormBuilder();
-
-
-
   constructor(
     private _dialogService: DialogService,
     private _httpService: HttpService,
@@ -103,14 +102,12 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     this._loading = true;
     // yzc - 选点建任务初始状态
     this._pickMode = false;
-    this._pickKind = null;
     this._pickStart = null;
-    this._pickEnd = null;
     this._pickHint = null;
     this._visual = new MonitorCanvas(_httpClient);
-    this._visual.on('dblclick', (e: any) => this.detail(e));
-    // yzc - 监听货格/输送线单击选点
-    this._visual.on('cellclick', this.onCellPick);
+    this._visual.on('inspect', (e: any) => this.detail(e));
+    // 透视图里点楼层牌，直接进入该层平面图
+    this._visual.on('floorclick', (index: number) => this.layerChanged(index));
     // yzc - 状态色统一从 --state-* 读取，不再按 light/dark 写死
     this._state = {
       loaded: { name: null, color: null, index: -1 }, // 载物
@@ -125,34 +122,46 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     };
     this._instruction = new InstructionConfig();
     this._httpService.get('forbidden').then((res: boolean) => this._forbidden = res);
+    try {
+      const savedPinned = localStorage.getItem('monitor.aside.pinned');
+      if (savedPinned === '0') {
+        this._asidePinned = false;
+      }
+      const savedOpen = localStorage.getItem('monitor.aside.open');
+      this._asideOpen = this._asidePinned ? true : savedOpen === '1';
+    }
+    catch {
+      this._asidePinned = true;
+      this._asideOpen = true;
+    }
   }
 
   async ngAfterViewInit(): Promise<void> {
     this._theme = this._readCanvasTheme();
-    this._applyStateColors(this._theme.state);
+    this._applyStateColors();
     await this._visual.init(this._canvas, this._theme);
     this._subscription = this._themeService.onchange.subscribe(() => {
       // yzc - 等待根节点主题类更新完成后再读变量
       setTimeout(() => {
         this._theme = this._readCanvasTheme();
-        this._applyStateColors(this._theme.state);
+        this._applyStateColors();
         this._visual.theme(this._theme);
       });
     });
     this._scope = { items: this._visual.scope, selected: -1 };
     this._layer = { items: this._visual.layer, selected: -1 };
     await this.scopeChanged(0);
+    this._routeTimer = setInterval(this._syncOverview, 3000);
     await this.connect();
     document.addEventListener('fullscreenchange', this._fullscreenHandler);
   }
 
   ngOnDestroy(): void {
     this._alive = false;
+    clearInterval(this._routeTimer);
     clearTimeout(this._dashboardTimer);
     document.removeEventListener('fullscreenchange', this._fullscreenHandler);
-    // yzc - 移除选点建任务监听
     if (this._visual) {
-      this._visual.off('cellclick', this.onCellPick);
       this._visual.dispose();
       this._visual = null;
     }
@@ -164,7 +173,8 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
    * yzc - 从主题根节点读取 --canvas-* / --state-*，供画布和面板共用
    */
   private _readCanvasTheme(): MonitorCanvasTheme {
-    const style = window.getComputedStyle(document.body);
+    // 监控页配色由根节点 .map-stage 提供
+    const style = window.getComputedStyle(this._mapCard?.nativeElement ?? document.body);
     const read = (name: string, fallback: string) => (style.getPropertyValue(name) || fallback).trim();
     const state: { [key: string]: string } = {};
     for (const key in this._state) {
@@ -174,21 +184,62 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       font: read('--canvas-font', '#1f1f1f'),
       line: read('--canvas-line', '#999999'),
       infra: read('--canvas-infra', '#808080'),
-      edge: read('--canvas-edge', '#e0e0e0'),
-      laser: read('--canvas-laser', '#ff4d4f'),
-      ground: read('--canvas-ground', '#e8e8e8'),
       axis: read('--canvas-axis', '#8c8c8c'),
       tooltipBg: read('--canvas-tooltip-bg', 'rgba(0, 0, 0, .75)'),
       tooltipText: read('--canvas-tooltip-text', '#ffffff'),
-      lightAmbient: Number(read('--canvas-light-ambient', '1')),
-      lightPoint: Number(read('--canvas-light-point', '1')),
+      map: Object.fromEntries(Object.entries(mapTokens).map(([key, value]) => [key, read(`--map-${key}`, value)])) as MapColors,
       state
     };
   }
 
-  private _applyStateColors(state: { [key: string]: string }): void {
+  public get spread(): boolean {
+    return !!this._visual?.spread;
+  }
+
+  public setSpread(value: boolean): void {
+    this._visual.spread = value;
+  }
+
+  public resetView(): void {
+    this._visual.panoramic();
+  }
+
+  private _routeTimer: any = null;
+  private _routeBusy = false;
+
+  /**
+   * 透视图的选中框与指令路线：数据、裁剪规则与单层平面图相同，单层时由平面图自己绘制
+   */
+  private _syncOverview = async (): Promise<void> => {
+    if (!this._alive || !this._visual || document.hidden || this._routeBusy) return;
+    const id = this._device ? String(this._device.id) : null;
+    this._visual.select(id);
+    const data = this._vehicles[id], at = this._vehicleCoordinate(data?.raw);
+    const state = id && this.vehicleState(id);
+    if (this._layer.selected >= 0 || !data || !at?.bay || !at.row || ['disabled', 'offline'].includes(state)) {
+      this._visual.route(-1, null);
+      return;
+    }
+    this._routeBusy = true;
+    try {
+      const response: any = await this._httpService.get('kernel/route', { rmsId: id });
+      const map = this._visual?.planMap(at.tier - 1);
+      if (!map || String(this._device?.id) !== id) return;
+      const car = { id, cell: cellId(at.tier, at.bay, at.row), state, loaded: !!data.loaded, x: 0, y: 0 };
+      this._visual.route(at.tier - 1, kernelRoute(map, car, Array.isArray(response?.steps) ? response : null));
+    }
+    catch {
+      this._visual?.route(-1, null);
+    }
+    finally {
+      this._routeBusy = false;
+    }
+  }
+
+  private _applyStateColors(): void {
+    const style = window.getComputedStyle(this._mapCard?.nativeElement ?? document.body);
     for (const key in this._state) {
-      this._state[key].color = state[key];
+      this._state[key].color = style.getPropertyValue(`--state-${key}`).trim();
     }
   }
 
@@ -196,7 +247,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
    * yzc - 大屏右侧车辆列表，来自 3d.json 中 type = rgv 的设备并按 id 排序
    */
   public get vehicles(): any[] {
-    return this._visual?.rgvDevices ?? [];
+    return this.floor ? this.floorFleet : this._visual?.rgvDevices ?? [];
   }
 
   // yzc - getter 每次返回新对象，ngFor 按 id/key 复用 DOM，避免每次变更检测都重建
@@ -217,25 +268,10 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     return this.vehicles.filter(item => this.vehicleState(item.id) === state).length;
   }
 
-  public get metrics(): any {
-    const list = this.vehicles;
-    const online = list.filter(item => {
-      const data = this._vehicles[item.id];
-      return data?.enabled !== false && data?.state !== 'offline';
-    }).length;
-    const running = list.filter(item => this.vehicleState(item.id) === 'running').length;
-    const battery = list
-      .map(item => Number(this._vehicles[item.id]?.raw?.BatteryStatus))
-      .filter(value => Number.isFinite(value));
-    const average = battery.length ?
-      Math.round(battery.reduce((sum, value) => sum + value, 0) / battery.length) :
-      0;
+  public get metrics(): { running: number, tasks: number } {
     return {
-      online,
-      running,
-      battery: average,
-      tasks: this._tasks.length,
-      errors: this._alarmTotal
+      running: this.vehicles.filter(item => this.vehicleState(item.id) === 'running').length,
+      tasks: this._tasks.length
     };
   }
 
@@ -249,7 +285,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
         color: this._state[key].color,
         count: this.vehicles.filter(item => this.vehicleState(item.id) === key).length
       }));
-    return items;
+    return this.floor ? items.filter(item => item.count > 0) : items;
   }
 
   public get taskTypeSummary(): string {
@@ -271,13 +307,59 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     return this._mapFullscreen;
   }
 
+  public get asidePinned(): boolean {
+    return this._asidePinned;
+  }
+
+  public get asideVisible(): boolean {
+    if (this.floor) return this.floorOpen;
+    return this._asidePinned || this._asideOpen;
+  }
+
+  public toggleAsideVisible(): void {
+    if (this.floor) {
+      this.floorOpen = !this.floorOpen;
+      return;
+    }
+    if (this.asideVisible) {
+      this.collapseAside();
+    }
+    else {
+      this._asideOpen = true;
+      this._saveAsideState();
+    }
+  }
+
+  public collapseAside(): void {
+    this._asidePinned = false;
+    this._asideOpen = false;
+    this._saveAsideState();
+  }
+
+  public toggleAsidePin(): void {
+    this._asidePinned = !this._asidePinned;
+    if (this._asidePinned) {
+      this._asideOpen = true;
+    }
+    this._saveAsideState();
+  }
+
+  private _saveAsideState(): void {
+    try {
+      localStorage.setItem('monitor.aside.pinned', this._asidePinned ? '1' : '0');
+      localStorage.setItem('monitor.aside.open', this._asideOpen ? '1' : '0');
+    }
+    catch {
+      // 忽略本地存储不可用
+    }
+  }
+
   public vehicleData(id: string): any {
     return this._vehicles[id];
   }
 
   public vehicleState(id: string): string {
-    const data = this._vehicles[id];
-    return data?.enabled === false ? 'disabled' : (data?.state || 'offline').toLowerCase();
+    return vehicleDisplayState(this._vehicles[id]);
   }
 
   public vehicleStateLabel(id: string): string {
@@ -310,6 +392,51 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   public vehicleBatteryText(id: string): string {
     const value = Number(this._vehicles[id]?.raw?.BatteryStatus);
     return Number.isFinite(value) ? `${Math.round(value)}%` : '--';
+  }
+
+  // yzc - 当前报警：后台按协议 warnType/warnCode 翻译好的文本（如 1600259 系统错误 259：托盘感知异常），无报警返回空串
+  public vehicleErrorText(id: string): string {
+    const raw = this._vehicles[id]?.raw;
+    if (!raw?.ErrorText || !Number(raw?.WarnType)) {
+      return '';
+    }
+    return raw.FaultCodeTotal ? `${raw.FaultCodeTotal} ${raw.ErrorText}` : raw.ErrorText;
+  }
+
+  // yzc - 非车辆设备（输送线等）详情用：状态取设备自身数据，禁用优先
+  public deviceStateKey(): string {
+    const data = this._device?.data;
+    return data?.enabled === false ? 'disabled' : (data?.state || 'offline').toLowerCase();
+  }
+
+  public deviceStateColor(): string {
+    return (this._state[this.deviceStateKey()] || this._state.idle).color;
+  }
+
+  // yzc - 设备故障码 + 协议翻译（routes.device.types.<类型>.error.<码>）
+  public deviceErrorText(): string {
+    const error = this._device?.data?.error;
+    if (error === undefined || error === null || error === '' || error === 0 || error === '0') {
+      return '';
+    }
+    const key = `routes.device.types.${this._device.logicType}.error.${error}`;
+    const text = this._i18nService.translate(key);
+    return text && text !== key ? `${error}：${text}` : `${error}`;
+  }
+
+  // yzc - PLC 原始字段只显示有翻译的项（如 开关/动作），避免把内部字段全部铺出来
+  public deviceRawItems(): { label: string, value: any }[] {
+    const raw = this._device?.data?.raw;
+    if (!raw || typeof raw !== 'object') {
+      return [];
+    }
+    return Object.keys(raw)
+      .map(key => {
+        const i18nKey = `routes.device.types.${this._device.logicType}.state.${key}`;
+        const label = this._i18nService.translate(i18nKey);
+        return label && label !== i18nKey ? { label, value: raw[key] ?? '--' } : null;
+      })
+      .filter(item => !!item);
   }
 
   public vehicleDetail(id: string): any {
@@ -390,9 +517,17 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     if (index !== this._scope.selected) {
       this._loading = true;
       this._device = null;
+      this.floor = null;
+      this.floorVehicles = [];
+      this.floorFleet = [];
+      this.floorOpen = true;
+      this.loadedCells = new Set();
+      if (this._pickMode) this.cancelPickTaskMode(false);
       await this._visual.draw(this._scope.selected = index);
       this._layer.items = this._visual.layer;
       this._layer.selected = -1;
+      // 默认横向铺开：排多的地图旋转，列多的地图按原向
+      this.original = !this._visual.wide;
       this._devices = {};
       this._vehicles = {};
       let res: any = await this._httpService.get('devices');
@@ -410,6 +545,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
             instruction: item.instruction,
             enabled: item.enabled !== undefined ? item.enabled : true
           };
+          if (String(item.type).toLowerCase() === 'rgv') this._vehicles[item.id] = data[item.id];
         }
         this._visual.refresh(data, false);
       }
@@ -419,6 +555,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
         const data = {};
         for (const item of res) {
           data[item.id] = { loaded: item.loaded };
+          if (item.loaded) this.loadedCells.add(item.id);
         }
         this._visual.refresh(data, false);
       }
@@ -440,14 +577,91 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       this._loadDashboardData();
       this._visual.visible(this._layer.selected);
       this._loading = false;
+      this._syncOverview();
     }
   }
 
-  //切换Tag 页    给你写备注
+  private updateFloorVehicles(selectFirst = false): void {
+    if (!this.floor) return;
+    const map = this.floor;
+    this.floorFleet = [];
+    this.floorVehicles = Object.keys(this._vehicles).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).flatMap(id => {
+      const { raw, loaded } = this._vehicles[id] || {};
+      const coordinate = this._vehicleCoordinate(raw);
+      // 已定位到其他层的不进本层；当前层但缺格码、以及完全缺坐标的车仍保留在列表中标记待定位
+      if (coordinate && coordinate.tier !== map.tier) return [];
+      const cell = coordinate?.bay > 0 && coordinate?.row > 0 ? cellId(coordinate.tier, coordinate.bay, coordinate.row) : '';
+      const point = cell ? map.cells.get(cell) : null;
+      this.floorFleet.push({ id, cell: point?.id || '' });
+      if (!point) return [];
+      return [{ id, cell: point.id, x: point.x, y: point.y, state: this.vehicleState(id), loaded: !!loaded }];
+    });
+    if (this._device?.type === 'rgv') {
+      const id = String(this._device.id);
+      if (this.floorFleet.some(v => v.id === id)) this._device.data = this._vehicles[id];
+      else this._device = null;
+    }
+    if (selectFirst && !this._device && this.floorFleet.length) {
+      this._device = this.vehicleDetail(this.floorVehicles[0]?.id ?? this.floorFleet[0].id);
+    }
+  }
+
+  public get floorUnlocated(): number {
+    return this.floorFleet.filter(vehicle => !vehicle.cell).length;
+  }
+
+  // 车辆坐标优先取结构化字段，再兼容 01-02-03 格码和只有当前层的旧数据
+  private _vehicleCoordinate(raw: any): { tier: number, bay: number, row: number } | null {
+    const tier = Number(raw?.Tier);
+    const bay = Number(raw?.Bay);
+    const row = Number(raw?.Row);
+    if (Number.isInteger(tier) && tier > 0) {
+      return {
+        tier,
+        bay: Number.isInteger(bay) && bay > 0 ? bay : 0,
+        row: Number.isInteger(row) && row > 0 ? row : 0
+      };
+    }
+    for (const code of [raw?.realCell, raw?.currentCell]) {
+      const parts = String(code || '').split('-').map(Number);
+      if (parts.length === 3 && parts.every(n => Number.isInteger(n) && n > 0)) {
+        return { tier: parts[0], bay: parts[1], row: parts[2] };
+      }
+    }
+    const layer = Number(raw?.currentLayer);
+    return Number.isInteger(layer) && layer > 0 ? { tier: layer, bay: 0, row: 0 } : null;
+  }
+
+  public get floorTall(): boolean {
+    return !!this.floor && this.floor.height > this.floor.width;
+  }
+
+  public rotateFloor(): void {
+    this.original = !this.original;
+    this.floor = buildFloor(this._visual.layout, this._layer.selected, id => this._visual.deviceInfo(id), this.original);
+    this.updateFloorVehicles();
+  }
+
+  public inspectFloor(id: string): void {
+    const vehicle = this.floorFleet.find(v => v.id === id);
+    const info = vehicle ? this.vehicleDetail(id) : this.floor?.equipment.find(u => u.id === id)?.data;
+    if (info) this.detail(info);
+  }
+
+  public editFloorCell(id: string): void {
+    this.detail({ logicType: 'bin', data: { id } });
+  }
+
   public layerChanged = (index: number) => {
     if (index !== this._layer.selected) {
+      this.floor = index < 0 ? null : buildFloor(this._visual.layout, index, id => this._visual.deviceInfo(id), this.original);
+      if (this.floor) {
+        this.floorOpen = true;
+        if (this._device?.type !== 'rgv' && !this.floor.equipment.some(u => u.id === this._device?.id)) this._device = null;
+        this.updateFloorVehicles(true);
+      }
       this._visual.visible(this._layer.selected = index);
-      index < 0 ? this._visual.panoramic() : this._visual.top();
+      if (index < 0 || !this.floor) this._visual.panoramic();
       // yzc - 切换透视视图时退出选点模式
       if (index < 0 && this._pickMode) {
         this.cancelPickTaskMode(false);
@@ -468,67 +682,89 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
 
   public searchDevice = (value: string = this.searchValue) => {
     const keyword = (value || '').trim();
+    if (keyword && this.floor) {
+      const unit = this._visual.deviceInfo(keyword);
+      const tier = Number(this._vehicles[keyword]?.raw?.Tier);
+      const target = unit?.type === 'rgv' ? tier - 1 :
+        this.floor.equipment.some(u => u.id === keyword) ? this._layer.selected :
+        this._layer.items.findIndex((_, i) => !!(unit?.layer & (1 << i)));
+      if (Number.isInteger(target) && target >= 0 && target < this._layer.items.length) this.layerChanged(target);
+      if (this.floorFleet.some(v => v.id === keyword) || this.floor?.equipment.some(u => u.id === keyword)) {
+        this.floorView?.reset();
+        this.inspectFloor(keyword);
+        return;
+      }
+      this._toastService.show(this._i18nService.translate('routes.device.monitor.notfound'));
+      return;
+    }
     if (keyword && !this._visual?.tooltip(keyword)) {
       this._toastService.show(this._i18nService.translate('routes.device.monitor.notfound'));
     }
   };
 
   public detail = (e: any) => {
-    if (this._device = e) {
-      switch (e.logicType ??= this._devices[e.id]?.type && this._devices[e.id].type.replace(this._devices[e.id].type[0], this._devices[e.id].type[0].toLowerCase()) || e.type) {
-        default:
-          if (e.data) {
-            if (e.data.instruction) {
-              if (e.data.instruction != e.instruction?.number) {
-                e.instruction = null;
-                // this._httpService.get(`instructions?number=${e.data.instruction}`).then((res: any) => {
-                this._httpService.get(this._device.type === 'rgv' ? `rmsinstructions/instructions?number=${e.data.instruction}` : `instructions?number=${e.data.instruction}`).then((res: any) => {
-                  const item = res.items[0];
-                  if (item) {
-                    item.type = this._instruction.i18n[item.type] || item.type;
-                  }
-                  e.instruction = item;
-                });
-              }
-            }
-            else {
+    if (!e) {
+      this._device = null;
+      return;
+    }
+    const logicType = e.logicType ??= this._devices[e.id]?.type && this._devices[e.id].type.replace(this._devices[e.id].type[0], this._devices[e.id].type[0].toLowerCase()) || e.type;
+    // yzc - 货格（bin）不触发右侧详情卡片；仅在非选点模式且有权限时打开改货位弹窗
+    if (logicType === 'bin') {
+      if (!this._pickMode && this.canChangeCell) {
+        this._dialogService.open(MonitorBinComponent, {
+          data: { id: e.data.id }
+        });
+      }
+      return;
+    }
+    this._device = e;
+    this._visual?.route(-1, null);
+    this._syncOverview();
+    if (this.floor) this.floorOpen = true;
+    else if (!this.asideVisible) {
+      this._asideOpen = true;
+      this._saveAsideState();
+    }
+    switch (logicType) {
+      default:
+        if (e.data) {
+          if (e.data.instruction) {
+            if (e.data.instruction != e.instruction?.number) {
               e.instruction = null;
+              this._httpService.get(this._device.type === 'rgv' ? `rmsinstructions/instructions?number=${e.data.instruction}` : `instructions?number=${e.data.instruction}`).then((res: any) => {
+                const item = res.items[0];
+                if (item) {
+                  item.type = this._instruction.i18n[item.type] || item.type;
+                }
+                e.instruction = item;
+              });
             }
           }
           else {
-            e.data = { state: 'offline' };
+            e.instruction = null;
           }
-          break;
-        case 'scanner':
-          this._dialogService.open(MonitorScannerComponent, {
-            data: Object.assign({ id: this._device.id }, e.data ?? { state: 'offline' })
-          });
-          break;
-        case 'charger':
-          this._dialogService.prompt(this._i18nService.translate('routes.device.monitor.state'), null, {
-            title: `${this._i18nService.translate('routes.device.types.charger.name')} #${this._device.id}`,
-            type: 'select',
-            range: { true: this._i18nService.translate('routes.device.types.charger.instructions.enable'), false: this._i18nService.translate('routes.device.types.charger.instructions.disable') },
-            required: true
-          }).then((res?: boolean) => {
-            if (res !== undefined) {
-              this._httpService.put(`charge/${this._device.id}`, { loaded: res });
-            }
-          });
-          break;
-        case 'bin':
-          // yzc - 选点模式或无「修改货位状态」权限时不打开改货弹窗
-          if (this._pickMode || !this.canChangeCell) {
-            break;
+        }
+        else {
+          e.data = { state: 'offline' };
+        }
+        break;
+      case 'scanner':
+        this._dialogService.open(MonitorScannerComponent, {
+          data: Object.assign({ id: this._device.id }, e.data ?? { state: 'offline' })
+        });
+        break;
+      case 'charger':
+        this._dialogService.prompt(this._i18nService.translate('routes.device.monitor.state'), null, {
+          title: `${this._i18nService.translate('routes.device.types.charger.name')} #${this._device.id}`,
+          type: 'select',
+          range: { true: this._i18nService.translate('routes.device.types.charger.instructions.enable'), false: this._i18nService.translate('routes.device.types.charger.instructions.disable') },
+          required: true
+        }).then((res?: boolean) => {
+          if (res !== undefined) {
+            this._httpService.put(`charge/${this._device.id}`, { loaded: res });
           }
-          this._dialogService.open(MonitorBinComponent, {
-            data: { id: e.data.id }
-          });
-          break;
-      }
-    }
-    else {
-      this._device = null;
+        });
+        break;
     }
   };
 
@@ -562,7 +798,6 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
         this._toastService.show(this._i18nService.translate('shared.notification.success'));
       }
     }
-
 
   };
 
@@ -616,10 +851,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this._pickMode = true;
-    this._visual.pickMode = true;
-    this._pickKind = null;
     this._pickStart = null;
-    this._pickEnd = null;
     this._pickHint = this._i18nService.translate('routes.device.monitor.pickStartHint');
     this._toastService.show(this._pickHint);
   };
@@ -627,47 +859,47 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   // yzc - 退出选点建任务模式
   private cancelPickTaskMode = (showToast = false) => {
     this._pickMode = false;
-    this._visual.pickMode = false;
-    this._pickKind = null;
     this._pickStart = null;
-    this._pickEnd = null;
     this._pickHint = null;
     if (showToast) {
       this._toastService.show(this._i18nService.translate('routes.device.monitor.pickTaskCanceled'));
     }
   };
 
-  // yzc - 处理货格/输送线/提升机单击选点（以第一个目标类型为基准，类型不一致时不命中）
-  private onCellPick = async (target: { kind: 'bin' | 'conveyor' | 'elevator', id: string }) => {
-    if (!this._pickMode) {
+  // 移车只选目标格，起点由内核按车辆实时位置确定。输送线仍需选两个设备。
+  public onCellPick = async (target: { kind: 'bin' | 'conveyor' | 'elevator', id: string }) => {
+    if (!this._pickMode || !this.canPickTask || !this.floor) return;
+    const id = target.id.trim();
+    if (!id || (this._pickStart && target.kind !== 'conveyor')) return;
+    if (target.kind === 'bin') {
+      if (!this.floor.cells.has(id)) return;
+      const vehicles = Object.keys(this._vehicles).filter(key => /^\d+$/.test(key) && Number(key) > 0).sort();
+      this.cancelPickTaskMode(false);
+      await this._dialogService.open(MoveVehicleComponent, {
+        width: '420px', disableClose: true, data: { cell: id, vehicles }
+      });
       return;
     }
-    // yzc - 提升机：单击直接弹出换层建任务窗
     if (target.kind === 'elevator') {
-      if (this._pickStart && this._pickKind !== 'elevator') {
-        return;
-      }
-      await this.openElevatorPickTaskDialog(target.id);
-      return;
-    }
-    if (this._pickStart && this._pickKind === 'elevator') {
+      await this.openElevatorPickTaskDialog(id);
       return;
     }
     if (!this._pickStart) {
-      this._pickKind = target.kind;
-      this._pickStart = target.id;
-      this._pickHint = target.kind === 'conveyor' ?
-        this._i18nService.translate('routes.device.monitor.pickConveyorEndHint', { start: target.id }) :
-        this._i18nService.translate('routes.device.monitor.pickEndHint', { start: target.id });
+      this._pickStart = id;
+      this._pickHint = this._i18nService.translate('routes.device.monitor.pickConveyorEndHint', { start: id });
       this._toastService.show(this._pickHint);
       return;
     }
-    // yzc - 与起点类型不一致时静默忽略，不弹错
-    if (target.kind !== this._pickKind) {
-      return;
-    }
-    this._pickEnd = target.id;
-    await this.openPickTaskDialog();
+    const start = this._pickStart;
+    this.cancelPickTaskMode(false);
+    await this._dialogService.open(MonitorInstructComponent, {
+      data: {
+        type: 'conveyor', pickTask: true,
+        instructions: this._instruction.instruction.conveyor,
+        devices: Object.keys(this._devices),
+        device: start, forward: start, original: start, destination: id
+      }
+    });
   };
 
   // yzc - 提升机选点：打开换层建任务弹窗
@@ -684,59 +916,6 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     });
     this.cancelPickTaskMode(false);
   };
-
-  // SHK 更新 - 选点完成后按类型打开对应弹窗
-  private openPickTaskDialog = async () => {
-
-
-    const startRaw = this._pickStart ?? '';
-    const endRaw = this._pickEnd ?? '';
-    const startVal = startRaw.toString().trim();
-    const endVal = endRaw.toString().trim();
-  
-    //SHK 校验  有傻逼填null
-    if (!startVal) {
-      this._toastService.show(this._i18nService.translate('routes.device.monitor.pickStartEmptyTip'));
-      return;
-    }
-    if (!endVal) {
-      this._toastService.show(this._i18nService.translate('routes.device.monitor.pickEndEmptyTip'));
-      return;
-    }
-
-
-
-    if (this._pickKind === 'conveyor') {
-      await this._dialogService.open(MonitorInstructComponent, {
-        data: {
-          type: 'conveyor',
-          pickTask: true,
-          instructions: this._instruction.instruction.conveyor,
-          devices: Object.keys(this._devices),
-          // device: this._pickStart,
-          // forward: this._pickStart,
-          // original: this._pickStart,
-          // destination: this._pickEnd
-          device: startVal,
-          forward: startVal,
-          original: startVal, // 清洗后无空/空格
-          destination: endVal
-        }
-      });
-    }
-    else {
-      await this._dialogService.open(VehicleTaskEditComponent, {
-        data: {
-          // original: this._pickStart,
-          // destination: this._pickEnd
-          original: startVal,
-          destination: endVal
-        }
-      });
-    }
-    this.cancelPickTaskMode(false);
-  };
-
 
   public error = () => {
     this._dialogService.open(MonitorErrorComponent, {
@@ -774,7 +953,13 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
 
   private _applyBroadcast(data: any, tween: boolean): void {
     for (const key in data) {
-      data[key].state = data[key]?.state?.toLowerCase?.() ?? data[key]?.state;
+      if (/^\d{2}-\d{2}-\d{2}$/.test(key) && data[key]?.loaded != null) {
+        if (data[key].loaded) this.loadedCells.add(key);
+        else this.loadedCells.delete(key);
+      }
+      // 坐标或载货增量未带状态时，沿用上次上报的颜色。
+      if (typeof data[key].state === 'string' && data[key].state) data[key].state = data[key].state.toLowerCase();
+      else delete data[key].state;
 
       if (/^10\d{2}$/.test(key) && !this._devices[key]) {
         this._devices[key] = { type: 'Rgv' };
@@ -795,7 +980,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
         data[key].error = data[key].raw.ErrorList.split(';');
       }
 
-      if (this._devices[key]?.type === 'Rgv') {
+      if (this._devices[key]?.type?.toLowerCase() === 'rgv' || this._visual.deviceInfo(key)?.type === 'rgv') {
         // yzc - 推送里没有 enabled 等字段，首次推送要在已有车辆数据上合并，否则 enabled 丢失、详情面板按钮全部隐藏
         this._rgvLive[key] = this._mergeDeviceData(this._rgvLive[key] ?? this._vehicles[key], data[key]);
         this._vehicles[key] = this._rgvLive[key];
@@ -822,7 +1007,8 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       // yzc - 不再按 i18n 删除 raw 字段：新详情面板不逐条显示 raw，删除会让画布丢失 HighStatus 等实时字段（选中车不顶升联动）
     }
 
-    this._visual.refresh(data, tween);
+    this._visual.refresh(data, tween && !this.floor);
+    this.updateFloorVehicles();
     this._visual.visible(this._layer.selected);
   }
 
@@ -851,6 +1037,11 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
         continue;
       }
 
+      const initial = this._vehicles[id];
+      // auto 只控制自动分配。非自动分配的车也能接人工任务，不能据此屏蔽状态上报。
+      const enabled = vehicle.connected == null
+        ? (initial?.enabled ?? true)
+        : Number(vehicle.connected) === 1;
       const base: any = {
         raw: {
           Tier: coords.tier,
@@ -865,8 +1056,14 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
         state: 'offline',
         error: 0,
         instruction: vehicle.taskNo || 0,
-        enabled: vehicle.auto !== 0
+        enabled
       };
+      if (initial) {
+        base.state = initial.state || base.state;
+        base.loaded = initial.loaded ?? base.loaded;
+        base.instruction = initial.instruction || base.instruction;
+        base.raw = { ...initial.raw, ...base.raw };
+      }
       vehicleData[id] = live ? this._mergeDeviceData(base, live) : base;
       this._vehicles[id] = vehicleData[id];
     }
@@ -877,7 +1074,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * yzc - 大屏指标：进行中任务取 control，设备故障取 state=Error 的 devices
+   * yzc - 大屏指标：进行中任务取 control
    */
   private _loadDashboardData(): void {
     // yzc - 大屏常开，面板数据每 30 秒刷新一次；重复调用只保留一个定时器
@@ -896,14 +1093,6 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
           .slice(0, 8);
       })
       .catch(() => this._tasks = []);
-
-    this._httpService.get('devices', { state: 'Error', sort: 'timestamp', offset: '0', limit: '1' })
-      .then((res: any) => {
-        const items = Array.isArray(res?.items) ? res.items : [];
-        // yzc - 底部列表已移除，只保留指标卡需要的故障总数
-        this._alarmTotal = Number(res?.total) || items.length;
-      })
-      .catch(() => this._alarmTotal = 0);
   }
 
   // 合并同一设备的两次数据：后者覆盖前者，raw 按字段合并（离线推送只带 state，保留上次位置）
@@ -916,13 +1105,10 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   }
 
   private _parseVehicleCoordinate(vehicle: any): { tier: number, bay: number, row: number } | null {
-    const cell = String(vehicle.realCell || vehicle.currentCell || '');
-    const parts = cell.split('-');
-    if (parts.length === 3) {
-      const tier = Number(parts[0]);
-      const bay = Number(parts[1]);
-      const row = Number(parts[2]);
-      if ([tier, bay, row].every(value => Number.isFinite(value))) {
+    for (const code of [vehicle.realCell, vehicle.currentCell]) {
+      const parts = String(code || '').split('-').map(Number);
+      if (parts.length === 3 && parts.every(n => Number.isInteger(n) && n > 0)) {
+        const [tier, bay, row] = parts;
         return { tier, bay, row };
       }
     }
@@ -958,9 +1144,6 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       panelClass: 'yzc-ctrl-panel'  // yzc - 自定义面板类，去除 Material 默认白边框
     });
   }
-
-
-
 
   public forbid = async (value: boolean) => {
     if (await this._dialogService.confirm(this._i18nService.translate('shared.notification.confirm'))) {

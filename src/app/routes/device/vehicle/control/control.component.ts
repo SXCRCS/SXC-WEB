@@ -1,10 +1,10 @@
-/** 异常完成：管理任务列表，出库(type=2)行可改 Interface1 */
+/** 管理任务列表 */
 import { AfterViewInit, Component, TemplateRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { I18nService } from '@app/core/services/i18n.service';
 import { ToastService } from '@app/core/services/toast.service';
 import { DialogService } from '@app/core/services/dialog.service';
 import { CrudComponent } from '@app/routes/.templates/crud/crud.component';
-import { ControleditComponent } from './edit/controledit.component';
+import { StatusPill } from '@app/routes/.templates/crud/status-pill';
 import { ControlCreateComponent } from './create/create.component';
 
 @Component({
@@ -43,7 +43,7 @@ export class VehicleControlComponent implements AfterViewInit {
          id: 'status',
          template: this._statusColumn,
          header: 'routes.device.vehicle.control.status',
-         style: { width: '24px', paddingRight: '24px', lineHeight: 1, cursor: 'default' },
+         style: { cursor: 'default' },
          filter: { field: 'select', range: [ { id: '0', name: 'routes.device.vehicle.control.state1' }, { id: '7', name: 'routes.device.vehicle.control.state5' }, { id: '10', name: 'routes.device.vehicle.control.state2'}, { id: '11', name: 'routes.device.vehicle.control.state3' }, { id: '12', name: 'routes.device.vehicle.control.state4' }] }
         },
         {
@@ -133,23 +133,23 @@ export class VehicleControlComponent implements AfterViewInit {
     this._colorful = value;
   }
 
-  /** 异常完成：仅出库 type=2 显示修改按钮 */
-  public isTypeOutbound(row: any): boolean {
-    return String(row?.type ?? '') === '2';
+  /** yzc 任务状态 → 胶囊样式（tone 见 .templates/crud/status-pill.ts） */
+  private readonly _statusMetaMap: { [status: string]: StatusPill } = {
+    '0': { tone: 'gray', icon: 'clock-circle', text: 'routes.device.vehicle.control.state1' },
+    '7': { tone: 'purple', icon: 'download', anim: 'drop', running: true, text: 'routes.device.vehicle.control.state5' },
+    '10': { tone: 'cyan', icon: 'sync', spin: true, running: true, text: 'routes.device.vehicle.control.state2' },
+    '11': { tone: 'blue', icon: 'car', theme: 'fill', anim: 'drive', running: true, text: 'routes.device.vehicle.control.state3' },
+    '12': { tone: 'green', icon: 'check-circle', theme: 'fill', text: 'routes.device.vehicle.control.state4' },
+  };
+  private readonly _statusMetaDefault: StatusPill = { tone: 'orange', icon: 'clock-circle', text: 'routes.device.vehicle.control.state1' };
+
+  public statusMeta(row: any): StatusPill {
+    return this._statusMetaMap[String(row?.status ?? '')] || this._statusMetaDefault;
   }
 
+  /** 整行按状态加左侧色条/底色 */
   public dyeing = (row: any) => {
-    if (this.colorful) {
-      switch (row.status) {
-        case '10':
-          return 'app-background-primary-lighter';
-        case '11':
-          return 'app-background-primary-lighter';
-        case '12':
-          return 'app-background-primary-lighter';
-      }
-    }
-    return null;
+    return this.colorful ? `row-tone-${this.statusMeta(row).tone}` : null;
   }
 
   public triggerColorfulByStatus(status: string): void {
@@ -178,19 +178,6 @@ export class VehicleControlComponent implements AfterViewInit {
 
   public create = async () => {
     if (await this._dialogService.open(ControlCreateComponent)) {
-      this._template.refresh();
-    }
-  };
-
-  /** 异常完成：打开修改 Interface1 弹窗 */
-  public editInterface1 = async (row: any) => {
-    if (!this.isTypeOutbound(row)) {
-      return;
-    }
-    const result = await this._dialogService.open(ControleditComponent, {
-      data: { row },
-    });
-    if (result) {
       this._template.refresh();
     }
   };

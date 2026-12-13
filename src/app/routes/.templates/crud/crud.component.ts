@@ -186,6 +186,11 @@ export class CrudComponent implements OnDestroy {
     }
   }
 
+  @Input('default-sort')
+  public set defaultSort(value: string) {
+    this._sort = value || '';
+  }
+
   @Input()
   public set defination(value: {
     id: string,

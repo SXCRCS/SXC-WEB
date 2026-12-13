@@ -97,31 +97,9 @@ app-message-list {
   gap: 8px;
 }
 
+// 表格卡片样式与 tr.colorful 着色在全局 theme/table.scss
 .message-list {
-  .ant-table {
-    color: var(--app-text);
-    background: transparent;
-  }
-
-  .ant-table-thead > tr > th {
-    color: var(--app-text-2);
-    background: var(--app-bg-table-header);
-    border-bottom: 1px solid var(--app-border-split);
-  }
-
-  .ant-table-tbody > tr > td {
-    border-bottom: 1px solid var(--app-border-split);
-  }
-
-  .ant-table-tbody > tr:hover > td {
-    background: var(--app-bg-hover);
-  }
-
-  tr.colorful {
-    background: var(--app-warning-bg);
-  }
-
-  td.bold {
+  tr.bold > td {
     font-weight: 600;
   }
 }

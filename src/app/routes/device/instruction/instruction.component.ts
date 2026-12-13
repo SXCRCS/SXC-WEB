@@ -4,6 +4,7 @@ import { HttpService } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { ToastService } from '@app/core/services/toast.service';
 import { CrudComponent } from '@app/routes/.templates/crud/crud.component';
+import { StatusPill } from '@app/routes/.templates/crud/status-pill';
 import { InstructionEditComponent } from './edit/edit.component';
 import { InstructionConfig } from './instruction.config';
 
@@ -17,6 +18,7 @@ import { InstructionConfig } from './instruction.config';
     _template: new ViewChild('$crud'),
     _stateColumn: new ViewChild('$state'),
     _taskColumn: new ViewChild('$task'),
+    _indexColumn: new ViewChild('$index'),
     _typeColumn: new ViewChild('$type'),
     _timeColumn: new ViewChild('$time')
   }
@@ -27,11 +29,12 @@ export class InstructionComponent implements AfterViewInit, OnDestroy {
   private _template: CrudComponent;
   private _stateColumn: TemplateRef<any>;
   private _taskColumn: TemplateRef<any>;
+  private _indexColumn: TemplateRef<any>;
   private _typeColumn: TemplateRef<any>;
   private _timeColumn: TemplateRef<any>;
   private _defination: any;
   private _api: string;
-  private _colorful: boolean;
+  private _colorful: boolean = true;
   private _readyAmSince = new Map<number, number>();
   private _durationTimer: ReturnType<typeof setInterval>;
   private _now = Date.now();
@@ -52,13 +55,17 @@ export class InstructionComponent implements AfterViewInit, OnDestroy {
         id: 'state',
         template: this._stateColumn,
         sortable: false,
-        style: { width: '24px', paddingRight: '24px', lineHeight: 1, cursor: 'default' },
-        // header: 'routes.device.instruction.states'
+        style: { cursor: 'default' },
+        header: 'routes.device.instruction.states'
       }, {
         id: 'task',
         header: 'routes.device.instruction.task',
         template: this._taskColumn,
         filter: { order: 1, field: 'text' }
+      }, {
+        id: 'id',
+        header: 'routes.device.instruction.index',
+        template: this._indexColumn
       }, {
         id: 'number',
         header: 'routes.device.instruction.number',
@@ -187,16 +194,29 @@ export class InstructionComponent implements AfterViewInit, OnDestroy {
     return e;
   };
 
+  /** yzc 设备任务状态 → 胶囊样式（tone 见 .templates/crud/status-pill.ts） */
+  private readonly _statusMetaMap: { [state: string]: StatusPill } = {
+    'Ready': { tone: 'gray', icon: 'pause-circle', text: 'routes.device.instruction.state.ready' },
+    'ReadyAm': { tone: 'orange', icon: 'field-time', running: true, text: 'routes.device.instruction.state.readyAm' },
+    'Sent': { tone: 'purple', icon: 'send', anim: 'drive', running: true, text: 'routes.device.instruction.state.sent' },
+    'Running': { tone: 'blue', icon: 'sync', spin: true, running: true, text: 'routes.device.instruction.state.running' },
+    'Completed': { tone: 'green', icon: 'check-circle', theme: 'fill', text: 'routes.device.instruction.state.complete' },
+    'Error': { tone: 'red', icon: 'close-circle', theme: 'fill', text: 'routes.device.instruction.state.error' },
+  };
+  private readonly _statusMetaDefault: StatusPill = { tone: 'gray', icon: 'clock-circle', text: 'routes.device.instruction.state.created' };
+  // 就绪但带错误原因（如找不到路径）时用橙色提醒
+  private readonly _statusMetaReadyError: StatusPill = { tone: 'orange', icon: 'warning', text: 'routes.device.instruction.state.ready' };
+
+  public statusMeta(row: any): StatusPill {
+    if (row?.state === 'Ready' && row?.error) {
+      return this._statusMetaReadyError;
+    }
+    return this._statusMetaMap[row?.state] || this._statusMetaDefault;
+  }
+
+  /** 整行按状态加左侧色条/底色（工具栏着色按钮可关） */
   public dyeing = (row: any) => {
-    if (this.colorful) {
-      switch (row.state) {
-        case 'Running':
-          return 'app-background-success-lighter';
-        case 'Error':
-          return 'app-background-accent-lighter';
-        
-      }
-    } return null;
+    return this.colorful ? `row-tone-${this.statusMeta(row).tone}` : null;
   }
 
   public create = async () => {

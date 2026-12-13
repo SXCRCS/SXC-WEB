@@ -30,7 +30,8 @@ import { AppComponent } from './app.component';
     provideZoneChangeDetection(),
     // 语言包
     provideTranslateService({
-      loader: provideTranslateHttpLoader({ prefix: './assets/i18n/', suffix: '.json?', failOnError: true }),
+      // 构建后语言包文件名不变，强制每次加载带独立参数，避免浏览器继续使用旧语言包而显示原始键名
+      loader: provideTranslateHttpLoader({ prefix: './assets/i18n/', suffix: '.json', enforceLoading: true, failOnError: true }),
       compiler: TranslateMessageFormatCompiler
     }),
     // NG-ZORRO 图标、语言、全局配置（只在根模块提供一次）

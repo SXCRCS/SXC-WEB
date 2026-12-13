@@ -4,8 +4,8 @@ import { HttpService } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { ToastService } from '@app/core/services/toast.service';
 import { CrudComponent } from '@app/routes/.templates/crud/crud.component';
+import { StatusPill } from '@app/routes/.templates/crud/status-pill';
 import { VehicleTaskEditComponent } from './edit/edit.component';
-
 
 
 @Component({
@@ -53,9 +53,10 @@ export class VehicleTaskComponent implements AfterViewInit {
     setTimeout(() => {
       this._defination = [{
         id: 'rmsStatus',
+        header: 'routes.device.instruction.states',
         template: this._stateColumn,
         sortable: false,
-        style: { width: '24px', paddingRight: '24px', lineHeight: 1, cursor: 'default' }
+        style: { cursor: 'default' }
       }, 
         {
         id: 'taskNo',
@@ -238,24 +239,7 @@ export class VehicleTaskComponent implements AfterViewInit {
       , onlyShowStatus: true } 
     });
     VehicleTaskEditComponent.onlyShowStatusStatic = false;
-    // if (result) {
-    //   try {
-    //     await this._httpService.post(`rmstask/updateStep`, {
-    //       taskNo: result.taskNo, // 任务编号
-    //       status: result.newStep // 新步骤值
-    //     });
-        
-    //     this._toastService.show(this._i18nService.translate('shared.notification.success'));
-    //     this._template.refresh(); // 刷新列表
-    //   } catch (e: any) {
-    //     // 错误提示（和原有逻辑保持一致）
-    //     this._toastService.show(e.error?.errorMessage ?
-    //       `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})` :
-    //       this._i18nService.translate('shared.notification.unknown'));
-    //   }
-    // }
   }
-
 
   // getRowClass(row: any): string {
     
@@ -274,13 +258,30 @@ export class VehicleTaskComponent implements AfterViewInit {
     return shouldApplyRedRow ? 'red-row' : '';
   }
 
+  /** yzc 分车状态 rmsStatus → 胶囊样式（tone 见 .templates/crud/status-pill.ts），未知值不显示 */
+  private readonly _statusMetaMap: { [status: string]: StatusPill } = {
+    '0': { tone: 'gray', icon: 'clock-circle', text: 'routes.device.vehicle.task.state.0' },
+    '1': { tone: 'orange', icon: 'pause-circle', text: 'routes.device.vehicle.task.state.1' },
+    '2': { tone: 'blue', icon: 'car', theme: 'fill', anim: 'drive', running: true, text: 'routes.device.vehicle.task.state.2' },
+    '30': { tone: 'red', icon: 'close-circle', theme: 'fill', text: 'routes.device.vehicle.task.state.30' },
+  };
+
+  public statusMeta(row: any): StatusPill | null {
+    return this._statusMetaMap[String(row?.rmsStatus ?? '')] || null;
+  }
+
   getFinalRowClass(row: any): string {
     // 原来的红色条件 + 新指令状态条件
     const isRed = 
       this.getRowClass(row) === 'red-row'  
-      || row.instructions_status === 6;    
-  
-    return isRed ? 'red-row' : '';
+      || row.instructions_status === 6;
+
+    // yzc 非异常行按分车状态着色整行
+    if (isRed) {
+      return 'red-row';
+    }
+    const meta = this.statusMeta(row);
+    return meta ? `row-tone-${meta.tone}` : '';
   }
 
 

@@ -6,19 +6,15 @@
     </div>
     <ng-template #$tree>
       <nz-tree [nzData]="tree" [nzExpandAll]="true" [nzShowExpand]="true" [nzSelectMode]="false">
-        <ng-template #nzTreeTemplate let-node let-origin="origin">
-          <nz-tree-node builtin [title]="$any(title)" [isSelectable]="false">
-            <ng-template #title>
-              <label nz-checkbox [ngModel]="selection.isSelected(origin.data.id)" [nzDisabled]="origin.data.disabled" (ngModelChange)="toggle(origin)">
-                <span>{{ origin.data.name | translate }}</span>
-                <span class="media" *ngIf="origin.data.type === 'Menu' && origin.data.media">
-                  <i nz-icon nzType="desktop" *ngIf="origin.data.media.monitor"></i>
-                  <i nz-icon nzType="tablet" *ngIf="origin.data.media.tablet"></i>
-                  <i nz-icon nzType="mobile" *ngIf="origin.data.media.mobile"></i>
-                </span>
-              </label>
-            </ng-template>
-          </nz-tree-node>
+        <ng-template #nzTreeTemplate let-origin="origin">
+          <label nz-checkbox [ngModel]="selection.isSelected(origin.data.id)" [nzDisabled]="origin.data.disabled" (ngModelChange)="toggle(origin)">
+            <span>{{ origin.data.name | translate }}</span>
+            <span class="media" *ngIf="origin.data.type === 'Menu' && origin.data.media">
+              <i nz-icon nzType="desktop" *ngIf="origin.data.media.monitor"></i>
+              <i nz-icon nzType="tablet" *ngIf="origin.data.media.tablet"></i>
+              <i nz-icon nzType="mobile" *ngIf="origin.data.media.mobile"></i>
+            </span>
+          </label>
         </ng-template>
       </nz-tree>
     </ng-template>

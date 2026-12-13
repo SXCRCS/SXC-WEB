@@ -7,7 +7,6 @@ import { VehicleInstructionComponent } from './vehicle/instruction/instruction.c
 import { VehicleControlComponent } from './vehicle/control/control.component';
 import { VehiclesComponent } from './vehicle/vehicles/vehicles.component';
 import { DevicerouteComponent } from './vehicle/deviceroute/deviceroute.component'; 
-import { ApplydisplayComponent } from './vehicle/applydisplay/applydisplay.component'; 
 
 
 const routes: Routes = [
@@ -38,10 +37,6 @@ const routes: Routes = [
   {
     path: 'deviceroute',
     component: DevicerouteComponent
-  },
-  {
-    path: 'applydisplay',
-    component: ApplydisplayComponent 
   }
 ];
 

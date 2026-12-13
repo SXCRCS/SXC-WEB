@@ -3,6 +3,9 @@ import { SharedModule } from '@app/shared/shared.module';
 import { DeviceRoutingModule } from './device-routing.module';
 import { TemplatesModule } from '../.templates/templates.module';
 import { MonitorComponent } from './monitor/monitor.component';
+import { MoveVehicleComponent } from './monitor/move-vehicle.component';
+import { FloorComponent } from './monitor/floor.component';
+import { MapKeyComponent } from './monitor/map-key.component';
 import { MonitorErrorComponent } from './monitor/error/error.component';
 import { MonitorInstructComponent } from './monitor/instruct/instruct.component';
 import { MonitorScannerComponent } from './monitor/scanner/scanner.component';
@@ -14,18 +17,18 @@ import { VehicleTaskComponent } from './vehicle/task/task.component';
 import { VehicleTaskEditComponent } from './vehicle/task/edit/edit.component';
 import { VehicleInstructionComponent } from './vehicle/instruction/instruction.component';
 import { VehicleControlComponent } from './vehicle/control/control.component';
-import { ControleditComponent } from './vehicle/control/edit/controledit.component'; //  异常完成
 import { ControlCreateComponent } from './vehicle/control/create/create.component';
 import { VehiclesComponent } from './vehicle/vehicles/vehicles.component';
 import { DevicerouteComponent } from './vehicle/deviceroute/deviceroute.component'; //  路径状态
 import { DevicerouteEditComponent } from './vehicle/deviceroute/edit/devicerouteedit.component';
-import { ApplydisplayComponent } from './vehicle/applydisplay/applydisplay.component'; //  TVdisplay
-import { ApplydisplayeditComponent } from './vehicle/applydisplay/edit/applydisplayedit.component';
 
 
 @NgModule({
   declarations: [
     MonitorComponent,
+    FloorComponent,
+    MoveVehicleComponent,
+    MapKeyComponent,
     MonitorErrorComponent,
     MonitorInstructComponent,
     MonitorScannerComponent,
@@ -37,13 +40,10 @@ import { ApplydisplayeditComponent } from './vehicle/applydisplay/edit/applydisp
     VehicleTaskEditComponent,
     VehicleInstructionComponent,
     VehicleControlComponent,
-    ControleditComponent, //  异常完成
     ControlCreateComponent,
     VehiclesComponent,
     DevicerouteComponent,
     DevicerouteEditComponent,
-    ApplydisplayComponent, //  TVdisplay
-    ApplydisplayeditComponent,
   ],
   imports: [
     SharedModule,

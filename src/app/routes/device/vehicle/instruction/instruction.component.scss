@@ -14,12 +14,4 @@
   }
 }
 
-:host ::ng-deep .crud-table-wrap .red-row td {
-  background-color: var(--app-error-bg);
-  border-top: 1px solid var(--app-error);
-  border-bottom: 1px solid var(--app-error);
-}
-
-:host ::ng-deep .crud-table-wrap .red-row:hover td {
-  background-color: var(--app-error-bg);
-}
+// red-row 行着色已统一到全局 theme/table.scss

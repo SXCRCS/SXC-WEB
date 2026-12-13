@@ -242,9 +242,23 @@ export class MonitorErrorComponent implements OnInit {
     return text;
   }
 
+  public describe(row: any, field: string): string {
+    return this._formatDescription(row, field);
+  }
+
   private _formatDescription(row: any, field: string): string {
     const code = row[field];
-    const desc = this._i18nService.translate(`routes.device.types.${row.type}.error.${code}`);
+    const key = `routes.device.types.${row.type}.error.${code}`;
+    let desc = this._i18nService.translate(key);
+    // yzc - 文本表没收录的码：四向车按协议合成码（类别×100000+代码）拆开显示，其他设备显示“未收录”
+    if (!desc || desc === key) {
+      const value = Number(code);
+      const rgvTypes: { [type: number]: string } = { 9: '升降伺服', 10: '行走伺服', 14: '运行错误', 16: '系统错误' };
+      const type = Math.floor(value / 100000);
+      desc = row.type === 'rgv' && rgvTypes[type] ?
+        `${rgvTypes[type]} ${value % 100000}：未收录的报警代码` :
+        '未收录的报警代码';
+    }
     return `${code}：${desc}`;
   }
 

@@ -1,0 +1,413 @@
+<div id="dispatch-floor" lang="zh-CN" aria-label="四向车单层监控交互设计">
+  <header class="df-head">
+    <div class="df-brand"><i data-lucide="layers" aria-hidden="true"></i>设备监控</div>
+    <div class="df-switch" role="group" aria-label="选择楼层或回放样例">
+      <button type="button" data-scene="1">1 层</button>
+      <button type="button" data-scene="2">2 层</button>
+      <button type="button" data-scene="3">3 层</button>
+      <button type="button" data-scene="replay">回放样例</button>
+    </div>
+    <span class="df-source"></span>
+  </header>
+  <div class="df-tools">
+    <div class="df-counts"></div>
+    <div class="df-actions">
+      <button type="button" class="df-rotate"><i data-lucide="rotate-ccw" aria-hidden="true"></i><span>现场方向</span></button>
+      <div class="df-switch df-time" role="group" aria-label="回放时刻" hidden>
+        <button type="button" data-time="early">01:00.25</button>
+        <button type="button" data-time="late">04:16.25</button>
+      </div>
+      <button type="button" class="df-fold" aria-label="切换车辆面板"><i data-lucide="list" aria-hidden="true"></i>车辆</button>
+    </div>
+  </div>
+  <main class="df-work">
+    <section class="df-field" aria-label="单层设备分布">
+      <div class="df-stage"><div class="df-board"></div></div>
+      <div class="df-layers" role="group" aria-label="地图图层">
+        <button type="button" data-layer="route"><b class="df-line df-sent"></b><span class="df-sent">已下发</span><b class="df-line df-blue"></b><span>规划路线</span></button>
+        <button type="button" data-layer="block"><b class="df-line df-amber"></b>阻挡关系</button>
+        <button type="button" data-layer="queue"><b class="df-line df-violet"></b>等口排队</button>
+        <button type="button" data-layer="grid"><i data-lucide="grid-2x2" aria-hidden="true"></i>货格</button>
+      </div>
+    </section>
+    <aside class="df-side">
+      <section class="df-fleet">
+        <div class="df-caption">本层车辆<span class="df-hint"></span></div>
+        <div class="df-rows" role="group" aria-label="选择车辆"></div>
+      </section>
+      <section class="df-focus" aria-live="polite" aria-label="所选设备详情"></section>
+    </aside>
+  </main>
+</div>
+<style>
+#dispatch-floor {
+  --paper:light-dark(#ffffff,#1a2028);--ground:light-dark(#f7f9fc,#131a22);
+  --ink:light-dark(#17263b,#e6ecf3);--soft:light-dark(#55667b,#afbdca);--edge:light-dark(#dce4ed,#384555);
+  --rail:light-dark(#adbdcd,#516278);--rack:light-dark(#e3eaf1,#303f50);--ridge:light-dark(#d3dee8,#415165);
+  --blue:light-dark(#175fca,#66adff);--amber:light-dark(#b45a06,#ffae57);--violet:light-dark(#7046b6,#bd9dff);
+  --idle:light-dark(#63768a,#93a5b9);--lift:light-dark(#44647a,#89a9be);--on:light-dark(#fff,#111b27);
+  --wash:color-mix(in srgb,var(--blue) 9%,var(--paper));--u:14px;
+  background:var(--paper);color:var(--ink);font:400 var(--u)/1.5 "Segoe UI","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;container:df / inline-size;border:1px solid var(--edge);border-radius:12px;overflow:hidden;
+}
+#dispatch-floor * {box-sizing:border-box}
+#dispatch-floor [hidden]{display:none!important}
+#dispatch-floor button {font:inherit;color:inherit;background:none;border:none;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;white-space:nowrap;transition:background .14s,color .14s}
+#dispatch-floor button:focus-visible {outline:2px solid var(--blue);outline-offset:2px;z-index:6}
+#dispatch-floor button svg {width:15px;height:15px}
+#dispatch-floor .df-head,#dispatch-floor .df-tools,#dispatch-floor .df-actions,#dispatch-floor .df-brand,#dispatch-floor .df-switch,#dispatch-floor .df-counts,#dispatch-floor .df-caption,#dispatch-floor .df-layers,#dispatch-floor .df-title {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#dispatch-floor .df-head {padding:13px 18px;gap:16px;border-bottom:1px solid var(--edge)}
+#dispatch-floor .df-brand {font-size:16px;font-weight:500;gap:8px}
+#dispatch-floor .df-brand svg {width:20px;height:20px;color:var(--blue)}
+#dispatch-floor .df-source {font-size:12px;color:var(--soft);margin-left:auto}
+#dispatch-floor .df-switch {padding:3px;background:var(--ground);box-shadow:0 0 0 1px var(--edge) inset;gap:2px;border-radius:8px}
+#dispatch-floor .df-switch button,#dispatch-floor .df-rotate,#dispatch-floor .df-fold {min-height:28px;border-radius:6px;padding:3px 12px;color:var(--soft);font-size:13px}
+#dispatch-floor .df-switch button[aria-pressed=true] {color:var(--blue);box-shadow:0 1px 3px color-mix(in srgb,var(--ink) 13%,transparent),0 0 0 1px var(--edge);background:var(--paper);font-weight:500}
+#dispatch-floor .df-tools {padding:10px 17px 2px;justify-content:space-between;background:var(--ground);gap:8px}
+#dispatch-floor .df-actions {gap:6px}
+#dispatch-floor .df-rotate,#dispatch-floor .df-fold {border:1px solid var(--edge);background:var(--paper);min-height:32px;padding:3px 9px}
+#dispatch-floor .df-fold[aria-pressed=true] {color:var(--blue)}
+#dispatch-floor .df-counts {column-gap:16px;row-gap:4px;font-size:13px;color:var(--soft)}
+#dispatch-floor .df-counts span {display:inline-flex;align-items:center;gap:6px}
+#dispatch-floor .df-dot {display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--tone);flex-shrink:0}
+#dispatch-floor .df-counts b {font-weight:500;color:var(--ink)}
+#dispatch-floor .df-work {display:grid;grid-template-columns:minmax(0,1fr);background:var(--ground)}
+#dispatch-floor .df-field {min-width:0;display:flex;flex-direction:column;justify-content:center}
+#dispatch-floor .df-stage {padding:36px 26px 24px 42px;display:flex;flex:1;align-items:center;justify-content:center}
+#dispatch-floor .df-board {width:100%;position:relative;isolation:isolate;flex:none}
+#dispatch-floor .df-map {display:block;width:100%;height:100%;position:absolute;inset:0;overflow:visible}
+#dispatch-floor .df-axis {position:absolute;transform:translate(-50%,-50%);font-size:11px;line-height:14px;color:var(--soft);pointer-events:none}
+#dispatch-floor .df-mark,#dispatch-floor .df-port {position:absolute;transform:translate(-50%,-50%);z-index:2;font-weight:500;font-size:12px;line-height:1}
+#dispatch-floor .df-mark {width:var(--sz);height:var(--sz);border-radius:25%;background:var(--tone);color:var(--on);box-shadow:0 0 0 1.5px var(--ground),0 1px 3px color-mix(in srgb,var(--ink) 25%,transparent)}
+#dispatch-floor .df-mark:before,#dispatch-floor .df-mark:after {content:"";position:absolute;width:52%;height:1.5px;background:currentColor;border-radius:2px}
+#dispatch-floor .df-mark:before {top:9%;opacity:.36}
+#dispatch-floor .df-mark:after {bottom:9%;opacity:.36}
+#dispatch-floor .df-mark[data-loaded=true]:after {width:64%;height:2px;opacity:1}
+#dispatch-floor .df-mark[aria-pressed=true],#dispatch-floor .df-port[aria-pressed=true] {z-index:3;box-shadow:0 0 0 2px var(--ground),0 0 0 4px var(--tone),0 0 0 8px color-mix(in srgb,var(--tone) 12%,transparent)}
+#dispatch-floor .df-port {min-width:24px;padding:4px;border-radius:5px;font-size:11px;background:var(--lift);color:var(--on);--tone:var(--lift)}
+#dispatch-floor .df-port.df-queued {background:var(--violet);--tone:var(--violet)}
+#dispatch-floor .df-qty {position:absolute;left:calc(100% - 4px);bottom:calc(100% - 4px);background:var(--violet);border:1.5px solid var(--ground);border-radius:10px;min-width:17px;padding:2px 4px;line-height:12px;color:var(--on)}
+#dispatch-floor .df-layers {padding:7px 14px 11px;column-gap:14px;row-gap:4px;justify-content:center}
+#dispatch-floor .df-layers button {color:var(--soft);font-size:12px;padding:4px;border-radius:4px}
+#dispatch-floor .df-layers button[aria-pressed=false] {text-decoration:line-through;opacity:.68}
+#dispatch-floor .df-layers button[aria-pressed=false] .df-line {border-color:var(--idle)}
+#dispatch-floor .df-line {display:inline-block;width:21px;border-top:2px solid}
+#dispatch-floor .df-sent {border-color:var(--blue)}
+#dispatch-floor[data-mode=replay] .df-sent {display:none}
+#dispatch-floor .df-blue {border-color:var(--blue);border-top-style:dashed}
+#dispatch-floor .df-amber {border-color:var(--amber)}
+#dispatch-floor .df-violet {border-color:var(--violet);border-top-style:dotted}
+#dispatch-floor .df-side {display:grid;grid-template-columns:1.24fr 1fr;background:var(--paper);border-top:1px solid var(--edge);align-items:stretch}
+#dispatch-floor .df-fleet,#dispatch-floor .df-focus {min-width:0;padding:15px 18px}
+#dispatch-floor .df-caption,#dispatch-floor .df-title {font-weight:500;font-size:14px;justify-content:space-between;gap:4px}
+#dispatch-floor .df-hint,#dispatch-floor .df-sub {font-size:12px;color:var(--soft);font-weight:400}
+#dispatch-floor .df-rows {display:grid;gap:6px;grid-template-columns:repeat(var(--n),minmax(0,1fr));margin-top:10px}
+#dispatch-floor .df-row {padding:7px 4px;display:flex;flex-direction:column;gap:2px;border:1px solid var(--edge);border-radius:7px;font-size:13px}
+#dispatch-floor .df-row[aria-pressed=true] {background:var(--wash);border-color:color-mix(in srgb,var(--blue) 65%,var(--edge))}
+#dispatch-floor .df-row .df-state {font-size:12px;color:var(--tone);display:inline-flex;align-items:center;gap:5px}
+#dispatch-floor .df-coord {font-size:12px;color:var(--soft);display:none}
+#dispatch-floor .df-focus {border-left:1px solid var(--edge);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+#dispatch-floor .df-title {width:100%;justify-content:flex-start;gap:9px}
+#dispatch-floor .df-tag {color:var(--tone);background:color-mix(in srgb,var(--tone) 10%,var(--paper));font-size:12px;padding:2px 8px;border-radius:5px;display:inline-block}
+#dispatch-floor .df-link {font-size:13px;color:var(--blue);border-radius:4px}
+#dispatch-floor .df-detail {font-size:13px}
+#dispatch-floor .df-mark:hover,#dispatch-floor .df-port:hover {filter:brightness(1.12);z-index:5}
+#dispatch-floor .df-row:hover,#dispatch-floor .df-actions button:hover,#dispatch-floor .df-layers button:hover,#dispatch-floor .df-head button:hover {background:var(--wash);color:var(--blue)}
+#dispatch-floor[data-mode=vertical] .df-board {max-width:var(--limit)}
+#dispatch-floor[data-mode=replay] .df-board {max-width:550px}
+#dispatch-floor[data-mode=replay] .df-stage {padding:32px 52px 22px 53px}
+#dispatch-floor:not([data-mode=wide]) .df-work:not(.df-alone) {grid-template-columns:minmax(0,1fr) clamp(244px,33%,340px)}
+#dispatch-floor:not([data-mode=wide]) .df-side {display:flex;flex-direction:column;border-top:none;border-left:1px solid var(--edge)}
+#dispatch-floor:not([data-mode=wide]) .df-focus {border-left:none;border-top:1px solid var(--edge)}
+#dispatch-floor:not([data-mode=wide]) .df-rows {grid-template-columns:1fr;gap:5px}
+#dispatch-floor:not([data-mode=wide]) .df-row {display:grid;grid-template-columns:auto 1fr auto;padding:9px 10px;gap:9px;text-align:left}
+#dispatch-floor:not([data-mode=wide]) .df-coord {display:block;text-align:center}
+@container df (max-width: 760px){
+  #dispatch-floor .df-head {gap:9px;padding:10px 12px}
+  #dispatch-floor .df-source {margin-left:0}
+  #dispatch-floor .df-tools {padding:10px 12px 0}
+  #dispatch-floor .df-side {grid-template-columns:1fr}
+  #dispatch-floor .df-focus {border-left:none;border-top:1px solid var(--edge)}
+  #dispatch-floor .df-fleet,#dispatch-floor .df-focus {padding:11px 12px}
+  #dispatch-floor .df-stage {padding:30px 20px 20px 32px}
+  #dispatch-floor .df-layers {column-gap:8px}
+}
+@container df (max-width: 645px){
+  #dispatch-floor:not([data-mode=wide]) .df-work:not(.df-alone) {grid-template-columns:1fr}
+  #dispatch-floor:not([data-mode=wide]) .df-side {border-top:1px solid var(--edge);border-left:none}
+  #dispatch-floor:not([data-mode=wide]) .df-rows {grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+  #dispatch-floor:not([data-mode=wide]) .df-row {display:flex;flex-direction:column;padding:6px 2px;gap:3px}
+  #dispatch-floor:not([data-mode=wide]) .df-coord {display:none}
+  #dispatch-floor .df-switch button {padding:4px 9px}
+  #dispatch-floor .df-actions {flex-wrap:wrap}
+  #dispatch-floor .df-counts {gap:10px}
+  #dispatch-floor[data-mode=replay] .df-stage {padding:25px 38px 12px}
+  #dispatch-floor .df-layers {column-gap:4px;padding:6px 5px}
+  #dispatch-floor .df-layers button {font-size:12px;gap:4px}
+  #dispatch-floor .df-line {width:14px}
+  #dispatch-floor .df-head .df-switch {order:3;width:100%}
+  #dispatch-floor .df-head .df-switch button {flex:1}
+  #dispatch-floor .df-source {margin-left:auto}
+}
+@container df (max-width: 520px){
+  #dispatch-floor[data-mode=wide] .df-stage {padding:28px 10px 12px 26px}
+  #dispatch-floor[data-mode=wide] .df-port {min-width:20px;padding:3px 1px;border-radius:3px}
+  #dispatch-floor[data-mode=wide] .df-qty {min-width:14px;left:calc(100% - 1px);bottom:calc(100% - 2px);line-height:11px;padding:1px 2px}
+  #dispatch-floor[data-mode=wide] .df-mark {font-size:11px}
+  #dispatch-floor[data-mode=wide] .df-mark:before,#dispatch-floor[data-mode=wide] .df-mark:after {display:none}
+  #dispatch-floor .df-actions button {min-height:32px}
+  #dispatch-floor .df-layers {column-gap:7px}
+}
+</style>
+<script>
+(() => {
+  const root=document.getElementById('dispatch-floor');
+  const $=q=>root.querySelector(q), all=q=>[...root.querySelectorAll(q)];
+  const el=$('.df-board'), pad=n=>String(n).padStart(2,'0');
+  const stock=[[2,3,3,3],[2,5,3,6],[3,1,3,1],[3,8,3,8],[5,1,10,3],[5,5,7,6],[5,8,10,9],[9,5,10,6],[12,1,17,3],[12,5,16,6],[12,8,17,9],[19,1,23,3],[19,5,23,6],[19,8,23,9],[25,1,25,9]];
+  const stock3=[[2,3,3,3],[2,5,3,6],[3,1,3,1],[3,8,3,8],[5,1,10,3],[5,5,7,6],[5,8,7,10],[8,8,8,9],[9,5,10,6],[9,8,10,10],[12,1,17,3],[12,5,16,6],[12,8,16,10],[17,8,17,9],[19,1,23,3],[19,5,23,6],[19,8,23,10],[25,1,25,10]];
+  const names={run:'行进',block:'受阻',queue:'等口',idle:'空闲'};
+  const tones={run:'blue',block:'amber',queue:'violet',idle:'idle'};
+  const valid=['1','2','3','replay'];
+  const design={racks:68,showAxis:true,focusOnly:true};
+  let scene='1',time='late',selected='3',wide=true,showSide=true,visible={route:true,block:true,queue:true,grid:true};
+  let data,mode,rows,cols;
+  const replay=()=>scene==='replay';
+  const mk=(id,x,y,state,label,cargo,extra={})=>({id:String(id),x,y,state,label,cargo,...extra});
+  const cell=(x,y)=>replay()?'X'+x+' Y'+y:pad(scene)+'-'+pad(x)+'-'+pad(y);
+  function scenario(){
+    if(!replay()){
+      const n=scene==='1'?0:scene==='2'?5:9;
+      const h=scene==='3'?10:9;
+      const ports=[2,4,7,9].map((x,i)=>({id:scene+'200'+(i+1),x,y:2,tag:'0'+(i+1),lift:'1500'+(i+1)}));
+      const cars=[
+        mk(n+1,4,15,'block','等前车释放占格',false,{by:String(n+2),wait:32,point:[4,18]}),
+        mk(n+2,4,18,'run','前往货位',false,{path:[[4,18],[4,21],[4,24],[8,24],[8,22]]}),
+        mk(n+3,7,21,'run','送货至输送线',true,{path:[[7,21],[7,16],[7,11],[4,11],[4,4],[4,3]],goal:ports[1].id}),
+        mk(n+4,2,6,'queue','等待口区放行',false,{port:ports[0].id,wait:18})
+      ];
+      if(scene==='1')cars.push(mk(5,8,14,'idle','等待派车',false));
+      return {w:h,h:25,cars,ports,blocks:(h===10?stock3:stock).map(([r,x,t,y])=>[x,r,y,t])};
+    }
+    const late=time==='late';
+    const ports=[4,14,25].flatMap((y,i)=>['IN','OUT'].map((name,k)=>({id:name+(i+1),x:k?28:1,y,tag:name+(i+1)})));
+    const cars=[
+      mk(1,12,11,'block','停放车挡路',false,{by:'2',wait:late?119.5:59.25,point:[12,10],task:late?10:1}),
+      mk(2,12,10,'block','停放车挡路',true,{by:'1',wait:late?249.5:53.5,point:[12,11],task:9}),
+      ...(late?[
+        mk(3,25,16,'idle','等待派车',false),
+        mk(4,26,25,'run','前往停车位',false,{path:[[26,25],[26,22],[25,22],[25,21]]}),
+        mk(5,4,23,'queue','在等待货位等口区放行',false,{port:'IN3',wait:12.5,task:8})
+      ]:[
+        mk(3,3,24,'run','送货至货位',true,{path:[[3,24],[3,22],[18,22],[18,24]],task:4}),
+        mk(4,23,22,'run','前往出库口',true,{path:[[23,22],[26,22],[26,25],[28,25]],task:3,goal:'OUT3'}),
+        mk(5,3,15,'run','送货至货位',true,{path:[[3,15],[8,15],[8,18]],task:2})
+      ])
+    ];
+    ports.forEach(p=>p.holder=(late?{OUT1:'2',IN3:'1'}:{OUT1:'2',OUT3:'4'})[p.id]);
+    return {w:28,h:29,cars,ports,blocks:[2,9,16,23].flatMap(y=>[[4,y,14,y+5],[16,y,25,y+5]])};
+  }
+  const num=id=>pad(id)+' 号车';
+  function status(){
+    const v=data.cars.find(v=>v.id===selected),p=data.ports.find(p=>p.id===selected);
+    const link=(id,label)=>'<button type="button" class="df-link" data-select="'+id+'">'+label+' →</button>';
+    const title=(a,b,c)=>'<div class="df-title">'+a+'<span class="df-tag" style="--tone:var(--'+c+')">'+b+'</span></div>';
+    let html='';
+    if(v){
+      html=title(num(v.id),names[v.state]+(v.wait?' '+v.wait+' 秒':''),tones[v.state]);
+      html+='<div class="df-sub">'+cell(v.x,v.y)+' · '+(v.cargo?'载货':'空车')+(v.task?' · 任务 '+v.task:'')+'</div>';
+      if(v.state==='run'){
+        const end=v.path.at(-1),steps=v.path.slice(1).reduce((sum,b,i)=>sum+Math.abs(b[0]-v.path[i][0])+Math.abs(b[1]-v.path[i][1]),0);
+        html+='<div class="df-detail">'+v.label+' '+(v.goal||cell(...end))+' · 规划剩余 '+steps+' 格</div>';
+        if(!replay())html+='<div class="df-sub">已下发至 '+cell(...v.path[1])+'，后续路线待下发</div>';
+        if(v.goal)html+=link(v.goal,'查看 '+v.goal);
+      }else if(v.by){
+        html+='<div class="df-detail">'+v.label+' · '+cell(...v.point)+'</div>';
+        if(replay())html+='<div class="df-sub">01 和 02 的等待记录相互指向</div>';
+        html+=link(v.by,'定位阻挡车 '+pad(v.by));
+      }else if(v.port){
+        html+='<div class="df-detail">'+v.label+'</div>'+link(v.port,'查看 '+v.port+' 的等口车辆');
+      }else html+='<div class="df-detail">'+v.label+' · 暂无行进路线</div>';
+    }else if(p){
+      const qa=data.cars.filter(u=>u.port===p.id);
+      html=title(p.id,qa.length?'等口 '+qa.length+' 台':'无车等口',qa.length?'violet':'idle');
+      html+='<div class="df-sub">'+(replay()?(p.x===1?'入库口':'出库口'):'输送线 · 对接提升机 '+p.lift)+' · '+cell(p.x,p.y)+'</div>';
+      if(p.holder)html+=link(p.holder,'当前获准车辆 '+pad(p.holder));
+      qa.forEach(u=>html+=link(u.id,num(u.id)+' · 已等 '+u.wait+' 秒'));
+      data.cars.filter(u=>u.goal===p.id&&!p.holder).forEach(u=>html+=link(u.id,num(u.id)+' · 正在前往'));
+    }
+    $('.df-focus').innerHTML=html;
+  }
+  function board(){
+    const w=el.clientWidth,h=el.clientHeight;
+    if(!w||!h)return;
+    const pitch=Math.min(w/cols,h/rows), rot=mode==='wide', sim=replay();
+    const pt=(x,y)=>rot?[(y-.5)*w/cols,(data.w-x+.5)*h/rows]:[(x-.5)*w/cols,(y-.5)*h/rows];
+    const at=(x,y)=>'left:'+x+'px;top:'+y+'px;';
+    const pos=(a,b)=>at(...pt(a,b));
+    let shapes='',labels='';
+    const rect=(x,y,width,height,fill,r=0,other='')=>{shapes+='<rect x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" rx="'+r+'" fill="'+fill+'" '+other+'/>'};
+    const path=(pts,stroke,width,dash='',extra='')=>{shapes+='<polyline points="'+pts.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="'+stroke+'" stroke-width="'+width+'" stroke-linejoin="round" stroke-linecap="round" '+(dash?'stroke-dasharray="'+dash+'" ':'')+extra+'/>'};
+    const line=(points,...rest)=>path(points.map(p=>pt(...p)),...rest);
+    const span=(x,y,X,Y,inset,color,r=0,extra='')=>{
+      const a=pt(x,y),b=pt(X,Y),d=pitch*(.5-inset);
+      rect(Math.min(a[0],b[0])-d,Math.min(a[1],b[1])-d,Math.abs(a[0]-b[0])+2*d,Math.abs(a[1]-b[1])+2*d,color,r,extra);
+    };
+    const text=(x,y,label)=>{labels+='<span class="df-axis" style="'+at(x,y)+'">'+label+'</span>'};
+    const chip=(o,x,y,label,queued)=>{labels+='<button type="button" data-select="'+o.id+'" class="df-port'+(queued?' df-queued':'')+'" aria-pressed="'+(selected===o.id)+'" style="'+at(x,y)+'" aria-label="'+(sim?'工位 ':'输送线 ')+o.id+(queued?'，1 台等口':'')+'">'+label+(queued?'<span class="df-qty">1</span>':'')+'</button>'};
+    if(design.showAxis){
+      const ticks=(n,gap)=>{const skip=gap<14?5:gap<24?2:1;return Array.from({length:n},(_,i)=>i+1).filter(i=>i===1||i===n||(i%skip===0&&i>skip/2+1&&n-i>=skip/2))};
+      ticks(cols,w/cols).forEach(i=>text((i-.5)*w/cols,-15,pad(i)));
+      if(!sim)ticks(rows,h/rows).forEach(i=>text(-17,(i-.5)*h/rows,pad(rot?data.w-i+1:i)));
+    }
+    for(const [x,y,X,Y] of data.blocks){
+      span(x,y,X,Y,.035,'color-mix(in srgb,var(--ridge) '+design.racks+'%,var(--ground))',Math.min(4,pitch*.13));
+      if(visible.grid){
+        for(let i=x;i<X;i++)line([[i+.5,y-.42],[i+.5,Y+.42]],'var(--ground)',1);
+        for(let i=y;i<Y;i++)line([[x-.42,i+.5],[X+.42,i+.5]],'var(--ground)',1);
+      }
+    }
+    const rails=[];
+    if(sim){
+      [1,8,15,22,29].forEach(y=>rails.push([[3,y],[26,y]]));
+      [3,15,26].forEach(x=>rails.push([[x,1],[x,29]]));
+      data.ports.forEach(p=>rails.push([[p.x,p.y],[p.x===1?3:26,p.y]]));
+    }else{
+      [4,11,18,24].forEach(y=>rails.push([[1,y],[data.w,y]]));
+      [4,7].forEach(x=>rails.push([[x,4],[x,24]]));
+      data.ports.forEach(p=>rails.push([[p.x,1],[p.x,4]]));
+      for(const y of [8,17])for(const x of [5,6]){
+        line([[x-.13,y-.13],[x+.13,y+.13]],'var(--rail)',1.4);
+        line([[x-.13,y+.13],[x+.13,y-.13]],'var(--rail)',1.4);
+      }
+      span(1,2,1,2,.14,'var(--lift)',3);
+      const c=pt(1,2);
+      if(pitch>=19)text(c[0],c[1],'<span style="color:var(--on)">充</span>');
+    }
+    rails.forEach(a=>line(a,'var(--rack)',Math.max(3,pitch*.32)));
+    rails.forEach(a=>line(a,'var(--rail)',Math.max(1,pitch*.055)));
+    data.ports.forEach(p=>{
+      const q=visible.queue&&data.cars.some(v=>v.port===p.id);
+      if(sim){
+        span(p.x,p.y,p.x===1?2:27,p.y,.07,q?'var(--violet)':'var(--lift)',2,'opacity=".26"');
+        chip(p,p.x===1?-11:w+11,pt(p.x,p.y)[1],p.tag,q);
+      }else{
+        span(p.x,2,p.x,3,.085,'var(--rail)',3);
+        for(let k=0;k<8;k++)line([[p.x-.30,1.76+k*.21],[p.x+.30,1.76+k*.21]],'var(--ground)',1.1);
+        chip(p,...pt(p.x,1),'口'+p.tag.slice(-1),q);
+      }
+    });
+    const active=data.cars.filter(u=>u.id===selected||u.port===selected||u.goal===selected);
+    const show=u=>active.includes(u)||!design.focusOnly;
+    for(const v of data.cars){
+      if(visible.route&&v.path&&show(v)){
+        const end=v.path.at(-1),pts=v.path.map(p=>pt(...p));
+        const sw=Math.max(2.5,Math.min(4,pitch*.13));
+        path(pts,'var(--ground)',sw+3);
+        path(pts,'var(--blue)',sw,'7 6');
+        if(!sim)path(pts.slice(0,2),'var(--blue)',sw+.7);
+        const s=Math.max(7,Math.min(14,pitch*.46)),[ax,ay]=pt(...end);
+        rect(ax-s/2,ay-s/2,s,s,'var(--ground)',2,'stroke="var(--blue)" stroke-width="2.5"');
+        for(let i=1;i<pts.length;i++){
+          const [x,y]=pts[i-1],[X,Y]=pts[i],d=Math.hypot(X-x,Y-y);
+          if(d<44)continue;
+          const u=(X-x)/d,t=(Y-y)/d,m=x+.58*(X-x),n=y+.58*(Y-y);
+          path([[m-u*5-t*4,n-t*5+u*4],[m+u,n+t],[m-u*5+t*4,n-t*5-u*4]],'var(--blue)',2.5);
+        }
+      }
+      if(visible.queue&&v.port){
+        const p=data.ports.find(p=>p.id===v.port);
+        line([[v.x,v.y],[p.x,p.y]],'var(--violet)',2.6,'1 5');
+      }
+      if(visible.block&&v.by){
+        const b=data.cars.find(u=>u.id===v.by);
+        const [x,y]=pt(v.x,v.y),[X,Y]=pt(b.x,b.y);
+        if(sim){
+          const sign=v.id==='1'?1:-1;
+          const off=Math.max(18,pitch*1.18)*sign;
+          path([[x,y],[x+off,y],[x+off,Y],[X,Y]],'var(--amber)',2.3);
+          path([[x+off-4,Y+sign*5],[x+off,Y],[x+off+4,Y+sign*5]],'var(--amber)',2.1);
+        }else{
+          path([[x,y],[X,Y]],'var(--amber)',2.6);
+          const m=(x+X)/2,n=(y+Y)/2;
+          path(rot?[[m-4,n-4],[m+1,n],[m-4,n+4]]:[[m-4,n-4],[m,n+1],[m+4,n-4]],'var(--amber)',2.5);
+        }
+      }
+    }
+    for(const v of data.cars){
+      let [x,y]=pt(v.x,v.y);
+      const size=Math.max(sim?20:17,Math.min(34,pitch*.82));
+      if(sim&&v.by){
+        const sign=v.id==='1'?1:-1;
+        const target=x+sign*Math.max(38,pitch*2.5);
+        path([[x,y],[target,y]],'var(--amber)',1.3);
+        rect(x-3,y-3,6,6,'var(--amber)',2);
+        x=target;
+      }
+      if(sim&&v.x===26&&v.y===25&&pitch<15){path([[x,y],[x-18,y+22]],'var(--idle)',1);x-=18;y+=22}
+      labels+='<button type="button" data-select="'+v.id+'" data-loaded="'+v.cargo+'" class="df-mark" aria-label="'+num(v.id)+'，'+names[v.state]+'，'+cell(v.x,v.y)+'" aria-pressed="'+(v.id===selected)+'" style="'+at(x,y)+'--sz:'+size+'px;--tone:var(--'+tones[v.state]+')">'+pad(v.id)+'</button>';
+    }
+    el.innerHTML='<svg class="df-map" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+(sim?'合肥回放，左三入右三出':'四台提升机和四条输送线，'+scene+' 层货架')+'">'+shapes+'</svg>'+labels;
+  }
+  function render(){
+    data=scenario();
+    mode=replay()?'replay':wide?'wide':'vertical';
+    root.dataset.mode=mode;
+    cols=mode==='wide'?data.h:data.w;rows=mode==='wide'?data.w:data.h;
+    el.style.aspectRatio=cols+' / '+rows;
+    el.style.setProperty('--limit',cols*21+'px');
+    $('.df-source').textContent=replay()?'合肥口型图 · 仿真记录':'项目地图 · 模拟车况';
+    $('.df-rotate').hidden=replay();
+    $('.df-rotate span').textContent=wide?'切回原向':'横向铺开';
+    $('.df-time').hidden=!replay();
+    $('.df-side').hidden=!showSide;
+    $('.df-work').classList.toggle('df-alone',!showSide);
+    $('.df-fold').setAttribute('aria-pressed',String(showSide));
+    all('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scene===scene)));
+    all('[data-time]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.time===time)));
+    all('[data-layer]').forEach(b=>b.setAttribute('aria-pressed',String(visible[b.dataset.layer])));
+    $('.df-counts').innerHTML=Object.keys(names).map(k=>{
+      const n=data.cars.filter(v=>v.state===k).length;
+      return n?'<span><i class="df-dot" style="--tone:var(--'+tones[k]+')"></i>'+names[k]+' <b>'+n+'</b></span>':'';
+    }).join('');
+    $('.df-hint').textContent=data.cars.length+' 台';
+    $('.df-rows').style.setProperty('--n',data.cars.length);
+    $('.df-rows').innerHTML=data.cars.map(v=>'<button type="button" class="df-row" data-select="'+v.id+'" aria-pressed="'+(v.id===selected)+'" style="--tone:var(--'+tones[v.state]+')"><span>'+pad(v.id)+' 号</span><span class="df-coord">'+cell(v.x,v.y)+'</span><span class="df-state"><i class="df-dot"></i>'+names[v.state]+'</span></button>').join('');
+    status();board();
+  }
+  function recover(s){
+    const v=s?.privateContent;
+    if(!v||!valid.includes(v.scene))return;
+    scene=v.scene;time=v.time==='early'?'early':'late';wide=v.wide!==false;showSide=v.side!==false;
+    for(const k in visible)visible[k]=v.layers?.[k]!==false;
+    const d=scenario();
+    selected=[...d.cars,...d.ports].some(o=>o.id===v.selected)?v.selected:d.cars[0].id;
+  }
+  root.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;
+    const a=b.dataset;
+    const part=b.closest('.df-rows')?'.df-rows':b.closest('.df-board')?'.df-board':'.df-rows';
+    if(a.scene){scene=a.scene;selected=replay()?(time==='late'?'5':'3'):({'1':'3','2':'8','3':'12'})[scene];showSide=true}
+    else if(a.time){time=a.time;selected=time==='late'?'5':'3';showSide=true}
+    else if(a.select){selected=a.select;showSide=true}
+    else if(a.layer){visible[a.layer]=!visible[a.layer]}
+    else if(b.classList.contains('df-rotate'))wide=!wide;
+    else if(b.classList.contains('df-fold'))showSide=!showSide;
+    render();
+    if(a.select&&e.detail===0)($(part+' [data-select="'+selected+'"]')||$('.df-board [data-select="'+selected+'"]'))?.focus({preventScroll:true});
+    window.openai?.setWidgetState?.({modelContent:{视图:replay()?'回放样例':scene+'层',选中对象:selected,布局:mode==='wide'?'横向':'原向'},privateContent:{scene,time,selected,wide,side:showSide,layers:{...visible}}})?.catch(()=>{});
+  });
+  recover(window.openai?.widgetState);
+  render();
+  window.addEventListener('openai:set_globals',e=>{if(e.detail?.globals?.widgetState){recover(e.detail.globals.widgetState);render()}});
+  let width=root.clientWidth;
+  new ResizeObserver(()=>{if(root.clientWidth!==width){width=root.clientWidth;render()}}).observe(root);
+  new ResizeObserver(board).observe(el);
+  if(globalThis.Tweak){
+    const t=new Tweak({container:root,onChange:board});
+    t.addSlider(design,'racks',{label:'货架底色深度',min:25,max:100,step:5,unit:'%'});
+    t.addToggle(design,'showAxis',{label:'边缘坐标'});
+    t.addToggle(design,'focusOnly',{label:'仅画选中对象的规划路线'});
+  }
+})();
+</script>

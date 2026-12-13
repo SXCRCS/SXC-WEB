@@ -25,4 +25,51 @@
   nz-range-picker {
     width: 100%;
   }
+
+  // yzc 筛选区字体加粗加深，输入框圆角，和卡片表格风格统一
+  .ant-form-item-label > label {
+    color: var(--app-text);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: .5px;
+  }
+
+  .ant-input,
+  .ant-input-number,
+  .ant-picker,
+  .ant-select:not(.ant-select-customize-input) .ant-select-selector {
+    min-height: 36px;
+    border-radius: 10px !important;
+    font-weight: 600;
+  }
+
+  .ant-input,
+  .ant-picker {
+    height: 36px;
+  }
+
+  .ant-select-single:not(.ant-select-customize-input) .ant-select-selector {
+    height: 36px;
+    padding: 0 12px;
+
+    .ant-select-selection-item,
+    .ant-select-selection-placeholder {
+      line-height: 34px;
+    }
+  }
+
+  .ant-input-number-input {
+    height: 34px;
+  }
+
+  .crud-filter-actions .ant-btn {
+    height: 36px;
+    padding: 0 18px;
+    border-radius: 10px;
+    font-weight: 700;
+  }
+
+  .crud-filter-actions .ant-btn-link {
+    padding: 0 8px;
+  }
 }

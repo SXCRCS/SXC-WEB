@@ -1,13 +1,13 @@
 <crud-template #$crud [selectable]="false" [addable]="false" [editable]="false" [deletable]="false"
   [defination]="defination" [api]="api" [toolbar-buttons-template]="$add" [row-operation-template]="$operation" [row-class]="getFinalRowClass.bind(this)">
 
+  <!-- yzc 分车状态胶囊：配置见 ts 的 statusMeta（全局样式 theme/status.scss） -->
   <ng-template #$state let-row>
-    <ng-container [ngSwitch]="row.rmsStatus">
-      <i *ngSwitchCase="0" nz-icon nzType="clock-circle" class="app-foreground-secondary" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.task.state.0' | translate"></i>
-      <i *ngSwitchCase="1" nz-icon nzType="swap" class="app-foreground-accent" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.task.state.1' | translate"></i>
-      <i *ngSwitchCase="2" nz-icon nzType="swap" class="app-foreground-primary" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.task.state.2' | translate"></i>
-      <i *ngSwitchCase="30" nz-icon nzType="close-circle" nzTheme="fill" class="app-foreground-warn" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.task.state.30' | translate"></i>
-    </ng-container>
+    <span *ngIf="statusMeta(row) as meta" class="app-status" [ngClass]="'tone-' + meta.tone">
+      <span class="app-status-dot" *ngIf="meta.running"></span>
+      <i nz-icon [nzType]="meta.icon" [nzTheme]="meta.theme || 'outline'" [nzSpin]="!!meta.spin" [ngClass]="meta.anim ? 'anim-' + meta.anim : ''"></i>
+      <span>{{ meta.text | translate }}</span>
+    </span>
   </ng-template>
 
   <!--时间列-->

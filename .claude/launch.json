@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "frontend-ng22",
+      "runtimeExecutable": "C:\\Users\\32632\\AppData\\Roaming\\nvm\\v24.22.1\\node.exe",
+      "runtimeArgs": ["--max-old-space-size=4096", "node_modules/@angular/cli/bin/ng.js", "serve", "--port", "4200"],
+      "port": 4200
+    }
+  ]
+}

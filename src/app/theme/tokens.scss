@@ -55,19 +55,14 @@
   --app-sider-item-hover-bg: rgba(255, 255, 255, .06);
   --app-sider-item-active-bg: #1677ff;
 
-  // 监控画布（阶段 4 使用）
-  --canvas-bg: #f5f5f5;
-  --canvas-ground: #e8e8e8; // 地面/货架底
+  // 监控画布
   --canvas-infra: #808080;
-  --canvas-edge: #d9d9d9;
   --canvas-line: #999999; // 轨道线
   --canvas-font: #1f1f1f;
-  --canvas-axis: #8c8c8c; // 坐标字
   --canvas-tooltip-bg: rgba(0, 0, 0, .75);
   --canvas-tooltip-text: #ffffff;
-  --canvas-laser: #ff4d4f;
 
-  // 设备状态色（阶段 4 使用）
+  // 设备状态色
   --state-loaded: #faad14;
   --state-idle: #1677ff;
   --state-running: #52c41a;
@@ -77,6 +72,7 @@
   --state-error: #ff4d4f;
   --state-offline: #8c8c8c;
   --state-disabled: #d9d9d9;
+
 }
 
 .theme-dark {
@@ -126,18 +122,11 @@
   --app-sider-item-active-bg: #1668dc;
 
   // yzc - 深色画布：背景/货格略提亮；设备色取清晰但柔和的亮色（接近浅色主题观感），刺眼主要靠调低光照解决
-  --canvas-bg: #111821;
-  --canvas-ground: #1a2430;
   --canvas-infra: #4a5e74;
-  --canvas-edge: #4a5d73; // yzc - 深色下描边比背景亮一档，避免在亮色设备上压出黑框
   --canvas-line: #5b6b7f;
   --canvas-font: #e6edf3;
-  --canvas-axis: #8b9bb0;
   --canvas-tooltip-bg: rgba(26, 36, 48, .95);
   --canvas-tooltip-text: #e6edf3;
-  --canvas-laser: #e5605c;
-  --canvas-light-ambient: .8;
-  --canvas-light-point: .3;
 
   // yzc - 深色主题设备色：比浅色主题略柔和的亮色，不发灰也不刺眼；色相与浅色主题一致，图例含义不变
   --state-loaded: #d9a441;
@@ -149,6 +138,7 @@
   --state-error: #e5605c;
   --state-offline: #7a8899;
   --state-disabled: #2b3a4b;
+
 }
 
 .theme-green {
@@ -199,16 +189,11 @@
   --app-sider-item-hover-bg: rgba(0, 167, 111, .06);
   --app-sider-item-active-bg: #e6f6ef;
 
-  --canvas-bg: #f6faf8;
-  --canvas-ground: #e6efe9;
   --canvas-infra: #8a968f;
-  --canvas-edge: #d9e3dd;
   --canvas-line: #9aa8a0;
   --canvas-font: #1f2a24;
-  --canvas-axis: #8a968f;
   --canvas-tooltip-bg: rgba(31, 42, 36, .85);
   --canvas-tooltip-text: #ffffff;
-  --canvas-laser: #ff4d4f;
 
   --state-loaded: #faad14;
   --state-idle: #1677ff;
@@ -219,4 +204,103 @@
   --state-error: #ff4d4f;
   --state-offline: #8a968f;
   --state-disabled: #d9e3dd;
+
+}
+
+// =====================================================================
+// 监控地图（科技风）：平面图（SVG）与透视图（3D）共用，改这里两边同时生效
+// 加在监控页根节点 .map-stage 上；每套主题各一份，底色跟随主题明暗，光效由图元色决定
+// =====================================================================
+.map-stage {
+  --map-plate: #ffffff; // 楼层底板
+  --map-plate-rim: #2f8bff; // 楼层发光边
+  --map-shelf-top: #f6faff; // 货位（上亮下暗的渐变两端）
+  --map-shelf: #dbe8f7;
+  --map-shelf-rim: #a8c8ed;
+  --map-track: #b4e0ff; // 轨道
+  --map-track-rim: #3fabf5;
+  --map-node: #0a7fdc; // 轨道节点
+  --map-charger: #00b894; // 充电位
+  --map-goods-rim: #ffd877; // 货箱高光边
+  --map-conveyor: #1f7dff; // 输送线机身
+  --map-conveyor-rim: #0a5fd6;
+  --map-conveyor-slot: #0e2f5c; // 输送线滚筒槽
+  --map-roller: #6ea8e8; // 滚筒
+  --map-roller-light: #f2f8ff;
+  --map-lift: #5c86b8; // 提升机机架
+  --map-lift-well: #12325c; // 井道/载货台
+  --map-lift-mark: #ffc933; // 升降箭头
+  --map-car: #ffffff; // 四向车浅色号牌底及载货号牌文字
+  --map-car-line: #c9d1da; // 壳体棱线、轮毂
+  --map-car-dark: #14171c; // 黑底盘、顶升板、传感器、车号字
+  --map-car-edge: #4a525e; // 黑件受光边
+  --map-path: #0062ff; // 选中框与路线
+  --map-grid: #7fb4ee; // 地面网格与辉光
+
+  --stage-bg: radial-gradient(110% 95% at 50% 32%, #ffffff 0%, #eff6ff 46%, #d5e6fa 100%);
+  --canvas-bg: #f3f8ff;
+  --canvas-axis: #4f7cab;
+  --stage-pin-ring: #ffffff;
+}
+
+.theme-dark .map-stage {
+  --map-plate: #0b2140;
+  --map-plate-rim: #2fa4ff;
+  --map-shelf-top: #2c68ad;
+  --map-shelf: #1c4679;
+  --map-shelf-rim: #3c7fc4;
+  --map-track: #0d5573;
+  --map-track-rim: #1fc3e8;
+  --map-node: #8df4ff;
+  --map-charger: #00c896;
+  --map-goods-rim: #ffe3a1;
+  --map-conveyor: #1f8bff;
+  --map-conveyor-rim: #8fd0ff;
+  --map-conveyor-slot: #06182f;
+  --map-roller: #3f78b8;
+  --map-roller-light: #c9e8ff;
+  --map-lift: #7fa6d6;
+  --map-lift-well: #071a34;
+  --map-lift-mark: #ffd54a;
+  --map-car: #f7f9fc;
+  --map-car-line: #b4bfcc;
+  --map-car-dark: #0b0d11;
+  --map-car-edge: #6f7b8b;
+  --map-path: #00e5ff;
+  --map-grid: #1d62a8;
+
+  --stage-bg: radial-gradient(120% 90% at 50% 38%, #0f3263 0%, #081c3c 46%, #040e22 100%);
+  --canvas-bg: #071a36;
+  --canvas-axis: #86b4e2;
+  --stage-pin-ring: rgba(4, 14, 34, .75);
+
+  // 深底上的状态色提亮
+  --state-loaded: #ffb01f;
+  --state-idle: #3d9dff;
+  --state-running: #23e58f;
+  --state-charging: #a97bff;
+  --state-hand: #ff9838;
+  --state-finished: #1fd6cf;
+  --state-error: #ff4d67;
+  --state-offline: #8096b2;
+  --state-disabled: #a9b9cc;
+}
+
+.theme-green .map-stage {
+  --map-plate-rim: #00b87c;
+  --map-shelf-top: #f5fcf9;
+  --map-shelf: #d9ece4;
+  --map-shelf-rim: #a3d3bf;
+  --map-track: #b2efd7;
+  --map-track-rim: #27c592;
+  --map-node: #009468;
+  --map-car: #ffffff;
+  --map-car-line: #c8d3cd;
+  --map-car-dark: #131816;
+  --map-car-edge: #4a5650;
+  --map-grid: #7fcfb1;
+
+  --stage-bg: radial-gradient(110% 95% at 50% 32%, #ffffff 0%, #effaf5 46%, #d3efe3 100%);
+  --canvas-bg: #f2fbf7;
+  --canvas-axis: #4f8d75;
 }

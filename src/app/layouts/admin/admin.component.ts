@@ -42,6 +42,11 @@ const MENU_ICONS: { [key: string]: string } = {
   notifications: 'bell'
 };
 
+// 已删除页面可能仍留在服务端菜单表中，加载导航时统一屏蔽，避免出现无路由或未翻译的菜单。
+const RETIRED_MENU_URLS = new Set([
+  '/device/applydisplay'
+]);
+
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
@@ -298,15 +303,26 @@ export class AdminComponent implements OnDestroy {
     if (response) {
       this.account.name = response[0].name;
       this.account.avatar = response[0].avatar || this.avatar;
-      this.menu.items = this._routerService.init(response[1].map((item: any) => ({
-        id: item.id,
-        parent: item.parent,
-        header: item.name,
-        icon: item.icon,
-        url: item.parameter,
-        media: item.media?.split(',').reduce((obj: any, item: string) => { return obj[item] = true, obj }, {})
-      })));
+      const items = response[1]
+        .filter((item: any) => !this.isRetiredMenu(item))
+        .map((item: any) => ({
+          id: item.id,
+          parent: item.parent,
+          header: item.name,
+          icon: item.icon,
+          url: item.parameter,
+          media: item.media?.split(',').reduce((obj: any, item: string) => { return obj[item] = true, obj }, {})
+        }));
+      this.menu.items = this._routerService.init(items);
     }
+  }
+
+  private isRetiredMenu(item: any): boolean {
+    const url = String(item?.parameter || '')
+      .split('?')[0]
+      .replace(/\/+$/, '')
+      .toLowerCase();
+    return RETIRED_MENU_URLS.has(url);
   }
 
   //上线

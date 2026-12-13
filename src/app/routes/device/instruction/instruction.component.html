@@ -1,19 +1,15 @@
 <crud-template #$crud [selectable]="false" [addable]="false" [editable]="false" [deletable]="false" [row-class]="dyeing"
-  [defination]="defination" [api]="api" [convertor]="convertor" [toolbar-buttons-template]="$add" [toolbar-icons-template]="$dyeing" [row-operation-template]="$operation">
+  [defination]="defination" [default-sort]="'id'" [api]="api" [convertor]="convertor" [toolbar-buttons-template]="$add" [toolbar-icons-template]="$dyeing" [row-operation-template]="$operation">
   <!--状态列-->
+  <!-- yzc 状态胶囊：配置见 ts 的 statusMeta；就绪/错误悬停显示原因，等待安迈显示已等待时长 -->
   <ng-template #$state let-row>
-    <ng-container [ngSwitch]="row.state">
-      <i *ngSwitchCase="'Ready'" nz-icon nzType="swap" class="app-foreground-secondary" nz-tooltip [nzTooltipTitle]="('routes.device.instruction.state.ready' | translate) + (row.error ? '：' + (row.error | translate) : '')"></i>
-      <span *ngSwitchCase="'ReadyAm'" class="state-icon-with-duration" nz-tooltip [nzTooltipTitle]="('routes.device.instruction.state.readyAm' | translate) + (formatStateDuration(row) ? '：' + formatStateDuration(row) : '')">
-        <i nz-icon nzType="swap" class="app-foreground-secondary"></i>
-        <span class="state-duration">{{ formatStateDuration(row) }}</span>
-      </span>
-      <i *ngSwitchCase="'Sent'" nz-icon nzType="swap" class="app-foreground-primary" nz-tooltip [nzTooltipTitle]="'routes.device.instruction.state.sent' | translate"></i>
-      <i *ngSwitchCase="'Running'" nz-icon nzType="swap" class="app-foreground-success" nz-tooltip [nzTooltipTitle]="'routes.device.instruction.state.running' | translate"></i>
-      <i *ngSwitchCase="'Completed'" nz-icon nzType="check-circle" nzTheme="fill" class="app-foreground-primary" nz-tooltip [nzTooltipTitle]="'routes.device.instruction.state.complete' | translate"></i>
-      <i *ngSwitchCase="'Error'" nz-icon nzType="close-circle" nzTheme="fill" class="app-foreground-accent" nz-tooltip [nzTooltipTitle]="('routes.device.instruction.state.error' | translate) + '：' + (row.error || 'Unknown')"></i>
-      <i *ngSwitchDefault nz-icon nzType="clock-circle" class="app-foreground-secondary" nz-tooltip [nzTooltipTitle]="'routes.device.instruction.state.created' | translate"></i>
-    </ng-container>
+    <span *ngIf="statusMeta(row) as meta" class="app-status" [ngClass]="'tone-' + meta.tone"
+      nz-tooltip [nzTooltipTitle]="row.error && (row.state == 'Ready' || row.state == 'Error') ? (meta.text | translate) + '：' + (row.error | translate) : null">
+      <span class="app-status-dot" *ngIf="meta.running"></span>
+      <i nz-icon [nzType]="meta.icon" [nzTheme]="meta.theme || 'outline'" [nzSpin]="!!meta.spin" [ngClass]="meta.anim ? 'anim-' + meta.anim : ''"></i>
+      <span>{{ meta.text | translate }}</span>
+      <span class="app-status-extra" *ngIf="row.state == 'ReadyAm' && formatStateDuration(row)">{{ formatStateDuration(row) }}</span>
+    </span>
   </ng-template>
   <!--任务列-->
   <ng-template #$task let-row>
@@ -22,6 +18,8 @@
       <nz-tag>{{ 'routes.device.instruction.custom' | translate }}</nz-tag>
     </ng-template>
   </ng-template>
+  <!--执行顺序列：按任务生成顺序（id）排序，显示实际执行序号-->
+  <ng-template #$index let-row>{{ row.index }}</ng-template>
   <!--指令列-->
   <ng-template #$type let-row>{{ row.type | translate }}</ng-template>
   <!--时间列-->
@@ -64,8 +62,9 @@
     <ng-template #$tooltip>
       <p>{{ 'shared.operation.dyeing' | translate }}</p>
       <ul class="tooltip-ul">
-        <li class="app-foreground-success"><span>{{ 'routes.device.instruction.state.running' | translate }}</span></li>
-        <li class="app-foreground-accent"><span>{{ 'routes.device.instruction.state.error' | translate }}</span></li>
+        <li class="app-foreground-primary"><span>{{ 'routes.device.instruction.state.running' | translate }}</span></li>
+        <li class="app-foreground-warn"><span>{{ 'routes.device.instruction.state.error' | translate }}</span></li>
+        <li class="app-foreground-success"><span>{{ 'routes.device.instruction.state.complete' | translate }}</span></li>
       </ul>
     </ng-template>
   </ng-template>

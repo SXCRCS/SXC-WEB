@@ -284,7 +284,8 @@
           "instructions": {
             "forward": "Forward",
             "reverse": "Reverse",
-            "send": "Send"
+            "send": "Send",
+            "receive": "Receive"
           },
           "state": {
             "sensor": "Sensor",
@@ -608,7 +609,98 @@
             "61": "错误61",
             "62": "错误62",
             "63": "错误63",
-            "64": "错误64"
+            "64": "错误64",
+            "901200": "升降伺服 1200：泄放电阻阻值过小",
+            "901301": "升降伺服 1301：通讯超时",
+            "901320": "升降伺服 1320：掉线停止",
+            "901330": "升降伺服 1330：自主停车",
+            "901401": "升降伺服 1401：驱动无响应报警",
+            "901500": "升降伺服 1500：编码器AB报警",
+            "901510": "升降伺服 1510：编码器UVW报警",
+            "901511": "升降伺服 1511：编码器UVW报警",
+            "901600": "升降伺服 1600：Fram读写异常",
+            "901700": "升降伺服 1700：电子齿轮参数异常",
+            "902200": "升降伺服 2200：功率电源欠压",
+            "902500": "升降伺服 2500：过电流",
+            "902501": "升降伺服 2501：过电流",
+            "902502": "升降伺服 2502：过电流",
+            "902510": "升降伺服 2510：过载",
+            "902605": "升降伺服 2605：找零超时",
+            "902610": "升降伺服 2610：位置偏差计数器溢出",
+            "902630": "升降伺服 2630：过温报警",
+            "902645": "升降伺服 2645：位置超差",
+            "902660": "升降伺服 2660：1相报警",
+            "902661": "升降伺服 2661：2相报警",
+            "902900": "升降伺服 2900：堵转或失速",
+            "902910": "升降伺服 2910：速度异常",
+            "902930": "升降伺服 2930：STO报警",
+            "903600": "升降伺服 3600：编码器Z脉冲丢失错误报警",
+            "903601": "升降伺服 3601：编码器Z脉冲过多错误报警",
+            "1001200": "行走伺服 1200：泄放电阻阻值过小",
+            "1001301": "行走伺服 1301：通讯超时",
+            "1001320": "行走伺服 1320：掉线停止",
+            "1001330": "行走伺服 1330：自主停车",
+            "1001401": "行走伺服 1401：驱动无响应报警",
+            "1001500": "行走伺服 1500：编码器AB报警",
+            "1001510": "行走伺服 1510：编码器UVW报警",
+            "1001511": "行走伺服 1511：编码器UVW报警",
+            "1001600": "行走伺服 1600：Fram读写异常",
+            "1001700": "行走伺服 1700：电子齿轮参数异常",
+            "1002200": "行走伺服 2200：功率电源欠压",
+            "1002500": "行走伺服 2500：过电流",
+            "1002501": "行走伺服 2501：过电流",
+            "1002502": "行走伺服 2502：过电流",
+            "1002510": "行走伺服 2510：过载",
+            "1002605": "行走伺服 2605：找零超时",
+            "1002610": "行走伺服 2610：位置偏差计数器溢出",
+            "1002630": "行走伺服 2630：过温报警",
+            "1002645": "行走伺服 2645：位置超差",
+            "1002660": "行走伺服 2660：1相报警",
+            "1002661": "行走伺服 2661：2相报警",
+            "1002900": "行走伺服 2900：堵转或失速",
+            "1002910": "行走伺服 2910：速度异常",
+            "1002930": "行走伺服 2930：STO报警",
+            "1003600": "行走伺服 3600：编码器Z脉冲丢失错误报警",
+            "1003601": "行走伺服 3601：编码器Z脉冲过多错误报警",
+            "1400012": "运行错误 12：换向指令格式错误",
+            "1400109": "运行错误 109：伺服抱闸未打开",
+            "1400110": "运行错误 110：系统工作中",
+            "1400199": "运行错误 199：错误的运行指令",
+            "1400202": "运行错误 202：目标位置异常",
+            "1400222": "运行错误 222：换向时货道偏移超限",
+            "1400223": "运行错误 223：换向时过道偏移超限",
+            "1400237": "运行错误 237：起始位没有找到二维码",
+            "1400238": "运行错误 238：起始二维码和指令不一致",
+            "1400253": "运行错误 253：起始码为空",
+            "1400260": "运行错误 260：未切换到远程模式",
+            "1400261": "运行错误 261：未切换到本地模式",
+            "1600204": "系统错误 204：未找到二维码",
+            "1600205": "系统错误 205：升降伺服异常停止",
+            "1600206": "系统错误 206：二维码失效",
+            "1600207": "系统错误 207：参数保存失败",
+            "1600215": "系统错误 215：发现X+方向障碍物",
+            "1600216": "系统错误 216：发现X-方向障碍物",
+            "1600217": "系统错误 217：发现Y-方向障碍物",
+            "1600218": "系统错误 218：发现Y+方向障碍物",
+            "1600219": "系统错误 219：发现X+方向斜障碍物",
+            "1600220": "系统错误 220：发现X-方向斜障碍物",
+            "1600224": "系统错误 224：摄像头初始化失败",
+            "1600225": "系统错误 225：急停按钮未复位",
+            "1600228": "系统错误 228：摄像头未初始化",
+            "1600229": "系统错误 229：升降伺服不在正确位置",
+            "1600230": "系统错误 230：未读取到模拟量数值",
+            "1600252": "系统错误 252：遥控急停触发了",
+            "1600256": "系统错误 256：上次指令未结束",
+            "1600257": "系统错误 257：托盘指令错误",
+            "1600258": "系统错误 258：停止时偏移过大",
+            "1600259": "系统错误 259：托盘感知异常",
+            "1600262": "系统错误 262：点动移动方向错误",
+            "1600263": "系统错误 263：复位未重置",
+            "1600264": "系统错误 264：心跳超时",
+            "1600265": "系统错误 265：远程急停触发",
+            "1600266": "系统错误 266：目标位置机械卡顿",
+            "1600270": "系统错误 270：托盘偏移",
+            "1601206": "系统错误 1206：二维码失效"
           }
         },
         "charger": {
@@ -617,10 +709,11 @@
             "enable": "Enable",
             "disable": "Disable"
           }
-        },"safetyDoor":{
+        },
+        "safetyDoor": {
           "name": "safetyDoor",
           "error": {
-            "0":"safetyDoor Open"
+            "0": "safetyDoor Open"
           }
         }
       },
@@ -654,8 +747,6 @@
         "load": "Loaded",
         "state": "State",
         "error": "Error",
-        "forbiddenvehicle": "Enable all vehicles",
-        "forbiddenvehicleEnable": "Forbiddenvehicle",
         "instruction": "Instruction",
         "number": "No.",
         "action": "Action",
@@ -664,9 +755,6 @@
         "barcode": "Barcode",
         "barcodeValue": "Barcode: {barcode}",
         "scanUpdateTime": "Scan time: {time}",
-        "palletBarcode": "Pallet barcode",
-        "original": "Original",
-        "destination": "Destination",
         "step": "步骤",
         "task": "Task",
         "start": "Start Time",
@@ -679,7 +767,6 @@
         "history": "History Items",
         "filterDevice": "Device No.",
         "filterDevicePlaceholder": "Enter device number",
-        "filterTime": "Time",
         "export": "Export",
         "exporting": "Exporting",
         "exportSuccess": "Export succeeded.",
@@ -694,37 +781,86 @@
         "more": "More",
         "bin": "Bin: {bin}",
         "unload": "Unload",
-        "cellStatus": "Change bin status",
         "pickTask": "Pick task",
-        "vehicleController": "Remote controller",
         "pickTaskCancel": "Cancel pick",
         "pickTaskCanceled": "Pick task mode canceled",
-        "pickStartHint": "Click start (bin, conveyor or elevator)",
+        "moveVehicle": "Move vehicle",
+        "pickStartHint": "Select a target cell, conveyor or lift",
+        "noVehicles": "No vehicles available. Check device data.",
+        "moveUnknown": "Move outcome unknown. Check vehicle status before retrying.",
+        "move10001": "Kernel stopped",
+        "move10003": "Invalid target cell",
+        "move10005": "Move rejected",
+        "move10007": "Kernel mode does not allow moves",
+        "move10009": "Vehicle not registered",
         "pickEndHint": "Start: {start}, click end bin",
         "pickConveyorEndHint": "Start: {start}, click end conveyor",
         "pickOverviewDenied": "Switch to a layer view first",
-        "pickDeviceEmptyTip": "Switch fault ",
+        "floor": {
+          "original": "Portrait",
+          "wide": "Landscape",
+          "car": "RGV",
+          "unknown": "Locating",
+          "loaded": "Loaded",
+          "free": "Empty",
+          "reset": "Reset",
+          "plan": "Floor plan",
+          "spread": "Spread",
+          "stack": "Stacked",
+          "viewHint": "Click a device for details · Click a floor tag for its plan · Left drag to rotate · Right drag to pan · Scroll to zoom",
+          "charger": "Charger",
+          "rail": "Track",
+          "shelf": "Storage",
+          "sent": "Command path",
+          "planned": "Predicted path",
+          "routes": "Route display",
+          "single": "Selected vehicle",
+          "allRoutes": "All routes on floor",
+          "trafficMissing": "The server does not support floor traffic yet",
+          "block": {
+            "key": "Arrow points to blocker",
+            "Waiting": "waiting for",
+            "Ahead": "blocked ahead by",
+            "TargetOccupied": "waiting for",
+            "goal": "Target occupied",
+            "or": " or ",
+            "Occupied": "Cell occupied",
+            "YieldOrder": "Giving way",
+            "LaneDirection": "Lane occupied",
+            "ResourceBusy": "Equipment busy",
+            "ZoneFull": "Zone full",
+            "Quarantined": "Cell restricted"
+          },
+          "none": "No route available",
+          "unavailable": "Route unavailable",
+          "waiting": "Loading route",
+          "out": "Zoom out",
+          "fit": "Fit to view",
+          "in": "Zoom in",
+          "panel": "Toggle bottom panel",
+          "fleet": "Vehicles on floor",
+          "empty": "No vehicles located on this floor"
+        },
         "dashboard": {
-          "online": "Online vehicles",
           "running": "Running",
-          "battery": "Avg battery",
           "tasks": "Active tasks",
-          "errors": "Device errors",
           "vehicles": "Vehicle list",
           "unitVehicle": "vehicles",
           "unitTask": "tasks",
-          "unitError": "errors",
-          "allNormal": "All systems normal",
-          "emptyTasks": "No active tasks",
-          "emptyAlarms": "No device alarms",
-          "viewHint": "Click a vehicle for details · Scroll to zoom · Drag to pan",
           "fullscreen3d": "Enter 3D fullscreen",
-          "route": "From → To"
-        }
+          "asideTitle": "Overview",
+          "asideShow": "Show Panel",
+          "asideHide": "Collapse Panel",
+          "asidePin": "Pin Panel",
+          "asideUnpin": "Pinned (Click to Unpin)"
+        },
+        "forbiddenvehicle": "Enable all vehicles",
+        "forbiddenvehicleEnable": "Forbiddenvehicle"
       },
       "instruction": {
         "title": "Instruction",
         "task": "Task No.",
+        "index": "Execution Order",
         "number": "Instruction No.",
         "device": "Device",
         "type": "Type",
@@ -776,8 +912,6 @@
           "send": "send",
           "resend": "resend",
           "delete": "delete",
-          "editStep": "updateStep",
-          "editStepTitle": "Edit Step",
           "instructionReceive": "Receive",
           "instructionStatusError": "instructionAlarm",
           "instructionStatusRunning": "running",
@@ -792,10 +926,10 @@
             "3": "move",
             "4": "4",
             "5": "changeLayer",
-            "100": "avoid",
             "90": "charging",
             "97": "startCharging",
-            "98": "endCharging"
+            "98": "endCharging",
+            "100": "avoid"
           },
           "taskLevel": "taskLevel",
           "instructions_status": "instructionStatus",
@@ -806,14 +940,13 @@
           "rmsNo": "rmsNo",
           "status": "status",
           "statusstep": {
+            "0": "waiting",
             "1": "goStart",
             "2": "get",
             "3": "goEnd",
             "4": "put",
-            "0": "waiting",
             "900": "delete",
             "999": "complete"
-             
           },
           "currentCell": "currentCell",
           "remark": "remark",
@@ -822,14 +955,14 @@
           "battey": "battey",
           "auto": "auto",
           "autos": {
-            "1": "allowed",
             "0": "forbidden",
+            "1": "allowed",
             "null": " "
           },
           "hand_status": "hand_status",
           "hand_statuss": {
-            "1": "anto",
             "0": "hand",
+            "1": "anto",
             "null": " "
           },
           "currentLayer": "currentLayer",
@@ -849,7 +982,9 @@
             "30": "Error"
           },
           "typeRequiredTip": "Type need select",
-          "typeRequired": "Type need select"
+          "typeRequired": "Type need select",
+          "editStep": "updateStep",
+          "editStepTitle": "Edit Step"
         },
         "instruction": {
           "title": "Four-way vehicle command",
@@ -862,10 +997,10 @@
             "3": "move",
             "4": "4",
             "5": "changeLaayer",
-            "100": "avoid",
-            "99": "chargingAvoid",
             "97": "startCharging",
-            "98": "endCharging"
+            "98": "endCharging",
+            "99": "chargingAvoid",
+            "100": "avoid"
           },
           "taskTind": "taskTind",
           "taskTinds": {
@@ -945,10 +1080,7 @@
           "create": "Create",
           "send": "Create Task",
           "device": "Device No.",
-          "edit": "Edit",
-          "priorityh": "errorupload",
-          "editTitle": "Abnormal completion",
-          "editTypeDenied": "Only outbound (type 2) tasks can be edited"
+          "edit": "Edit"
         },
         "vehicles": {
           "title": "Vehicles Info",
@@ -959,17 +1091,11 @@
           "handStatus": "handStatus",
           "battey": "battey",
           "batteing": "batteing",
-          "connected": "connected",
           "currentLayer": "currentLayer",
           "rmsStatus": "rmsStatus",
           "taskNo": "taskNo",
           "rmsIp": "rmsIp",
           "port": "port",
-          "autoVal": {
-            "0": "Manual assign",
-            "1": "Auto assign",
-            "unknown": "Unknown"
-          },
           "handStatusVal": {
             "0": "Manual",
             "1": "Auto",
@@ -980,11 +1106,6 @@
             "1": "Charging",
             "unknown": "Unknown"
           },
-          "connectedVal": {
-            "0": "Disabled",
-            "1": "Enabled",
-            "unknown": "Unknown"
-          },
           "rmsStatusVal": {
             "0": "Offline",
             "1": "Online standby",
@@ -993,7 +1114,18 @@
             "unknown": "Unknown"
           },
           "toggleOn": "Enabled, slide to disable",
-          "toggleOff": "Disabled, slide to enable"
+          "toggleOff": "Disabled, slide to enable",
+          "connected": "connected",
+          "autoVal": {
+            "0": "Manual assign",
+            "1": "Auto assign",
+            "unknown": "Unknown"
+          },
+          "connectedVal": {
+            "0": "Disabled",
+            "1": "Enabled",
+            "unknown": "Unknown"
+          }
         },
         "deviceroute": {
           "title": "Path status",
@@ -1010,41 +1142,6 @@
             "1": "Enabled",
             "unknown": "Unknown"
           }
-        },
-        "applydisplay": {
-          "title": "Control task  display",
-          "controlID": "controlID",
-          "barcode": "barcode",
-          "types": {
-            "1": "In",
-            "2": "Out",
-            "3": "StorageStation",
-            "4": "MoveStation",
-            "5": "ChangeLayer"
-          },
-          "taskLevel": "taskLevel",
-          "startCode": "startCode",
-          "endCode": "endCode",
-          "status": "status",
-          "errorText": "errorText",
-          "beginTime": "beginTime",
-          "endTime": "endTime",
-          "remark": "remark",
-          "state1": "wait",
-          "state2": "conveyorRun",
-          "state3": "vehicleRun",
-          "state4": "sendComplete",
-          "state5": "GetTask",
-          "state6": "CheckFail",
-          "type": "TaskKind",
-          "Interface1": "Interface status",
-          "goodsBrarcode": "goodsBarcode",
-          "controlBatch": "Batch",
-          "materialName": "materialName",
-          "edit": "Edit",
-          "priorityh": "errorupload",
-          "editTitle": "Abnormal completion",
-          "editTypeDenied": "Only outbound (type 2) tasks can be edited"
         }
       }
     }

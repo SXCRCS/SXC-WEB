@@ -27,14 +27,12 @@
   }
 }
 
+// 表格配色/圆角卡片行在全局 theme/table.scss（.app-card-table），这里只管布局与吸顶/吸边
 .crud-table-wrap {
   flex: 1 1 auto;
   overflow: auto;
   z-index: 1;
-
-  ::ng-deep .ant-table {
-    background: var(--app-bg-card);
-  }
+  background: var(--app-bg);
 
   ::ng-deep .ant-table table {
     width: max-content;
@@ -46,7 +44,6 @@
     position: sticky;
     top: 0;
     z-index: 3;
-    background: var(--app-bg-table-header);
     white-space: nowrap;
   }
 
@@ -60,12 +57,7 @@
     left: 0;
     z-index: 4;
     min-width: 48px;
-    background: var(--app-bg-card);
     text-align: center;
-  }
-
-  ::ng-deep .ant-table-thead > tr > th.crud-cell-selection {
-    background: var(--app-bg-table-header);
   }
 
   ::ng-deep th.crud-cell-operation,
@@ -73,22 +65,8 @@
     position: sticky;
     right: 0;
     z-index: 4;
-    background: var(--app-bg-card);
     text-align: right;
     white-space: nowrap;
-  }
-
-  ::ng-deep .ant-table-thead > tr > th.crud-cell-operation {
-    background: var(--app-bg-table-header);
-  }
-
-  ::ng-deep .ant-table-tbody > tr:hover > td {
-    background: var(--app-bg-hover);
-  }
-
-  ::ng-deep .ant-table-tbody > tr:hover > td.crud-cell-selection,
-  ::ng-deep .ant-table-tbody > tr:hover > td.crud-cell-operation {
-    background: var(--app-bg-hover);
   }
 }
 

@@ -1,0 +1,165 @@
+:host {
+  --surface: var(--canvas-bg);
+  // 图元颜色取全局 --map-*（tokens.scss），与透视图共用
+  --path: var(--map-path);
+  --blocking: #d83324;
+  --route-tint: 0%;
+  --cargo: var(--state-loaded);
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  background: var(--stage-bg);
+}
+.surface {
+  min-height: 0;
+  flex: 1 1 0;
+  position: relative;
+  overflow: hidden;
+  // 与透视图地面一致的细网格
+  background:
+    linear-gradient(color-mix(in srgb, var(--map-grid) 16%, transparent) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, color-mix(in srgb, var(--map-grid) 16%, transparent) 1px, transparent 1px) 0 0 / 28px 28px;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+.surface:active { cursor: grabbing; }
+.plan {
+  position: absolute;
+  inset: 6px 12px 6px 5px;
+  width: calc(100% - 17px);
+  height: calc(100% - 12px);
+  text { text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+}
+.axes { font: 500 13px Consolas, monospace; fill: var(--canvas-axis); }
+.cell .base { fill: url(#rack); stroke: var(--map-shelf-rim); }
+.cell.track .base { fill: var(--map-track); stroke: var(--map-track-rim); }
+.node { fill: var(--map-node); }
+.charger { fill: var(--map-charger); }
+.goods { fill: var(--cargo); stroke: var(--map-goods-rim); background: var(--cargo); }
+.unit-border, .ring { fill: none; }
+.car, .unit { cursor: pointer; }
+// 车壳、货箱外框、光晕及扩散环共用车辆状态色
+.car {
+  transition: transform .32s ease-out;
+  text { fill: var(--map-car-dark); font-family: Consolas, monospace; font-weight: bold; }
+  .on-box { fill: var(--map-car); }
+  .glow { fill: currentColor; opacity: .55; filter: blur(2.5px); }
+  .pulse {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    transform-origin: 20px 20px;
+    animation: car-pulse 1.6s linear infinite;
+  }
+}
+@keyframes car-pulse { from { transform: scale(1); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
+@keyframes route-flow { from { stroke-dashoffset: 120; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .car { transition: none; }
+  .path .flow, .car .pulse { animation: none; }
+}
+.cell:hover .base, .unit:hover .unit-border, .car:hover .ring,
+.unit:focus-visible .unit-border, .car:focus-visible .ring { stroke: var(--path); stroke-width: 2; }
+.cell.origin .base, .unit.selected .unit-border, .car.selected .ring {
+  stroke: var(--path);
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+:host-context(.theme-dark) {
+  --blocking: #ff8671;
+  --route-tint: 45%;
+}
+.path, .route-summary {
+  --ink: color-mix(in srgb, var(--route-color) calc(100% - var(--route-tint)), white);
+}
+.path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  &.emphasis { stroke-width: 5.5; filter: drop-shadow(0 0 3px var(--ink)); }
+  .halo { stroke: var(--surface); stroke-width: 8; opacity: .6; }
+  .future { stroke-dasharray: 7 9; }
+  // 亮点沿行进方向流动，与透视图一致
+  .flow { stroke: #fff; stroke-width: 2.5; stroke-dasharray: 16 104; animation: route-flow 1.1s linear infinite; }
+}
+.blocks {
+  fill: none;
+  stroke: var(--blocking);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  .underlay { stroke: var(--surface); stroke-width: 5.5; }
+  .link, .ahead { stroke-dasharray: 5 4; }
+}
+.pass { pointer-events: none; }
+.picking .cell { cursor: crosshair; }
+.floor-bar, .zoom-bar, .route-switch, .route-key, .traffic-strip, .route-summary, .block-summary {
+  display: flex;
+  align-items: center;
+}
+.floor-bar, .traffic-strip {
+  flex: none;
+  padding: 6px 12px;
+  gap: 6px 13px;
+  flex-wrap: wrap;
+  background: var(--app-bg-card);
+  border-top: 1px solid var(--app-border-split);
+  font-size: 12px;
+  color: var(--app-text-2);
+}
+button {
+  color: inherit;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  border-radius: 5px;
+  &:hover:not(:disabled) { background: var(--app-bg-hover); color: var(--app-primary); }
+  &:disabled { opacity: .45; cursor: default; }
+}
+.route-switch {
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  button { padding: 3px 9px; white-space: nowrap; }
+  [aria-pressed=true] { color: white; background: var(--app-primary); }
+}
+.route-key {
+  gap: 5px;
+  b { width: 17px; border-top: 2px solid var(--path); }
+  .dashed { margin-left: 4px; border-top-style: dashed; }
+  i { margin-left: 4px; color: var(--blocking); font: bold 20px/1 sans-serif; }
+}
+.traffic-strip {
+  max-height: 100px;
+  overflow: auto;
+  gap: 4px 8px;
+  font-variant-numeric: tabular-nums;
+  .route-summary, .block-summary { gap: 5px; padding: 3px 7px; }
+  .route-summary {
+    i { width: 14px; border-top: 4px solid var(--ink); border-radius: 4px; }
+    &.focused { background: var(--app-primary-bg); box-shadow: inset 0 0 0 1px var(--ink); }
+  }
+  .block-summary {
+    flex-wrap: wrap;
+    background: var(--app-error-bg);
+    color: var(--app-text);
+    border-left: 3px solid var(--blocking);
+    border-radius: 3px;
+    &.ahead { background: var(--app-warning-bg); border-color: var(--app-warning); }
+    span { color: var(--app-text-2); }
+  }
+}
+.route-summary { font-variant-numeric: tabular-nums; }
+.zoom-bar {
+  margin-left: auto;
+  border-radius: 6px;
+  border: 1px solid var(--app-border);
+  button { min-width: 30px; height: 26px; }
+  button:first-child, button:last-child { font-size: 16px; }
+}

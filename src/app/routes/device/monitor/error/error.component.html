@@ -32,7 +32,7 @@
       </form>
     </section>
 
-    <nz-table #table [nzData]="rows" [nzLoading]="loading" [nzFrontPagination]="false" [nzShowPagination]="false" [nzSize]="'small'" [nzBordered]="false">
+    <nz-table #table class="app-card-table" [nzData]="rows" [nzLoading]="loading" [nzFrontPagination]="false" [nzShowPagination]="false" [nzSize]="'small'" [nzBordered]="false">
       <thead>
         <tr>
           <th *ngFor="let col of columns" [nzSortOrder]="sortOrder(col.id)" (nzSortOrderChange)="sortChange(col.id, $any($event))">{{ col.header | translate }}</th>
@@ -42,7 +42,7 @@
         <tr *ngFor="let row of rows">
           <td *ngFor="let col of columns">
             <ng-container [ngSwitch]="col.template">
-              <ng-container *ngSwitchCase="'description'">{{ row[col.id] }}：{{ 'routes.device.types.' + row.type + '.error.' + row[col.id] | translate }}</ng-container>
+              <ng-container *ngSwitchCase="'description'">{{ describe(row, col.id) }}</ng-container>
               <ng-container *ngSwitchCase="'time'">{{ row[col.id] | date:'yyyy-MM-dd HH:mm:ss' }}</ng-container>
               <ng-container *ngSwitchCase="'duration'">
                 <ng-container *ngIf="row[col.id].hour">{{ 'routes.device.monitor.hour' | translate : { value: row[col.id].hour } }}</ng-container>

@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, Input, OnInit } from '@angular/core';
 import { SelectionModel } from '@angular/cdk/collections';
 import { NzModalRef } from 'ng-zorro-antd/modal';
 import { HttpService } from '@app/core/services/http.service';
@@ -25,37 +25,60 @@ export class RoleMenuComponent implements OnInit {
     private _httpService: HttpService,
     private _i18nService: I18nService,
     private _toastService: ToastService,
+    private _changeDetectorRef: ChangeDetectorRef,
+    private _destroyRef: DestroyRef,
     private _modalRef: NzModalRef
   ) {
     this._selection = new SelectionModel<number>(true);
   }
 
   ngOnInit(): void {
-    this._httpService.get(`roles/${this.data}/menu`).then((res: any) => {
-      if (res.menu.children?.length) {
-        const stack = [...res.menu.children];
-        while (stack.length) {
-          const item = stack.pop();
-          item.data.media = item.data.media?.split(',').reduce((obj: any, media: string) => { return obj[media] = true, obj }, {}) ?? {};
-          item.key = item.data.id;
-          item.title = item.data.name;
-          item.expanded = true;
-          if (item.children?.length) {
-            item.children.forEach((child: any) => {
-              child.parent = item;
-              child.data.disabled = child.data.type === 'UI' && !res.permission.includes(item.data.id);
-              child.key = child.data.id;
-              child.title = child.data.name;
-              child.expanded = true;
-            });
-            stack.push(...item.children);
-          }
+    this.load();
+  }
+
+  private async load(): Promise<void> {
+    try {
+      const res: any = await this._httpService.get(`roles/${this.data}/menu`);
+      const menu = Array.isArray(res?.menu?.children) ? res.menu.children : [];
+      const permission: number[] = Array.isArray(res?.permission) ? res.permission : [];
+      const permissionSet = new Set(permission);
+
+      const stack = [...menu];
+      while (stack.length) {
+        const item = stack.pop();
+        if (!item?.data) {
+          continue;
+        }
+        item.data.media = typeof item.data.media === 'string'
+          ? item.data.media.split(',').reduce((obj: any, media: string) => { return obj[media] = true, obj }, {})
+          : {};
+        item.key = item.data.id;
+        item.title = item.data.name;
+        item.expanded = true;
+        if (item.children?.length) {
+          item.children.forEach((child: any) => {
+            child.parent = item;
+            child.data.disabled = child.data.type === 'UI' && !permissionSet.has(item.data.id);
+            child.key = child.data.id;
+            child.title = child.data.name;
+            child.expanded = true;
+          });
+          stack.push(...item.children);
         }
       }
-      this._selection.select(...res.permission);
-      this._tree = res.menu.children || [];
+      this._selection.select(...permission);
+      this._tree = menu;
+    }
+    catch {
+      this._tree = [];
+      this._toastService.show(this._i18nService.translate('shared.notification.fail'));
+    }
+    finally {
       this._loading = false;
-    });
+      if (!this._destroyRef.destroyed) {
+        this._changeDetectorRef.detectChanges();
+      }
+    }
   }
 
   public get loading() {

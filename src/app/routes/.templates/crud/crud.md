@@ -4,6 +4,7 @@
 |[addable](#33-addable-属性)|bool|是否启用默认新建功能，默认true|
 |[api](#21-api-属性)|string|服务端api地址|
 |[convertor](#24-convertor-属性)|function|加载数据时对内容的转换|
+|[default-sort](#26-default-sort-属性)|string|首次加载时的默认排序字段，格式同 sort 参数|
 |[defination](#11-defination-属性)|object|内容描述|
 |[deletable](#35-deletable-属性)|bool|是否启用默认删除功能，默认true|
 |[editable](#34-editable-属性)|bool|是否启用默认编辑功能，默认true|
@@ -330,6 +331,12 @@ public error = (e: any) => {
 }
 ```
 函数需要返回一个bool值。当在编辑窗口提交数据时，如果为true，则保持窗口，为false，则关闭窗口。
+### 2.6 default-sort 属性
+用于指定列表首次加载时的默认排序字段。升序直接填写字段名，降序在字段名前加 `~`，例如：
+```html
+<crud-template [api]="'instructions'" [default-sort]="'id'">
+</crud-template>
+```
 ## 3.基本元素
 ### 3.1 pageable 属性
 默认在底部显示分页相关元素。如果不需要分页功能，可以将pageable属性设置为false。

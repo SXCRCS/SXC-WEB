@@ -1,0 +1,154 @@
+// yzc 全局卡片式表格：<nz-table class="app-card-table"> 即生效（crud 模板、消息列表、报警记录都用它）
+// 行着色约定：在 tr 上设置 CSS 变量即可，不要直接改 td 背景
+//   --row-accent  左侧色条颜色
+//   --row-tint    卡片底色（叠在卡片白底上）
+//   --row-line    卡片描边颜色
+.app-card-table {
+  display: block;
+  background: var(--app-card-table-bg, var(--app-bg));
+
+  .ant-table {
+    padding: 0 12px 12px;
+    color: var(--app-text);
+    background: transparent !important;
+  }
+
+  .ant-table.ant-table-bordered > .ant-table-container {
+    border: 0 !important;
+  }
+
+  .ant-table table {
+    border-collapse: separate !important;
+    border-spacing: 0 8px;
+    border-top: 0 !important;
+  }
+
+  // 表头：无格线，和底色融为一体
+  .ant-table-thead > tr > th {
+    padding-top: 12px;
+    padding-bottom: 6px;
+    color: var(--app-text-2);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    background: var(--app-card-table-bg, var(--app-bg)) !important;
+    border: 0 !important;
+
+    &::before {
+      display: none !important;
+    }
+  }
+
+  .ant-table-tbody > tr {
+    background: transparent !important;
+  }
+
+  // 数据行：圆角卡片
+  .ant-table-tbody > tr:not(.ant-table-placeholder):not(.crud-expanding-row) {
+    > td {
+      padding-top: 12px;
+      padding-bottom: 12px;
+      color: var(--app-text);
+      font-variant-numeric: tabular-nums;
+      background: linear-gradient(var(--row-tint, transparent), var(--row-tint, transparent)), var(--app-bg-card) !important;
+      border: 1px solid var(--row-line, var(--app-border-split)) !important;
+      border-left-width: 0 !important;
+      border-right-width: 0 !important;
+      transition: background .2s;
+
+      &:first-child {
+        border-left-width: 1px !important;
+        border-radius: 14px 0 0 14px;
+        box-shadow: inset 5px 0 0 var(--row-accent, transparent);
+      }
+
+      &:last-child {
+        border-right-width: 1px !important;
+        border-radius: 0 14px 14px 0;
+      }
+    }
+
+    &:hover > td {
+      background: linear-gradient(var(--app-bg-hover), var(--app-bg-hover)), linear-gradient(var(--row-tint, transparent), var(--row-tint, transparent)), var(--app-bg-card) !important;
+    }
+  }
+
+  .ant-table-placeholder > td {
+    background: transparent !important;
+    border: 0 !important;
+  }
+
+  .ant-tag {
+    padding: 0 10px;
+    border-radius: 999px;
+    font-weight: 500;
+  }
+
+  // yzc 各页面已有的行着色类，统一映射成卡片色条/底色
+  .ant-table-tbody > tr.red-row,
+  .ant-table-tbody > tr.app-background-warn-lighter {
+    --row-accent: var(--app-error);
+    --row-tint: var(--app-error-bg);
+    --row-line: rgba(255, 77, 79, .35);
+  }
+
+  .ant-table-tbody > tr.app-background-accent-lighter,
+  .ant-table-tbody > tr.colorful {
+    --row-accent: var(--app-warning);
+    --row-tint: var(--app-warning-bg);
+    --row-line: rgba(250, 173, 20, .35);
+  }
+
+  .ant-table-tbody > tr.app-background-success-lighter {
+    --row-accent: var(--app-success);
+    --row-tint: var(--app-success-bg);
+    --row-line: rgba(82, 196, 26, .3);
+  }
+
+  .ant-table-tbody > tr.app-background-primary-lighter {
+    --row-accent: var(--app-primary);
+    --row-tint: var(--app-primary-bg);
+    --row-line: rgba(22, 119, 255, .3);
+  }
+
+  // yzc 按状态胶囊同色着色整行：row-tone-xxx 与 status.scss 的 tone-xxx 一一对应
+  .ant-table-tbody > tr.row-tone-gray {
+    --row-accent: #bfbfbf;
+  }
+
+  .ant-table-tbody > tr.row-tone-orange {
+    --row-accent: var(--app-orange);
+    --row-tint: rgba(250, 140, 22, .05);
+    --row-line: rgba(250, 140, 22, .2);
+  }
+
+  .ant-table-tbody > tr.row-tone-purple {
+    --row-accent: var(--app-purple);
+    --row-tint: rgba(114, 46, 209, .05);
+    --row-line: rgba(114, 46, 209, .18);
+  }
+
+  .ant-table-tbody > tr.row-tone-cyan {
+    --row-accent: var(--app-cyan);
+    --row-tint: rgba(19, 168, 168, .06);
+    --row-line: rgba(19, 168, 168, .22);
+  }
+
+  .ant-table-tbody > tr.row-tone-blue {
+    --row-accent: var(--app-primary);
+    --row-tint: rgba(22, 119, 255, .06);
+    --row-line: rgba(22, 119, 255, .22);
+  }
+
+  .ant-table-tbody > tr.row-tone-green {
+    --row-accent: var(--app-success);
+    --row-tint: rgba(82, 196, 26, .05);
+    --row-line: rgba(82, 196, 26, .2);
+  }
+
+  .ant-table-tbody > tr.row-tone-red {
+    --row-accent: var(--app-error);
+    --row-tint: var(--app-error-bg);
+    --row-line: rgba(255, 77, 79, .35);
+  }
+}

@@ -24,6 +24,9 @@ export class ErrorInterceptor implements HttpInterceptor {
         tap(
           e => window['handle'](e),
           e => {
+            // 内核未运行或非 Active 也返回 428，交给移车弹窗提示，避免跳转到密码初始化。
+            if (e.status === 428 && request.url.endsWith('/api/kernel/manual') &&
+                ['10001', '10007'].includes(String(e.error?.errorMessage))) return;
             if (!this._status[e.status]) {
               this._status[e.status] = true;
               switch (e.status) {
