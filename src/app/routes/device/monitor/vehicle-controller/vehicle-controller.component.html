@@ -58,16 +58,42 @@
     </button>
   </div>
 
+  <!-- 原地单步取放货（顶升 / 放下） -->
+  <div class="ctrl-lift">
+    <button
+      class="lift-btn lift-up"
+      type="button"
+      [disabled]="!!liftAction"
+      (click)="sendLift('PickUp')">
+      <i nz-icon [nzType]="liftAction === 'PickUp' ? 'sync' : 'arrow-up'" [nzSpin]="liftAction === 'PickUp'"></i>
+      <span>{{ 'vehicleController.pickUp' | translate }}</span>
+    </button>
+    <button
+      class="lift-btn lift-down"
+      type="button"
+      [disabled]="!!liftAction"
+      (click)="sendLift('DropOff')">
+      <i nz-icon [nzType]="liftAction === 'DropOff' ? 'sync' : 'arrow-down'" [nzSpin]="liftAction === 'DropOff'"></i>
+      <span>{{ 'vehicleController.dropOff' | translate }}</span>
+    </button>
+  </div>
+  <div class="ctrl-lift-hint" *ngIf="liftAction" role="status">
+    {{ (liftAction === 'PickUp' ? 'vehicleController.pickUpPending' : 'vehicleController.dropOffPending') | translate }}
+  </div>
+  <div class="ctrl-lift-error" *ngIf="liftError && !liftAction" role="alert">
+    {{ liftError }}
+  </div>
+
   <!-- yzc - 操作按钮 -->
   <div class="ctrl-actions">
-    <button class="btn-send" *ngIf="targetCoord" (click)="sendCommand()">
+    <button class="btn-send" *ngIf="targetCoord" [disabled]="!!liftAction" (click)="sendCommand()">
       <i nz-icon nzType="send"></i>
       {{ 'vehicleController.send' | translate }}
     </button>
-    <button class="btn-reset" *ngIf="targetCoord" (click)="resetTarget()">
+    <button class="btn-reset" *ngIf="targetCoord" [disabled]="!!liftAction" (click)="resetTarget()">
       {{ 'vehicleController.reset' | translate }}
     </button>
-    <button class="btn-close" (click)="close()">
+    <button class="btn-close" [disabled]="!!liftAction" (click)="close()">
       <i nz-icon nzType="close"></i>
     </button>
   </div>

@@ -257,6 +257,62 @@
   height: 24px;
 }
 
+.ctrl-lift {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 18px 12px;
+}
+
+.lift-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-bg-card);
+  color: var(--app-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--app-bg-hover);
+    border-color: var(--app-primary);
+    color: var(--app-primary);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(.96);
+  }
+
+  &:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+  }
+}
+
+.ctrl-lift-hint,
+.ctrl-lift-error {
+  padding: 0 18px 10px;
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.ctrl-lift-hint {
+  color: var(--app-primary);
+}
+
+.ctrl-lift-error {
+  color: var(--app-error, #cf1322);
+}
+
 .ctrl-actions {
   display: flex;
   justify-content: center;

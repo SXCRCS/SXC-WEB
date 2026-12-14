@@ -10,6 +10,7 @@
     <div class="toolbar-heading">
       <nz-select
         class="scope-select"
+        nzSize="small"
         [ngModel]="scope?.selected"
         (ngModelChange)="scopeChanged($event)">
         <nz-option
@@ -17,10 +18,16 @@
           [nzValue]="index"
           [nzLabel]="item | translate"></nz-option>
       </nz-select>
+
+      <app-attention [fleet]="attentionFleet" [locate]="findVehicle" />
+      @if (!floor && simEquipment) {
+        <span class="sim-chip">{{ simEquipment }}</span>
+      }
     </div>
 
     <nz-radio-group
       class="layer-switch" [class.many-levels]="layer?.items?.length > 4"
+      nzSize="small"
       nzButtonStyle="solid"
       [ngModel]="layer?.selected"
       (ngModelChange)="layerChanged($event)">
@@ -35,32 +42,47 @@
       <nz-input-wrapper class="search-input">
         <input
           nz-input
+          nzSize="small"
           [(ngModel)]="searchValue"
           [placeholder]="'routes.device.monitor.search' | translate"
           (keydown.enter)="searchDevice()">
-        <button nz-button nzType="text" nzInputSuffix (click)="searchDevice()">
+        <button nz-button nzType="text" nzSize="small" nzInputSuffix (click)="searchDevice()">
           <i nz-icon nzType="search"></i>
         </button>
       </nz-input-wrapper>
 
       <div class="toolbar-actions">
+        @if (floor) {
+          <button
+            nz-button
+            nzSize="small"
+            nz-tooltip
+            [nzTooltipTitle]="(floorTall ? 'routes.device.monitor.floor.wide' : 'routes.device.monitor.floor.original') | translate"
+            (click)="rotateFloor()">
+            <i nz-icon nzType="swap"></i>
+            <span class="action-label">{{ (floorTall ? 'routes.device.monitor.floor.wide' : 'routes.device.monitor.floor.original') | translate }}</span>
+          </button>
+        }
+
         <button
           nz-button
+          nzSize="small"
           [nzType]="pickMode ? 'primary' : 'default'"
           *ngIf="canPickTask && floor"
           (click)="togglePickTaskMode()">
           <i nz-icon nzType="select"></i>
-          <span>{{ (pickMode ? 'routes.device.monitor.pickTaskCancel' : 'routes.device.monitor.pickTask') | translate }}</span>
+          <span class="action-label">{{ (pickMode ? 'routes.device.monitor.pickTaskCancel' : 'routes.device.monitor.pickTask') | translate }}</span>
         </button>
 
         @if (forbidden == null) {
-          <button nz-button nz-tooltip [disabled]="linePending" [nzTooltipTitle]="forbiddenTooltip | translate"
+          <button nz-button nzSize="small" nz-tooltip [disabled]="linePending" [nzTooltipTitle]="forbiddenTooltip | translate"
             [attr.aria-label]="forbiddenTooltip | translate" type="button" (click)="readLineState()">
             <i nz-icon nzType="warning"></i>
           </button>
         } @else {
           <button
             nz-button
+            nzSize="small"
             nz-tooltip
             [nzTooltipTitle]="forbiddenTooltip | translate"
             (click)="forbid(!forbidden)">
@@ -70,6 +92,7 @@
 
         <button
           nz-button
+          nzSize="small"
           nz-tooltip
           [nzTooltipTitle]="'routes.device.monitor.error' | translate"
           (click)="error()">
@@ -78,6 +101,19 @@
 
         <button
           nz-button
+          nzSize="small"
+          class="map-fullscreen-btn"
+          *ngIf="has3D"
+          nz-tooltip
+          [nzTooltipTitle]="(isMapFullscreen ? 'layouts.admin.fullscreen_exit' : 'routes.device.monitor.dashboard.fullscreen3d') | translate"
+          (click)="toggle3DFullscreen()">
+          <i nz-icon [nzType]="isMapFullscreen ? 'fullscreen-exit' : 'expand'"></i>
+          <span>3D</span>
+        </button>
+
+        <button
+          nz-button
+          nzSize="small"
           nz-tooltip
           [nzTooltipTitle]="(isFullscreen ? 'layouts.admin.fullscreen_exit' : 'layouts.admin.fullscreen') | translate"
           (click)="toggleFullscreen()">
@@ -86,12 +122,16 @@
 
         <button
           nz-button
-          *ngIf="!floor"
-          [nzType]="asideVisible ? 'default' : 'primary'"
+          nzSize="small"
+          class="aside-toggle-btn"
+          [nzType]="asideVisible ? 'primary' : 'default'"
+          [attr.aria-expanded]="asideVisible"
           nz-tooltip
-          [nzTooltipTitle]="(floor ? 'routes.device.monitor.floor.panel' : asideVisible ? 'routes.device.monitor.dashboard.asideHide' : 'routes.device.monitor.dashboard.asideShow') | translate"
+          [nzTooltipTitle]="(asideVisible ? 'routes.device.monitor.dashboard.asideHide' : 'routes.device.monitor.dashboard.asideShow') | translate"
           (click)="toggleAsideVisible()">
-          <i nz-icon [nzType]="floor ? (asideVisible ? 'down' : 'up') : (asideVisible ? 'menu-unfold' : 'menu-fold')"></i>
+          <i nz-icon nzType="car"></i>
+          <span class="aside-toggle-count">{{ vehicles.length }}</span>
+          <i nz-icon [nzType]="asideVisible ? 'menu-unfold' : 'menu-fold'"></i>
         </button>
       </div>
     </div>
@@ -99,46 +139,16 @@
 
   <div class="monitor-content">
     <section class="monitor-map-card" #$mapCard>
-      <header class="map-header">
-        <div class="map-title">
-          <h2>{{ layerTitle }}</h2>
-          @if (!floor && simEquipment) { <span>{{ simEquipment }}</span> }
-          <span>{{ onlineTotal }} {{ 'routes.device.monitor.dashboard.unitVehicle' | translate }}</span>
-          <app-attention [fleet]="attentionFleet" [locate]="findVehicle" />
-        </div>
-        <ul class="map-legend" tabindex="0" [attr.aria-label]="'routes.device.monitor.state' | translate">
-          <li *ngFor="let item of legendItems; trackBy: trackByKey" [class.empty-state]="!item.count">
+      <div class="map-hud-top">
+        <app-monitor-capacity class="hud-widget hud-left" [summary]="capacity.summary()" [tier]="capacityTier" (refresh)="refreshCapacity()" />
+        <ul class="hud-widget hud-state-pill" tabindex="0" [attr.aria-label]="'routes.device.monitor.state' | translate">
+          <li *ngFor="let item of legendItems; trackBy: trackByKey" [class.has-count]="item.count > 0" [class.empty-state]="!item.count">
             <span class="legend-dot" [style.color]="'var(--state-' + item.key + ')'"></span>
             <span>{{ item.name | translate }}</span>
             <b>{{ item.count }}</b>
           </li>
         </ul>
-        @if (floor) {
-          <button nz-button (click)="rotateFloor()">
-            <i nz-icon nzType="swap"></i>
-            {{ (floorTall ? 'routes.device.monitor.floor.wide' : 'routes.device.monitor.floor.original') | translate }}
-          </button>
-          <button nz-button [nzType]="floorOpen ? 'primary' : 'default'" [attr.aria-expanded]="floorOpen" (click)="toggleAsideVisible()">
-            <i nz-icon nzType="car"></i>
-            {{ 'routes.device.monitor.floor.fleet' | translate }} {{ floorFleet.length }}
-            <i nz-icon [nzType]="floorOpen ? 'down' : 'up'"></i>
-          </button>
-        }
-        <button
-          nz-button
-          nzSize="small"
-          class="map-fullscreen-btn"
-          *ngIf="has3D"
-          [nz-tooltip]="(isMapFullscreen ? 'layouts.admin.fullscreen_exit' : 'routes.device.monitor.dashboard.fullscreen3d') | translate"
-          (click)="toggle3DFullscreen()">
-          <i nz-icon [nzType]="isMapFullscreen ? 'fullscreen-exit' : 'expand'"></i>
-          <span>3D</span>
-        </button>
-      </header>
-
-      <div class="map-insights">
-        <app-monitor-capacity [summary]="capacity.summary()" [tier]="capacityTier" (refresh)="refreshCapacity()" />
-        <app-daily-tasks class="monitor-daily" />
+        <app-daily-tasks class="hud-widget hud-right monitor-daily" />
       </div>
 
       <div class="monitor-canvas" [class.stashed]="!!floor" #$canvas></div>
@@ -149,22 +159,30 @@
           [selected]="device?.id" [pickMode]="pickMode" [start]="pickStart"
           (inspect)="inspectFloor($event)" (pickCell)="onCellPick($event)" (editCell)="editFloorCell($event)" />
       }
+
       <footer class="map-footer" *ngIf="!floor">
-        <app-monitor-map-key />
-        @if (layer?.items?.length > 1 && layer?.items?.length <= 4) {
-          <div class="spread-switch" role="group">
-            <button type="button" [class.active]="spread" [attr.aria-pressed]="spread" (click)="setSpread(true)">{{ 'routes.device.monitor.floor.spread' | translate }}</button>
-            <button type="button" [class.active]="!spread" [attr.aria-pressed]="!spread" (click)="setSpread(false)">{{ 'routes.device.monitor.floor.stack' | translate }}</button>
-          </div>
-        }
-        <button type="button" class="view-reset" (click)="resetView()">{{ 'routes.device.monitor.floor.reset' | translate }}</button>
-        <span class="view-hint">{{ 'routes.device.monitor.floor.viewHint' | translate }}</span>
+        <div class="dock-island dock-legend">
+          <app-monitor-map-key />
+        </div>
+        <div class="dock-island dock-controls">
+          @if (layer?.items?.length > 1 && layer?.items?.length <= 4) {
+            <div class="spread-switch" role="group">
+              <button type="button" [class.active]="spread" [attr.aria-pressed]="spread" (click)="setSpread(true)">{{ 'routes.device.monitor.floor.spread' | translate }}</button>
+              <button type="button" [class.active]="!spread" [attr.aria-pressed]="!spread" (click)="setSpread(false)">{{ 'routes.device.monitor.floor.stack' | translate }}</button>
+            </div>
+          }
+          <button type="button" class="view-reset" (click)="resetView()">{{ 'routes.device.monitor.floor.reset' | translate }}</button>
+          <span class="view-hint">{{ 'routes.device.monitor.floor.viewHint' | translate }}</span>
+        </div>
       </footer>
     </section>
 
-    <aside class="monitor-aside" *ngIf="asideVisible" [class.aside-floating]="!floor && !asidePinned">
-      <div class="aside-bar" *ngIf="!floor">
-        <span class="aside-bar-title">{{ 'routes.device.monitor.dashboard.asideTitle' | translate }}</span>
+    <aside class="monitor-aside" *ngIf="asideVisible" [class.aside-floating]="!asidePinned">
+      <div class="aside-bar">
+        <span class="aside-bar-title">
+          {{ (floor ? 'routes.device.monitor.floor.fleet' : 'routes.device.monitor.dashboard.asideTitle') | translate }}
+          <small>{{ vehicles.length }} {{ 'routes.device.monitor.dashboard.unitVehicle' | translate }}</small>
+        </span>
         <div class="aside-bar-actions">
           <button
             nz-button
@@ -380,9 +398,55 @@
             <b>{{ vehicleBatteryText(device?.id) }}</b>
           </div>
           <div>
-            <span>{{ 'routes.device.vehicle.vehicles.taskNo' | translate }}</span>
-            <b>{{ device?.data?.instruction || '--' }}</b>
+            <span>{{ vehicleTask ? '当前大任务' : '指令序号' }}</span>
+            <b>{{ vehicleTask?.taskLabel || device?.data?.instruction || '--' }}</b>
           </div>
+        </div>
+
+        <div class="vehicle-task-box" [attr.data-tone]="vehicleTask?.tone || 'idle'">
+          <div class="vtask-head">
+            <span class="vtask-caption">
+              @if (vehicleTask) {
+                大任务 · {{ vehicleTask.kindLabel }}
+              } @else {
+                当前大任务
+              }
+            </span>
+            @if (vehicleTask) {
+              <span class="vtask-status">{{ vehicleTask.statusLabel }}</span>
+              @if (canOpenFlow) {
+                <button type="button" class="vtask-link" (click)="openVehicleTaskFlow()">追踪 ↗</button>
+              }
+            } @else {
+              <span class="vtask-empty">{{ vehicleTaskLoading ? '读取中…' : '暂无执行中大任务' }}</span>
+            }
+          </div>
+
+          @if (vehicleTask; as task) {
+            <div class="vtask-route">
+              <div>
+                <span>起点</span>
+                <b>{{ task.startCell }}</b>
+              </div>
+              <span class="vtask-arrow">→</span>
+              <div>
+                <span>大任务终点</span>
+                <b class="vtask-end">{{ task.endCell }}</b>
+              </div>
+            </div>
+            @if (task.relativeTaskNo || task.barcode || device?.data?.instruction) {
+              <div class="vtask-meta">
+                @if (task.relativeTaskNo) { <span>业务单 #{{ task.relativeTaskNo }}</span> }
+                @if (task.barcode) { <span>托盘 {{ task.barcode }}</span> }
+                @if (device?.data?.instruction) { <span>指令序 {{ device.data.instruction }}</span> }
+              </div>
+            }
+            @if (task.blockerText) {
+              <div class="vtask-alert">{{ task.blockerText }}</div>
+            } @else if (task.etaText) {
+              <div class="vtask-eta">预计到达 {{ task.etaText }}</div>
+            }
+          }
         </div>
 
         <div class="deck-feedback" aria-label="穿梭板实时反馈">
@@ -431,6 +495,30 @@
           <button
             nz-button
             nzSize="small"
+            *ngIf="device?.data.enabled"
+            [disabled]="!!liftAction"
+            [nzLoading]="liftAction === 'PickUp'"
+            nz-tooltip
+            [nzTooltipTitle]="'vehicleController.pickUp' | translate"
+            (click)="manualLift('PickUp')">
+            <i nz-icon nzType="arrow-up"></i>
+            <span>{{ 'vehicleController.pickUpShort' | translate }}</span>
+          </button>
+          <button
+            nz-button
+            nzSize="small"
+            *ngIf="device?.data.enabled"
+            [disabled]="!!liftAction"
+            [nzLoading]="liftAction === 'DropOff'"
+            nz-tooltip
+            [nzTooltipTitle]="'vehicleController.dropOff' | translate"
+            (click)="manualLift('DropOff')">
+            <i nz-icon nzType="arrow-down"></i>
+            <span>{{ 'vehicleController.dropOffShort' | translate }}</span>
+          </button>
+          <button
+            nz-button
+            nzSize="small"
             *ngIf="canVehicleController && device?.data.enabled"
             (click)="openVehicleController()">
             <i nz-icon nzType="control"></i>
@@ -441,7 +529,7 @@
     </aside>
 
     <button
-      *ngIf="!asideVisible && !floor"
+      *ngIf="!asideVisible"
       type="button"
       class="aside-expand-tab"
       nz-tooltip
@@ -449,6 +537,7 @@
       [nzTooltipTitle]="'routes.device.monitor.dashboard.asideShow' | translate"
       (click)="toggleAsideVisible()">
       <i nz-icon nzType="caret-left" nzTheme="fill"></i>
+      <span class="expand-count">{{ vehicles.length }}</span>
     </button>
   </div>
 

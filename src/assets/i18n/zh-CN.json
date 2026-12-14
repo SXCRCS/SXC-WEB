@@ -74,7 +74,21 @@
     "sendSuccess": "移动指令已发送",
     "clickHint": "点击方向键选择目标位置",
     "statusEmpty": "空车",
-    "statusLoaded": "载货"
+    "statusLoaded": "载货",
+    "pickUp": "顶升取货",
+    "dropOff": "放下放货",
+    "pickUpShort": "取货",
+    "dropOffShort": "放货",
+    "pickUpConfirm": "确认向 {id} 号车下发原地顶升取货指令？",
+    "dropOffConfirm": "确认向 {id} 号车下发原地放下放货指令？",
+    "pickUpPending": "正在执行顶升取货，请等待车辆完成…",
+    "dropOffPending": "正在执行放下放货，请等待车辆完成…",
+    "pickUpSuccess": "原地顶升取货已完成",
+    "dropOffSuccess": "原地放下放货已完成",
+    "pickUpRejected": "内核拒绝顶升取货",
+    "dropOffRejected": "内核拒绝放下放货",
+    "actionTimeout": "等待确认超时。指令可能已下发到车，请先核对托板状态，勿重复提交。",
+    "actionUnknown": "未能确认执行结果。请先核对车辆托板状态，勿重复提交。"
   },
   "shared": {
     "notification": {
@@ -256,7 +270,7 @@
         "completed": "已完成",
         "receipt": "结束状态 999"
       },
-      "kernelFlow": { "title": "内核任务流" },
+      "kernelFlow": { "title": "任务追踪" },
       "legacyDiagnostics": "旧版诊断",
       "alarms": {
         "title": "报警记录",

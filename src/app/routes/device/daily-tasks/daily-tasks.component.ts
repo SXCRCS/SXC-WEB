@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { firstValueFrom, from, timeout } from 'rxjs';
 import { HttpService } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
@@ -24,9 +24,30 @@ export class DailyTasksComponent implements OnInit, OnDestroy {
   failed = false;
   selected = '';
   today = '';
+  expanded = false;
   private timer?: ReturnType<typeof setTimeout>;
   private run = 0;
   private readonly host = inject(ElementRef<HTMLElement>);
+
+  toggle(): void {
+    this.expanded = !this.expanded;
+  }
+
+  @HostListener('document:pointerdown', ['$event'])
+  onOutsidePointer(e: PointerEvent): void {
+    if (this.expanded && !this.host.nativeElement.contains(e.target as Node)) {
+      this.expanded = false;
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    this.expanded = false;
+  }
+
+  get shortDate(): string {
+    return this.selected ? this.selected.slice(5).replace('-', '/') : '';
+  }
 
   private schedule(): void {
     this.timer = setTimeout(() => {

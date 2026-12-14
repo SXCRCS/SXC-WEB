@@ -74,7 +74,21 @@
     "sendSuccess": "Move command sent",
     "clickHint": "Click a direction button to select target",
     "statusEmpty": "Empty",
-    "statusLoaded": "Loaded"
+    "statusLoaded": "Loaded",
+    "pickUp": "Lift (Pick Up)",
+    "dropOff": "Lower (Drop Off)",
+    "pickUpShort": "Pick Up",
+    "dropOffShort": "Drop Off",
+    "pickUpConfirm": "Send an in-place lift (pick-up) command to vehicle {id}?",
+    "dropOffConfirm": "Send an in-place lower (drop-off) command to vehicle {id}?",
+    "pickUpPending": "Executing lift (pick-up), waiting for completion...",
+    "dropOffPending": "Executing lower (drop-off), waiting for completion...",
+    "pickUpSuccess": "In-place lift (pick-up) completed",
+    "dropOffSuccess": "In-place lower (drop-off) completed",
+    "pickUpRejected": "Kernel rejected lift (pick-up)",
+    "dropOffRejected": "Kernel rejected lower (drop-off)",
+    "actionTimeout": "Confirmation timed out. The command may already be sent. Check pallet status before retrying.",
+    "actionUnknown": "Unable to confirm result. Check pallet status before retrying."
   },
   "shared": {
     "notification": {
@@ -256,7 +270,7 @@
         "completed": "Completed",
         "receipt": "Status 999"
       },
-      "kernelFlow": { "title": "Kernel task flow" },
+      "kernelFlow": { "title": "Task Tracking" },
       "legacyDiagnostics": "Legacy diagnostics",
       "alarms": {
         "title": "Alarm records",
