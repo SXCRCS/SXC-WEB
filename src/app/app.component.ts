@@ -15,7 +15,7 @@ import { ThemeService } from '@app/core/services/theme.service';
 export class AppComponent {
 
   constructor(
-    private _i18nService: I18nService,
+    _i18nService: I18nService, // 启动时实例化以初始化默认语言
     private _mediaService: MediaService,
     private _themeService: ThemeService
   ) {

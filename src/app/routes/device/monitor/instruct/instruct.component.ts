@@ -109,25 +109,20 @@ export class MonitorInstructComponent implements OnInit {
 
 
   public _hideFieldRules = {
-    elevator: ['forward', 'status'], // elevator类型：隐藏forward和status（step对应status字段）
-    rgv:[],//z
-    conveyor:['original','destination','status'],
+    elevator: ['forward', 'status'], // elevator 类型：隐藏 forward 和 status（step 对应 status 字段）
+    rgv: [],
+    conveyor: ['original', 'destination', 'status']
   };
-
 
   public isFieldShow(fieldName: string): boolean {
     const currentTypeValue = this.form.controls.type.value;
-    if (!currentTypeValue) return true; 
-    const typeGroup = currentTypeValue.split('.')[0]; 
-    const hiddenFields = this._hideFieldRules[typeGroup] || []; 
-    return !hiddenFields.includes(fieldName); 
+    if (!currentTypeValue) return true;
+    const typeGroup = currentTypeValue.split('.')[0];
+    const hiddenFields = this._hideFieldRules[typeGroup] || [];
+    return !hiddenFields.includes(fieldName);
   }
 
-
-
   public save = async () => {
-    console.log("表单值:", this.form.value);
-    console.log(this.form.controls.type.value.split('.')[1])
     const res = await (this.form.controls.type.value.split('.')[0] === 'rgv' ?
       this._httpService.post('rmstask', {
         id: 0,

@@ -7,7 +7,7 @@ button{cursor:pointer;display:inline-flex;align-items:center;justify-content:cen
 button:not(:disabled):hover{background:var(--app-primary-bg);color:var(--app-link);border-color:var(--app-primary-border)}
 button:disabled{cursor:not-allowed;opacity:.57}
 :focus-visible{outline:2px solid var(--app-link);outline-offset:-2px}
-.attention-trigger{color:var(--accent);background:var(--app-primary-bg);padding:3px 9px;border-color:var(--app-primary-border);font-size:13px;min-height:29px;font-weight:600}
+.attention-trigger{color:var(--accent);background:var(--app-primary-bg);padding:2px 8px;border-color:var(--app-primary-border);font-size:12px;min-height:24px;height:24px;font-weight:600}
 dialog{position:fixed;inset:0 0 0 auto;padding:0;margin:auto 0 auto auto;color:var(--app-text);border:0;border-radius:17px 0 0 17px;background:var(--card);width:min(700px,100vw);height:100dvh;max-width:100vw;max-height:100dvh;box-shadow:0 16px 64px #081c3826;font:14px/1.5 system-ui,"Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums;text-align:left;white-space:normal}
 dialog::backdrop{background:rgba(13,30,54,.27)}
 h2,h3,p{padding:0;margin:0}

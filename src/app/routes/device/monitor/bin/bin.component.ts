@@ -3,7 +3,6 @@ import { NzModalRef } from 'ng-zorro-antd/modal';
 import { DialogService } from '@app/core/services/dialog.service';
 import { HttpService } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
-import { ToastService } from '@app/core/services/toast.service';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -24,7 +23,6 @@ export class MonitorBinComponent implements OnInit {
   constructor(
     private _httpService: HttpService,
     private _i18nService: I18nService,
-    private _toastService: ToastService,
     private _modalRef: NzModalRef,
     private _dialogs: DialogService,
     private _cd: ChangeDetectorRef

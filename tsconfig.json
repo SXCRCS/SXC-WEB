@@ -17,8 +17,7 @@
     "typeRoots": [
       "node_modules/@types"
     ],
-    "types" : [
-      "lodash",
+    "types": [
       "resize-observer-browser"
     ],
     "lib": [

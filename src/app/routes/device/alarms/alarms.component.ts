@@ -91,7 +91,7 @@ export class AlarmsComponent implements OnInit, OnDestroy {
     });
     if (!this.links.bind(['alarm'],this.destroy,t=>{
       this.request?.unsubscribe();
-      this.analysis=false;this.source='current';this.target=t.id;this.rows=[];this.levels=[];this.updated='';this.truncated=false;
+      this.analysis=false;this.source='current';this.target=t.id||'';this.rows=[];this.levels=[];this.updated='';this.truncated=false;
       this.reset();this.refresh();
     })) this.refresh();
   }

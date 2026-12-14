@@ -12,11 +12,8 @@ import { DialogPromptComponent } from './components/dialog-prompt/dialog-prompt.
 import { TableColumnPatternComponent } from './components/table-column-pattern/table-column-pattern.component';
 import { TableRowSelectionComponent } from './components/table-row-selection/table-row-selection.component';
 import { CleaveDirective } from './directives/cleave.directive';
-import { EchartsDirective } from './directives/echarts.directive';
 import { FocusDirective } from './directives/focus.directive';
-import { KeyboardlessDirective } from './directives/keyboardless.directive';
 import { LoadingDirective } from './directives/loading.directive';
-import { RenderDirective } from './directives/render.directive';
 import { ScrollspyDirective } from './directives/scrollspy.directive';
 import { FieldPipe } from './pipes/field.pipe';
 import { FindPipe } from './pipes/find.pipe';
@@ -39,11 +36,8 @@ const COMPONENTS = [
 ];
 const DIRECTIVES = [
   CleaveDirective,
-  EchartsDirective,
   FocusDirective,
-  KeyboardlessDirective,
   LoadingDirective,
-  RenderDirective,
   ScrollspyDirective
 ];
 const PIPES = [
