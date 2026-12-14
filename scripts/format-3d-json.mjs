@@ -3,17 +3,20 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const filePath = path.join(__dirname, '../src/assets/settings/3d.json');
+const filePath = process.argv[2]
+  ? path.resolve(process.argv[2])
+  : path.join(__dirname, '../src/assets/settings/3d.json');
 
 function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
+function isNumericTuple(v) {
+  return Array.isArray(v) && v.length > 0 && v.every((n) => typeof n === 'number');
+}
+
 function stringifyInline(value) {
   if (Array.isArray(value)) {
-    if (value.every((v) => typeof v === 'number')) {
-      return `[${value.join(', ')}]`;
-    }
     return `[${value.map(stringifyInline).join(', ')}]`;
   }
   if (isPlainObject(value)) {
@@ -25,15 +28,18 @@ function stringifyInline(value) {
 
 function formatValue(value, indent, key) {
   if (Array.isArray(value)) {
-    const allNumbers = value.every((v) => typeof v === 'number');
-    if (allNumbers) {
+    if (value.length === 0) return '[]';
+    if (isNumericTuple(value)) {
       return `[${value.join(', ')}]`;
     }
-    if (key === 'device' && value.every((item) => isPlainObject(item))) {
+    if (key === 'charging' && value.every((layer) => Array.isArray(layer) && layer.every(isNumericTuple))) {
+      const inner = value.map((layer) => `${' '.repeat(indent + 2)}${stringifyInline(layer)}`).join(',\n');
+      return `[\n${inner}\n${' '.repeat(indent)}]`;
+    }
+    if ((key === 'device' || key === 'infra') && value.every((item) => isPlainObject(item))) {
       const inner = value.map((item) => `${' '.repeat(indent + 2)}${stringifyInline(item)}`).join(',\n');
       return `[\n${inner}\n${' '.repeat(indent)}]`;
     }
-    if (value.length === 0) return '[]';
     const inner = value
       .map((item) => `${' '.repeat(indent + 2)}${formatValue(item, indent + 2)}`)
       .join(',\n');

@@ -58,8 +58,8 @@ export class FloorWindow {
   project(size: PlanSize, zoom: number, dx: number, dy: number, detail: PlanDetail, loaded: Set<string>): void {
     const { cx, cy, scale } = planProjection(this.map, size);
     const ratio = scale * zoom;
-    // 使用宿主的外框（含 SVG 内边留白），避免放大时边缘出现空白。
-    const halfW = size.width / 2 + 12, halfH = size.height / 2 + 6;
+    // 使用宿主的外框（含上下悬浮 HUD/Dock 留白），避免放大时边缘出现空白。
+    const halfW = size.width / 2 + 16, halfH = size.height / 2 + 56;
     const left = Math.max(0, Math.floor((cx + (-halfW - dx) / ratio) / pitch) - 1);
     const right = Math.min(this.across, Math.ceil((cx + (halfW - dx) / ratio) / pitch) + 1);
     const top = Math.max(0, Math.floor((cy + (-halfH - dy) / ratio) / pitch) - 1);

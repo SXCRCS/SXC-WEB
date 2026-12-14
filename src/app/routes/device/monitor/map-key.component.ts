@@ -11,9 +11,9 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
     }
   `,
   styles: [`
-    :host { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; color: var(--app-text-2); font-size: 12px; }
+    :host { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 11px; color: var(--app-text-2); font-size: 12px; }
     span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-    i { width: 13px; height: 13px; border: 1px solid; border-radius: 3px; }
+    i { width: 12px; height: 12px; border: 1px solid; border-radius: 3px; }
   `]
 })
 export class MapKeyComponent {

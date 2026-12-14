@@ -1,0 +1,318 @@
+import { BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { TRANSFER_TOP } from './machine-model';
+
+export interface ScultaConveyorParts {
+  bed: BufferGeometry;
+  indicator: BufferGeometry;
+  radius: number;
+}
+
+export interface ScultaLiftParts {
+  guides: BufferGeometry;
+  crown: BufferGeometry;
+  indicator: BufferGeometry;
+  car: BufferGeometry;
+  transferLamp: BufferGeometry;
+  station: (layer: number, includePlc: boolean) => BufferGeometry;
+}
+
+const CONVEYOR_URL = 'assets/models/conveyor-line.glb';
+const LIFTER_URL = 'assets/models/vertical-lifter-kit.glb';
+const FLOOR_Y = -1.30;
+const SCULTA_TRANSFER_Y = 0.850;
+const SY_MACHINE = (TRANSFER_TOP - FLOOR_Y) / SCULTA_TRANSFER_Y; // 2.42 / 0.85 ≈ 2.847
+
+// Overhead scanner bridge nodes omitted in warehouse runtime so tall cargo boxes never clip.
+const CONVEYOR_SKIP = new Set([
+  'portal_arch', 'portal_spine', 'portal_led_f', 'portal_led_b', 'scanner_pod', 'scanner_lens'
+]);
+
+const loaderCache = new Map<string, Promise<Object3D>>();
+
+function loadGlbRoot(url: string): Promise<Object3D> {
+  let promise = loaderCache.get(url);
+  if (!promise) {
+    promise = new Promise((resolve, reject) => {
+      new GLTFLoader().load(url, gltf => {
+        gltf.scene.updateMatrixWorld(true);
+        resolve(gltf.scene);
+      }, undefined, err => {
+        loaderCache.delete(url);
+        reject(err);
+      });
+    });
+    loaderCache.set(url, promise);
+  }
+  return promise;
+}
+
+class BakedBatch {
+  private readonly pos: number[] = [];
+  private readonly col: number[] = [];
+  private readonly idx: number[] = [];
+
+  append(
+    src: BufferGeometry,
+    matrix: Matrix4,
+    normalMatrix: Matrix3,
+    baseColor: Color,
+    metallic: number,
+    unlit: boolean,
+    lightDir: Vector3,
+    dark: boolean
+  ): void {
+    const posAttr = src.getAttribute('position');
+    if (!posAttr) return;
+    let normAttr = src.getAttribute('normal');
+    if (!normAttr) {
+      src.computeVertexNormals();
+      normAttr = src.getAttribute('normal');
+    }
+
+    const start = this.pos.length / 3;
+    const v = new Vector3();
+    const n = new Vector3();
+
+    for (let i = 0; i < posAttr.count; i++) {
+      v.fromBufferAttribute(posAttr, i).applyMatrix4(matrix);
+      this.pos.push(v.x, v.y, v.z);
+
+      if (unlit) {
+        this.col.push(baseColor.r, baseColor.g, baseColor.b);
+        continue;
+      }
+
+      n.fromBufferAttribute(normAttr, i).applyMatrix3(normalMatrix).normalize();
+      const key = Math.max(0, n.dot(lightDir));
+      const up = Math.max(0, n.y);
+      const ambient = dark ? 0.56 : 0.64;
+      const diffuse = 0.34 * key + 0.14 * up;
+      const spec = metallic > 0.35 ? (0.14 + 0.18 * metallic) * Math.pow(key, 6) : 0;
+      const shade = Math.min(1.18, ambient + diffuse);
+      const lift = dark ? 0.045 : 0.025;
+      this.col.push(
+        Math.min(1, baseColor.r * shade + spec * 0.92 + lift * up),
+        Math.min(1, baseColor.g * shade + spec * 0.97 + lift * up * 1.15),
+        Math.min(1, baseColor.b * shade + spec * 1.05 + lift * up * 1.35)
+      );
+    }
+
+    const index = src.index;
+    if (index) {
+      for (let i = 0; i < index.count; i++) this.idx.push(start + index.getX(i));
+    } else {
+      for (let i = 0; i < posAttr.count; i++) this.idx.push(start + i);
+    }
+  }
+
+  /** Append a small axis-aligned solid block (for crisp engraved floor digits on lift stations). */
+  appendBox(
+    cx: number, cy: number, cz: number,
+    sx: number, sy: number, sz: number,
+    color: Color, unlit: boolean, lightDir: Vector3, dark: boolean
+  ): void {
+    const m = new Matrix4().makeTranslation(cx, cy, cz).multiply(new Matrix4().makeScale(sx, sy, sz));
+    const nm = new Matrix3().getNormalMatrix(m);
+    this.append(UNIT_BOX, m, nm, color, 0.2, unlit, lightDir, dark);
+  }
+
+  build(): BufferGeometry {
+    const geom = new BufferGeometry();
+    geom.setAttribute('position', new Float32BufferAttribute(this.pos, 3));
+    geom.setAttribute('color', new Float32BufferAttribute(this.col, 3));
+    if (this.idx.length) geom.setIndex(this.idx);
+    geom.computeBoundingSphere();
+    return geom;
+  }
+}
+
+const UNIT_BOX = new BoxGeometry(1, 1, 1);
+
+function materialVisual(mat: MeshStandardMaterial | undefined, dark: boolean): { color: Color; metallic: number; unlit: boolean } {
+  const name = mat?.name || '';
+  if (name === 'led_cyan' || name === 'crown_indicator' || name === 'car_transfer_lamp') {
+    return { color: new Color(dark ? '#18f5ff' : '#00d2ff'), metallic: 0, unlit: true };
+  }
+  if (name === 'tinted_glass') {
+    return { color: new Color(dark ? '#1a324d' : '#355675'), metallic: 0.45, unlit: false };
+  }
+  const color = new Color().copy(mat?.color ?? new Color(1, 1, 1)).convertLinearToSRGB();
+  const metallic = typeof mat?.metalness === 'number' ? mat.metalness : 0.4;
+  return { color, metallic, unlit: false };
+}
+
+function appendSubtree(
+  node: Object3D | null | undefined,
+  fit: Matrix4,
+  lightDir: Vector3,
+  dark: boolean,
+  route: (mesh: Mesh, matName: string) => { batch: BakedBatch; overrideWhite?: boolean } | null
+): void {
+  if (!node) return;
+  const world = new Matrix4();
+  const normalMat = new Matrix3();
+  const white = new Color(1, 1, 1);
+
+  node.traverse(obj => {
+    const mesh = obj as Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+    const mat = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as MeshStandardMaterial | undefined;
+    const matName = mat?.name || '';
+    const target = route(mesh, matName);
+    if (!target) return;
+
+    world.multiplyMatrices(fit, mesh.matrixWorld);
+    normalMat.getNormalMatrix(world);
+
+    if (target.overrideWhite) {
+      target.batch.append(mesh.geometry, world, normalMat, white, 0, true, lightDir, dark);
+    } else {
+      const vis = materialVisual(mat, dark);
+      target.batch.append(mesh.geometry, world, normalMat, vis.color, vis.metallic, vis.unlit, lightDir, dark);
+    }
+  });
+}
+
+/**
+ * Loads the Sculta smart roller conveyor GLB and maps it into Plan3D local equipment coordinates:
+ * X = w, Z = d (+Z toward transfer port), feet at Y = -1.30, roller crown at Y = TRANSFER_TOP (1.12).
+ */
+export async function loadScultaConveyor(
+  w: number,
+  d: number,
+  light: Vector3,
+  dark: boolean
+): Promise<ScultaConveyorParts> {
+  const root = await loadGlbRoot(CONVEYOR_URL);
+  const sx = w / 1.42;
+  const sz = d / 2.80;
+  const sy = SY_MACHINE;
+
+  // Sculta +Y (docking portal end) maps to -Z in glTF; rotate 180 deg around Y so +Z points to transfer port.
+  const fit = new Matrix4()
+    .makeTranslation(0, FLOOR_Y, 0)
+    .multiply(new Matrix4().makeScale(sx, sy, sz))
+    .multiply(new Matrix4().makeRotationY(Math.PI));
+
+  const lightDir = new Vector3(light.x, 1.35, light.z).normalize();
+  const bed = new BakedBatch();
+  const indicator = new BakedBatch();
+
+  appendSubtree(root, fit, lightDir, dark, (mesh, matName) => {
+    if (CONVEYOR_SKIP.has(mesh.name)) return null;
+    if (matName === 'led_cyan') {
+      return { batch: indicator, overrideWhite: true };
+    }
+    return { batch: bed };
+  });
+
+  return {
+    bed: bed.build(),
+    indicator: indicator.build(),
+    radius: 0.038 * sy
+  };
+}
+
+/**
+ * Loads the modular Sculta 3-level vertical lifter kit GLB and returns dynamic sub-assemblies
+ * matching MonitorPlan3D._buildLift (supports arbitrary floor counts, spread mode, solo mode, and live carriage lift).
+ */
+export async function loadScultaLift(
+  w: number,
+  d: number,
+  light: Vector3,
+  dark: boolean
+): Promise<ScultaLiftParts> {
+  const root = await loadGlbRoot(LIFTER_URL);
+  const sx = w / 1.86;
+  const sz = d / 1.64;
+  const sy = SY_MACHINE;
+  const lightDir = new Vector3(light.x, 1.35, light.z).normalize();
+
+  const findGroup = (name: string): Object3D | undefined => root.getObjectByName(name);
+
+  // 1. Guides (normalized Y in [0, 1], dynamically scaled by guides.scale.y in Plan3D)
+  const guidesFit = new Matrix4().makeScale(sx, 1, sz);
+  const guidesBatch = new BakedBatch();
+  appendSubtree(findGroup('kit_guides'), guidesFit, lightDir, dark, () => ({ batch: guidesBatch }));
+
+  // 2. Overhead hoist crown (placed at this._y(high) + head)
+  const crownFit = new Matrix4().makeScale(sx, sy * 1.12, sz);
+  const crownBatch = new BakedBatch();
+  const indicatorBatch = new BakedBatch();
+  appendSubtree(findGroup('kit_crown'), crownFit, lightDir, dark, (_mesh, matName) => {
+    if (matName === 'crown_indicator') return { batch: indicatorBatch, overrideWhite: true };
+    return { batch: crownBatch };
+  });
+
+  // 3. High-speed lifting carriage (roller crown top at exact TRANSFER_TOP = 1.12)
+  const carFit = new Matrix4().makeTranslation(0, FLOOR_Y, 0).multiply(new Matrix4().makeScale(sx, sy, sz));
+  const carBatch = new BakedBatch();
+  const lampBatch = new BakedBatch();
+  appendSubtree(findGroup('kit_car'), carFit, lightDir, dark, (_mesh, matName) => {
+    if (matName === 'car_transfer_lamp') return { batch: lampBatch, overrideWhite: true };
+    return { batch: carBatch };
+  });
+
+  // 4. Per-floor station factory (floor 1 optionally attaches the ground-level Edge-PLC cabinet + glowing 7-seg floor digits)
+  const stationFit = new Matrix4().makeTranslation(0, FLOOR_Y, 0).multiply(new Matrix4().makeScale(sx, sy, sz));
+  const digits = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'];
+  const plaqueDark = new Color('#141b26');
+  const plaqueAmber = new Color('#ffad1f');
+  const digitCyan = new Color(dark ? '#18f5ff' : '#00dcff');
+
+  const stationCache = new Map<string, BufferGeometry>();
+  const station = (layer: number, includePlc: boolean): BufferGeometry => {
+    const key = `${layer}:${includePlc ? 1 : 0}`;
+    const cached = stationCache.get(key);
+    if (cached) return cached;
+    const batch = new BakedBatch();
+    appendSubtree(findGroup('kit_station'), stationFit, lightDir, dark, () => ({ batch }));
+    if (includePlc) {
+      appendSubtree(findGroup('kit_plc'), stationFit, lightDir, dark, () => ({ batch }));
+    }
+    // Crisp glowing cyan 7-segment floor level plaque ("01", "02", "03"...) on both outer flanks
+    const text = String(layer).padStart(2, '0');
+    const yMid = 2.45;
+    const zMid = -0.22 * d;
+    for (const s of [-1, 1]) {
+      const x = s * (0.495 * w);
+      batch.appendBox(x, yMid, zMid, 0.14, 1.55, 2.35, plaqueDark, false, lightDir, dark);
+      batch.appendBox(x + s * 0.075, yMid, zMid + s * 1.02, 0.06, 1.48, 0.16, plaqueAmber, true, lightDir, dark);
+      for (let i = 0; i < text.length; i++) {
+        const segs = digits[Number(text[i])] || '';
+        const stroke = (ch: string, a: number, b: number, vertical = false) => {
+          if (!segs.includes(ch)) return;
+          batch.appendBox(
+            x + s * 0.085,
+            yMid + b,
+            zMid - s * ((i - 0.5) * 0.88 + a + 0.08),
+            0.05,
+            vertical ? 0.44 : 0.11,
+            vertical ? 0.11 : 0.52,
+            digitCyan,
+            true,
+            lightDir,
+            dark
+          );
+        };
+        stroke('a', 0, 0.50); stroke('g', 0, 0); stroke('d', 0, -0.50);
+        stroke('b', 0.26, 0.25, true); stroke('c', 0.26, -0.25, true);
+        stroke('f', -0.26, 0.25, true); stroke('e', -0.26, -0.25, true);
+      }
+    }
+    const built = batch.build();
+    stationCache.set(key, built);
+    return built;
+  };
+
+  return {
+    guides: guidesBatch.build(),
+    crown: crownBatch.build(),
+    indicator: indicatorBatch.build(),
+    car: carBatch.build(),
+    transferLamp: lampBatch.build(),
+    station
+  };
+}

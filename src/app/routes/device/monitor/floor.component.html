@@ -18,21 +18,36 @@
       <linearGradient id="steel" x2="1" y2="0">
         <stop stop-color="var(--map-roller)"/><stop offset=".45" stop-color="var(--map-roller-light)"/><stop offset="1" stop-color="var(--map-roller)"/>
       </linearGradient>
-      <!-- 四向车：与 monitor.plan3d.ts 的 _carShape 同一台车的俯视，改一处要同步另一处。车壳和货箱边框取 currentColor -->
+      <linearGradient id="shuttle-plate" x1="0" y1="0" x2="0" y2="1">
+        <stop stop-color="#dfe8f2"/><stop offset="1" stop-color="#a8b8ca"/>
+      </linearGradient>
+      <!-- 四向车 V2.1：主体大面积保留高辨识度状态色（currentColor），兼顾切角装甲、双顶升条、四边齐平激光雷达与高对比车号 -->
       <g id="shuttle">
-        <path d="M3 8.36h34v5.6H3ZM3 26.04h34v5.6H3ZM8.36 3h5.6v34h-5.6ZM26.04 3h5.6v34h-5.6Z" fill="var(--map-car-dark)"/>
-        <rect x="4.2" y="4.2" width="31.6" height="31.6" rx="5" fill="var(--map-car-edge)"/>
-        <rect x="4.55" y="4.55" width="30.9" height="30.9" rx="4.7" fill="var(--map-car-dark)"/>
-        <rect x="5.2" y="5.2" width="29.6" height="29.6" rx="5" fill="currentColor"/>
-        <rect x="8" y="14" width="24" height="12" rx="2.5" fill="var(--map-car)"/>
-        <path d="M6.5 16h1.8v8H6.5ZM31.7 16h1.8v8H31.7ZM16 6.5h8v1.8H16ZM16 31.7h8v1.8H16Z" fill="var(--map-car-dark)"/>
-        <g fill="var(--map-car-dark)" stroke="var(--map-car-edge)" stroke-width=".35">
-          <rect x="10.4" y="10.4" width="19.2" height="3.7" rx="1.1"/>
-          <rect x="10.4" y="25.9" width="19.2" height="3.7" rx="1.1"/>
+        <!-- 1. 紧凑切角暗钛底盘细边 -->
+        <polygon points="4.8,2 35.2,2 38,4.8 38,35.2 35.2,38 4.8,38 2,35.2 2,4.8" fill="var(--map-car-dark)"/>
+        <!-- 2. 四角琥珀防撞护角 -->
+        <path d="M2.5 5.3L5.3 2.5 M34.7 2.5L37.5 5.3 M37.5 34.7L34.7 37.5 M5.3 37.5L2.5 34.7" fill="none" stroke="#ffad1f" stroke-width="1.6" stroke-linecap="square"/>
+        <!-- 3. 大面积高亮状态色切角车壳（主体占满 3.3..36.7，保证状态一眼可辨） -->
+        <polygon points="5.7,3.3 34.3,3.3 36.7,5.7 36.7,34.3 34.3,36.7 5.7,36.7 3.3,34.3 3.3,5.7" fill="currentColor"/>
+        <!-- 4. 内折线金属高光倒角环（提升立体科技感且不压暗状态色） -->
+        <polygon points="6.6,4.8 33.4,4.8 35.2,6.6 35.2,33.4 33.4,35.2 6.6,35.2 4.8,33.4 4.8,6.6" fill="none" stroke="#ffffff" stroke-width=".9" opacity=".52"/>
+        <!-- 5. 四边齐平固态激光雷达细槽 + 发光光条 -->
+        <path d="M14.5 2.7h11v2H14.5ZM14.5 35.3h11v2H14.5ZM2.7 14.5h2v11h-2ZM35.3 14.5h2v11h-2Z" fill="var(--map-car-dark)"/>
+        <path fill="var(--shuttle-led, #18f5ff)" d="M16.2 3.3h7.6v.85h-7.6ZM16.2 35.85h7.6v.85h-7.6ZM3.3 16.2h.85v7.6h-.85ZM35.85 16.2h.85v7.6h-.85Z"/>
+        <!-- 6. 双精工顶升条（紧凑留白，不遮挡大面积状态色） -->
+        <g>
+          <rect x="8.6" y="7.5" width="22.8" height="3.8" rx="1.1" fill="var(--map-car-dark)" stroke="var(--map-car-line)" stroke-width=".55"/>
+          <rect x="8.6" y="28.7" width="22.8" height="3.8" rx="1.1" fill="var(--map-car-dark)" stroke="var(--map-car-line)" stroke-width=".55"/>
+          <path d="M10.8 9.4h18.4 M10.8 30.6h18.4" fill="none" stroke="var(--map-car-line)" stroke-width=".75" stroke-linecap="round" opacity=".75"/>
         </g>
+        <!-- 7. 中央高对比亮白车号板 + 两侧微光状态点 -->
+        <rect x="7.6" y="13.8" width="24.8" height="12.4" rx="2.2" fill="var(--map-car)" stroke="var(--map-car-dark)" stroke-width=".7"/>
+        <circle cx="10.2" cy="20" r="1.05" fill="var(--shuttle-led, #18f5ff)"/>
+        <circle cx="29.8" cy="20" r="1.05" fill="var(--shuttle-led, #18f5ff)"/>
       </g>
-      <pattern id="rollers" width="7" height="7" patternUnits="userSpaceOnUse">
-        <rect width="5.5" height="7" fill="url(#steel)"/>
+      <pattern id="rollers" width="6.5" height="6.5" patternUnits="userSpaceOnUse">
+        <rect width="4.6" height="6.5" fill="url(#steel)"/>
+        <rect x="4.6" width="1.9" height="6.5" fill="var(--map-conveyor-slot)" opacity=".65"/>
       </pattern>
     </defs>
     @if (detail === 'far') {
@@ -59,20 +74,37 @@
         <g class="cell" [class.track]="cell.track" [class.origin]="start === cell.id"
            [attr.transform]="'translate('+cell.x+' '+cell.y+')'" (click)="cellClick(cell,$event)">
           <title>{{ cell.id }} · {{ ('routes.device.monitor.floor.' + (cell.charging ? 'charger' : cell.track ? 'rail' : 'shelf')) | translate }}{{ loaded.has(cell.id) ? ' · ' + ('routes.device.monitor.floor.cellCargo' | translate) : '' }}</title>
-          <rect class="base" x="1.6" y="1.6" width="36.8" height="36.8" [attr.rx]="cell.track ? 3 : 7" />
+          <rect class="base" x="1.6" y="1.6" width="36.8" height="36.8" [attr.rx]="cell.track ? 1.8 : 2.2" />
           @if (cell.charging) {
-            <rect class="charger" x="3" y="3" width="34" height="34" rx="5" />
-            <path d="M22 6L11 22H19L17 34L29 17H21Z" fill="#fff"/>
+            @if (cell.rails) {
+              <path class="rail-casing" [attr.d]="cell.rails"/>
+              <path class="rail-crown" [attr.d]="cell.rails"/>
+            }
+            <rect class="charger" x="6.6" y="6.6" width="26.8" height="26.8" rx="2.4" />
+            <rect class="charger-inner" x="8.6" y="8.6" width="22.8" height="22.8" rx="1.6" />
+            <path d="M21.6 9.8L13.5 21.4H19.4L18 30.2L26.8 18.2H21Z" fill="#fff"/>
           } @else if (cell.track) {
-            <circle cx="20" cy="20" r="2.3" class="node" />
-          } @else if (loaded.has(cell.id)) {
-            <g [attr.transform]="detail === 'near' ? 'translate(4 -1) scale(.8)' : null">
-              <rect x="6" y="6" width="28" height="28" rx="4" class="goods"/>
-              <path d="M7 14H33M17 7V16H23V7" fill="none" stroke="#fff" opacity=".72" stroke-width="1.6"/>
-            </g>
+            @if (cell.rails) {
+              <path class="rail-casing" [attr.d]="cell.rails"/>
+              <path class="rail-crown" [attr.d]="cell.rails"/>
+            }
+            <circle cx="20" cy="20" r="4.0" class="node-ring" />
+            <circle cx="20" cy="20" r="2.0" class="node" />
+          } @else {
+            <!-- 镂空承重子轨框 + 四角精密限位块 + 货位区块外角立柱（与 3D 方案 B 1:1 统一） -->
+            <rect class="shelf-cradle" x="4.0" y="4.0" width="32.0" height="32.0" rx="1.6" />
+            <rect class="shelf-well" x="6.8" y="6.8" width="26.4" height="26.4" rx="1.2" />
+            <path class="shelf-lugs" d="M3.2 3.2h3.4v3.4h-3.4Z M33.4 3.2h3.4v3.4h-3.4Z M3.2 33.4h3.4v3.4h-3.4Z M33.4 33.4h3.4v3.4h-3.4Z"/>
+            @if (cell.posts) {
+              <path class="shelf-posts" [attr.d]="cell.posts"/>
+            }
+            @if (loaded.has(cell.id)) {
+              <rect x="7" y="7" width="26" height="26" rx="2.4" class="goods"/>
+              <path d="M8 14.5H32 M17.5 7.6V14.5H22.5V7.6" fill="none" stroke="var(--map-goods-tape, #f0d7b8)" opacity=".92" stroke-width="1.55"/>
+            }
           }
           @if (detail === 'near' && !cell.charging) {
-            <text class="cell-code" x="20" y="31">{{cell.id.slice(3)}}</text>
+            <text class="cell-code" [class.on-goods]="!cell.track && loaded.has(cell.id)" x="20" [attr.y]="cell.track ? 30.2 : loaded.has(cell.id) ? 25.5 : 20.6">{{cell.id.slice(3)}}</text>
           }
         </g>
       }
@@ -84,22 +116,56 @@
          (keydown.enter)="deviceClick(unit)" (click)="deviceClick(unit,$event)">
         <title>{{ ('routes.device.types.'+unit.kind+'.name') | translate }} {{ unit.id }} · {{ ('routes.device.monitor.states.'+(unit.data?.data?.enabled === false ? 'disabled' : unit.data?.data?.state || 'offline')) | translate }}</title>
         @if (detail === 'far') {
-          <rect x="2" y="2" [attr.width]="unit.width-4" [attr.height]="unit.height-4" rx="4"
-                [attr.fill]="unit.kind === 'elevator' ? 'var(--map-lift)' : frame(unit)"
-                [attr.stroke]="unit.kind === 'elevator' ? 'none' : frame(unit, true)"/>
+          <rect x="1.5" y="1.5" [attr.width]="unit.width-3" [attr.height]="unit.height-3" rx="2.8"
+                [attr.fill]="unit.kind === 'elevator' ? '#1c3354' : frame(unit)"
+                [attr.stroke]="unit.kind === 'elevator' ? 'var(--map-lift)' : frame(unit, true)" stroke-width="1.4"/>
           @if (unit.kind === 'elevator') {
-            <path d="M11 17L20 9L29 17M11 23L20 31L29 23" fill="none" stroke="var(--map-lift-mark)" stroke-width="4"/>
+            <rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1" fill="#ffad1f"/>
+            <rect [attr.x]="unit.width-8" y="2.5" width="5.5" height="5.5" rx="1" fill="#ffad1f"/>
+            <rect x="2.5" [attr.y]="unit.height-8" width="5.5" height="5.5" rx="1" fill="#ffad1f"/>
+            <rect [attr.x]="unit.width-8" [attr.y]="unit.height-8" width="5.5" height="5.5" rx="1" fill="#ffad1f"/>
+            <path [attr.d]="'M'+(unit.width/2-9)+' '+(unit.height/2-3)+'L'+(unit.width/2)+' '+(unit.height/2-11)+'L'+(unit.width/2+9)+' '+(unit.height/2-3)+' M'+(unit.width/2-9)+' '+(unit.height/2+3)+'L'+(unit.width/2)+' '+(unit.height/2+11)+'L'+(unit.width/2+9)+' '+(unit.height/2+3)"
+                  fill="none" stroke="var(--map-lift-mark)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+          } @else {
+            <rect x="5" y="6" [attr.width]="unit.width-10" [attr.height]="unit.height-12" rx="1.4" fill="var(--map-conveyor-slot)" opacity=".65"/>
+            <line x1="8" [attr.y1]="unit.height/2" [attr.x2]="unit.width-8" [attr.y2]="unit.height/2" stroke="#18f5ff" stroke-width="2.2" stroke-linecap="round"/>
           }
         } @else if (unit.kind === 'elevator') {
-          <rect x="1.5" y="1.5" width="37" height="37" rx="6" fill="var(--map-lift)" />
-          <rect x="6" y="5" width="28" height="30" rx="3" fill="var(--map-lift-well)"/>
-          <path d="M7 7V33 M33 7V33" stroke="var(--map-lift)" stroke-width="3" stroke-linecap="round"/>
-          <path d="M14 17L20 11L26 17M14 23L20 29L26 23" fill="none" stroke="var(--map-lift-mark)" stroke-width="2.8" stroke-linejoin="round"/>
+          <!-- 提升机 2D 科技俯视：自适应宽高，阳极蓝白顶冠、四角琥珀护帽、冰蓝光条、双直线导轨、滚筒轿厢底纹与双向指引箭头 -->
+          <rect x="1.2" y="1.2" [attr.width]="unit.width-2.4" [attr.height]="unit.height-2.4" rx="2.8" fill="#1b3150" stroke="#7ea8d8" stroke-width="1.3"/>
+          <rect x="5.6" y="5.0" [attr.width]="unit.width-11.2" [attr.height]="unit.height-10.0" rx="1.8" fill="var(--map-lift-well)"/>
+          <rect x="7.4" y="6.6" [attr.width]="unit.width-14.8" [attr.height]="unit.height-13.2" rx="1.2" fill="url(#rollers)" opacity=".45"/>
+          <line x1="6.0" y1="7" x2="6.0" [attr.y2]="unit.height-7" stroke="#c8dcf2" stroke-width="2.2" stroke-linecap="square"/>
+          <line [attr.x1]="unit.width-6.0" y1="7" [attr.x2]="unit.width-6.0" [attr.y2]="unit.height-7" stroke="#c8dcf2" stroke-width="2.2" stroke-linecap="square"/>
+          <line x1="10" y1="3.1" [attr.x2]="unit.width-10" y2="3.1" stroke="#18f5ff" stroke-width="1.8" stroke-linecap="round"/>
+          <line x1="10" [attr.y1]="unit.height-3.1" [attr.x2]="unit.width-10" [attr.y2]="unit.height-3.1" stroke="#18f5ff" stroke-width="1.8" stroke-linecap="round"/>
+          <rect x="1.8" y="1.8" width="5.8" height="5.8" rx="1.1" fill="#ffad1f"/>
+          <rect [attr.x]="unit.width-7.6" y="1.8" width="5.8" height="5.8" rx="1.1" fill="#ffad1f"/>
+          <rect x="1.8" [attr.y]="unit.height-7.6" width="5.8" height="5.8" rx="1.1" fill="#ffad1f"/>
+          <rect [attr.x]="unit.width-7.6" [attr.y]="unit.height-7.6" width="5.8" height="5.8" rx="1.1" fill="#ffad1f"/>
+          <path [attr.d]="'M'+(unit.width/2-6.5)+' '+(unit.height/2-3)+'L'+(unit.width/2)+' '+(unit.height/2-9.5)+'L'+(unit.width/2+6.5)+' '+(unit.height/2-3)+' M'+(unit.width/2-6.5)+' '+(unit.height/2+3)+'L'+(unit.width/2)+' '+(unit.height/2+9.5)+'L'+(unit.width/2+6.5)+' '+(unit.height/2+3)"
+                fill="none" stroke="var(--map-lift-mark)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
         } @else {
+          <!-- 输送线 2D 科技俯视：主题蓝+珠光白装甲侧梁、四角琥珀防撞护角、精工滚筒床、双侧冰蓝光轨与流向箭头 -->
+          @let cLen = map.original ? unit.height : unit.width;
+          @let cWid = map.original ? unit.width : unit.height;
           <g [attr.transform]="map.original ? 'translate('+unit.width+' 0) rotate(90)' : null">
-            <rect x="1.5" y="2" [attr.width]="(map.original ? unit.height : unit.width)-3" [attr.height]="(map.original ? unit.width : unit.height)-4" rx="4" [attr.fill]="frame(unit)" [attr.stroke]="frame(unit, true)"/>
-            <rect x="4" y="7" [attr.width]="(map.original ? unit.height : unit.width)-8" [attr.height]="(map.original ? unit.width : unit.height)-14" fill="var(--map-conveyor-slot)"/>
-            <rect x="5" y="8" [attr.width]="(map.original ? unit.height : unit.width)-10" [attr.height]="(map.original ? unit.width : unit.height)-16" fill="url(#rollers)" rx="2"/>
+            <rect x="1.2" y="1.6" [attr.width]="cLen-2.4" [attr.height]="cWid-3.2" rx="2.6" [attr.fill]="frame(unit)" [attr.stroke]="frame(unit, true)" stroke-width="1.2"/>
+            <rect x="6.5" y="2.6" [attr.width]="cLen-13" height="3.2" rx="1" fill="#eef5fc" opacity=".95"/>
+            <rect x="6.5" [attr.y]="cWid-5.8" [attr.width]="cLen-13" height="3.2" rx="1" fill="#eef5fc" opacity=".95"/>
+            <rect x="3.5" y="6.8" [attr.width]="cLen-7" [attr.height]="cWid-13.6" fill="var(--map-conveyor-slot)"/>
+            <rect x="4.8" y="8.0" [attr.width]="cLen-9.6" [attr.height]="cWid-16.0" fill="url(#rollers)" rx="1.5"/>
+            <!-- 两侧冰蓝发光导轨 -->
+            <line x1="9" y1="4.2" [attr.x2]="cLen-9" y2="4.2" stroke="#00d8ff" stroke-width="1.4" stroke-linecap="round"/>
+            <line x1="9" [attr.y1]="cWid-4.2" [attr.x2]="cLen-9" [attr.y2]="cWid-4.2" stroke="#00d8ff" stroke-width="1.4" stroke-linecap="round"/>
+            <!-- 滚筒床居中科技流向微箭 -->
+            <path [attr.d]="'M'+(cLen/2-9)+' '+(cWid/2-4)+'L'+(cLen/2-4)+' '+(cWid/2)+'L'+(cLen/2-9)+' '+(cWid/2+4)+' M'+(cLen/2+1)+' '+(cWid/2-4)+'L'+(cLen/2+6)+' '+(cWid/2)+'L'+(cLen/2+1)+' '+(cWid/2+4)"
+                  fill="none" stroke="#18f5ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".88"/>
+            <!-- 四角琥珀防撞块 -->
+            <rect x="1.6" y="1.8" width="5.2" height="4.8" rx="1" fill="#ffad1f"/>
+            <rect [attr.x]="cLen-6.8" y="1.8" width="5.2" height="4.8" rx="1" fill="#ffad1f"/>
+            <rect x="1.6" [attr.y]="cWid-6.6" width="5.2" height="4.8" rx="1" fill="#ffad1f"/>
+            <rect [attr.x]="cLen-6.8" [attr.y]="cWid-6.6" width="5.2" height="4.8" rx="1" fill="#ffad1f"/>
           </g>
         }
         @if (unit.data?.data?.loaded) {
@@ -128,15 +194,15 @@
     @for (car of vehicles; track car.id) {
       @let cargoText = (('routes.device.monitor.floor.' + (car.loaded ? 'vehicleCargo' : 'vehicleEmpty')) | translate)
         + (loaded.has(car.cell) ? ' · ' + ('routes.device.monitor.floor.cellCargo' | translate) : '');
-      <g class="car" [class.selected]="car.id === selected" [class.pass]="pickMode"
+      <g class="car" [class.selected]="car.id === selected" [class.pass]="pickMode" [class.muted]="car.state === 'disabled' || car.state === 'offline'" [class.error]="car.state === 'error'"
          [style.transform]="'translate('+car.x+'px,'+car.y+'px)'" [style.color]="'var(--state-'+car.state+', var(--state-offline))'" [attr.tabindex]="pickMode ? -1 : 0" role="button"
          [attr.aria-label]="car.id+' '+car.cell+' · '+cargoText" (click)="carClick(car.id)" (keydown.enter)="carClick(car.id,true)">
         <title>{{car.id}} · {{car.cell}} · {{ ('routes.device.monitor.states.'+car.state) | translate }} · {{cargoText}}</title>
-        <rect class="ring" x="1" y="1" width="38" height="38" rx="9"/>
+        <rect class="ring" x="1" y="1" width="38" height="38" rx="4.5"/>
         @if (detail === 'far') {
-          <rect class="beacon" x="4" y="4" width="32" height="32" rx="9" fill="currentColor" />
+          <rect class="beacon" x="4" y="4" width="32" height="32" rx="4.5" fill="currentColor" />
           @if (car.loaded) {
-            <rect x="10" y="10" width="20" height="20" rx="3" class="goods"/>
+            <rect x="10" y="10" width="20" height="20" rx="2.4" class="goods"/>
           }
           @if (car.state === 'error') {
             <path d="M20 10V21M20 28V29" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
@@ -144,17 +210,18 @@
             <text class="active-id" x="20" y="20.8" textLength="29" lengthAdjust="spacingAndGlyphs">{{car.id}}</text>
           }
         } @else {
-          @if (detail === 'near' && !['offline', 'disabled'].includes(car.state)) { <rect class="glow" x="0" y="0" width="40" height="40" rx="10"/> }
-          @if ((detail === 'near' && car.state === 'running') || car.state === 'error') { <rect class="pulse" x="2" y="2" width="36" height="36" rx="9"/> }
+          @if (detail === 'near' && !['offline', 'disabled'].includes(car.state)) { <rect class="glow" x="0.5" y="0.5" width="39" height="39" rx="5.5"/> }
+          @if ((detail === 'near' && car.state === 'running') || car.state === 'error') { <rect class="pulse" x="2" y="2" width="36" height="36" rx="4.5"/> }
           <use href="#shuttle"/>
-          @if (car.state === 'disabled') { <path d="M5.1 12h1.8v16H5.1ZM33.1 12h1.8v16H33.1ZM12 5.1h16v1.8H12ZM12 33.1h16v1.8H12Z" fill="var(--map-car-dark)"/> }
-          @if (car.loaded) {
-            <rect x="7.8" y="7.8" width="24.4" height="24.4" rx="1.5" class="goods"/>
-            <rect x="8.5" y="18.8" width="23" height="2.4" fill="#fff" opacity=".6"/>
-            <rect x="6.3" y="6.3" width="27.4" height="27.4" rx="2.8" fill="none" stroke="currentColor" stroke-width="3.6"/>
-            <rect x="8" y="14" width="24" height="12" rx="2.5" fill="var(--map-car-dark)"/>
+          @if (car.state === 'disabled') {
+            <path d="M4.2 12h1.9v16H4.2ZM33.9 12h1.9v16H33.9ZM12 4.2h16v1.9H12ZM12 33.9h16v1.9H12Z" fill="var(--map-car-dark)" opacity=".65"/>
           }
-          <text x="20" y="20.8" [class.on-box]="car.loaded" [attr.font-size]="font(car.id, car.loaded ? 11 : 14)">{{car.id}}</text>
+          @if (car.loaded) {
+            <rect x="8.5" y="8.5" width="23" height="23" rx="2.4" class="goods"/>
+            <path d="M9.5 12.2H30.5M17.8 8.8V12.2H22.2V8.8" fill="none" stroke="var(--map-goods-tape, #f0d7b8)" opacity=".92" stroke-width="1.25"/>
+            <rect x="9.4" y="14.6" width="21.2" height="10.8" rx="2" fill="var(--map-car-dark)"/>
+          }
+          <text x="20" y="20.6" [class.on-box]="car.loaded" [attr.font-size]="font(car.id, car.loaded ? 10 : 12.6)">{{car.id}}</text>
         }
       </g>
     }
@@ -170,15 +237,16 @@
         <path [attr.d]="arrow.path" class="link" marker-end="url(#blocking-tip)" />
       }
     </g>
-    <!-- 车辆遮挡有货格位时才显示格位角标，车辆自身载货独立显示。 -->
+    <!-- 车辆位于有货格位下方时，在车体右上角显示白边精致货箱角标，完全不压外部蓝色选中框。 -->
     <g class="cell-cargo-layer pass" pointer-events="none">
       @for (cell of coveredCells; track cell.id) {
         @if (loaded.has(cell.id)) {
           <g class="cell-cargo" role="img" [attr.data-cell]="cell.id"
              [attr.aria-label]="cell.id+' · '+('routes.device.monitor.floor.cellCargo' | translate)"
-             [attr.transform]="'translate('+(cell.x+26.5)+' '+(cell.y+1.5)+')'">
-            <rect x="0" y="0" width="12" height="12" rx="2.5"/>
-            <path d="M1 4.5H11M5 1V3H7V1M4 8H8"/>
+             [attr.transform]="'translate('+(cell.x+24.5)+' '+(cell.y+2.8)+')'">
+            <rect class="cargo-badge-halo" x="-1.2" y="-1.2" width="14.4" height="14.4" rx="3.4"/>
+            <rect class="cargo-badge-box" x="0" y="0" width="12" height="12" rx="2.6"/>
+            <path class="cargo-badge-tape" d="M1 4.4H11M4.8 1V3.4H7.2V1M4 8.2H8"/>
           </g>
         }
       }
@@ -207,40 +275,46 @@
   </div>
 }
 <div class="floor-bar">
-  <app-monitor-map-key />
-  <span class="cell-cargo-key">
-    <svg class="cell-cargo" viewBox="-1 -1 14 14" width="14" height="14" aria-hidden="true">
-      <rect width="12" height="12" rx="2.5"/>
-      <path d="M1 4.5H11M5 1V3H7V1M4 8H8"/>
-    </svg>{{ 'routes.device.monitor.floor.cellCargo' | translate }}
-  </span>
-  <div class="route-switch" role="group" [attr.aria-label]="'routes.device.monitor.floor.routes' | translate">
-    <button type="button" [attr.aria-pressed]="routeMode === 'single'" (click)="toggleRoute('single')">
-      {{ 'routes.device.monitor.floor.single' | translate }}
-    </button>
-    <button type="button" [attr.aria-pressed]="routeMode === 'all'" (click)="toggleRoute('all')">
-      {{ 'routes.device.monitor.floor.allRoutes' | translate }}
-    </button>
+  <div class="dock-island dock-legend">
+    <app-monitor-map-key />
+    <span class="cell-cargo-key">
+      <svg class="cell-cargo" viewBox="-1.5 -1.5 15 15" width="14" height="14" aria-hidden="true">
+        <rect class="cargo-badge-halo" x="-1.2" y="-1.2" width="14.4" height="14.4" rx="3.4"/>
+        <rect class="cargo-badge-box" x="0" y="0" width="12" height="12" rx="2.6"/>
+        <path class="cargo-badge-tape" d="M1 4.4H11M4.8 1V3.4H7.2V1M4 8.2H8"/>
+      </svg>{{ 'routes.device.monitor.floor.cellCargo' | translate }}
+    </span>
   </div>
-  @if (routeMode !== 'off') {
-    <span class="route-key">
-      <b></b>{{ 'routes.device.monitor.floor.sent' | translate }}
-      <b class="dashed"></b>{{ 'routes.device.monitor.floor.planned' | translate }}
-      @if (routeMode === 'all') {
-        <i>⇢</i>{{ 'routes.device.monitor.floor.block.key' | translate }}
-      }
-    </span>
-  }
-  @if (routeMode === 'single' && active) {
-    <span class="route-summary">
-      {{active.id}} · {{ routes.length ? '→ ' + routes[0].end.id : (('routes.device.monitor.floor.' + (routeState || 'none')) | translate) }}
-    </span>
-  } @else if (routeMode === 'all' && routeState && !blocks.length) {
-    <span role="status">{{ ('routes.device.monitor.floor.' + routeState) | translate }}</span>
-  }
-  <div class="zoom-bar">
-    <button type="button" (click)="scale(.8)" [disabled]="zoom <= projection.minZoom" [attr.aria-label]="'routes.device.monitor.floor.out' | translate">−</button>
-    <button type="button" (click)="reset()" [attr.title]="'routes.device.monitor.floor.fit' | translate">{{ 'routes.device.monitor.floor.reset' | translate }} · {{ zoom | percent }}</button>
-    <button type="button" (click)="scale(1.25)" [disabled]="zoom >= projection.maxZoom" [attr.aria-label]="'routes.device.monitor.floor.in' | translate">＋</button>
+  <div class="dock-island dock-controls">
+    <div class="route-switch" role="group" [attr.aria-label]="'routes.device.monitor.floor.routes' | translate">
+      <button type="button" [attr.aria-pressed]="routeMode === 'single'" (click)="toggleRoute('single')">
+        {{ 'routes.device.monitor.floor.single' | translate }}
+      </button>
+      <button type="button" [attr.aria-pressed]="routeMode === 'all'" (click)="toggleRoute('all')">
+        {{ 'routes.device.monitor.floor.allRoutes' | translate }}
+      </button>
+    </div>
+    @if (routeMode !== 'off') {
+      <span class="route-key">
+        <b></b>{{ 'routes.device.monitor.floor.sent' | translate }}
+        <b class="dashed"></b>{{ 'routes.device.monitor.floor.planned' | translate }}
+        @if (routeMode === 'all') {
+          <i>⇢</i>{{ 'routes.device.monitor.floor.block.key' | translate }}
+        }
+      </span>
+    }
+    @if (routeMode === 'single' && active) {
+      <span class="route-summary">
+        {{active.id}} · {{ routes.length ? '→ ' + routes[0].end.id : (('routes.device.monitor.floor.' + (routeState || 'none')) | translate) }}
+      </span>
+    } @else if (routeMode === 'all' && routeState && !blocks.length) {
+      <span class="route-status" role="status">{{ ('routes.device.monitor.floor.' + routeState) | translate }}</span>
+    }
+    <span class="dock-sep" aria-hidden="true"></span>
+    <div class="zoom-bar">
+      <button type="button" (click)="scale(.8)" [disabled]="zoom <= projection.minZoom" [attr.aria-label]="'routes.device.monitor.floor.out' | translate">−</button>
+      <button type="button" (click)="reset()" [attr.title]="'routes.device.monitor.floor.fit' | translate">{{ 'routes.device.monitor.floor.reset' | translate }} · {{ zoom | percent }}</button>
+      <button type="button" (click)="scale(1.25)" [disabled]="zoom >= projection.maxZoom" [attr.aria-label]="'routes.device.monitor.floor.in' | translate">＋</button>
+    </div>
   </div>
 </div>

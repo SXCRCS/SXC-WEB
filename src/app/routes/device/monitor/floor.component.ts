@@ -173,8 +173,8 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
     this.request++;
     clearTimeout(this.timer);
     this.resize?.disconnect();
-    this.surface.nativeElement.removeEventListener('pointermove', this.move);
-    cancelAnimationFrame(this.frameId);
+    this.surface?.nativeElement.removeEventListener('pointermove', this.move);
+    if (this.frameId) cancelAnimationFrame(this.frameId);
   }
 
   reset(): void {
@@ -219,8 +219,8 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   private anchor(clientX: number, clientY: number): PlanPoint {
     const rect = this.surface.nativeElement.getBoundingClientRect();
-    // 与 SVG 原始 inset 对齐，不能直接用宿主中心（左右边距不对称）。
-    return { x: clientX - rect.left - 5 - this.size.width / 2, y: clientY - rect.top - 6 - this.size.height / 2 };
+    // 与 SVG 原始 inset（top 46px / left 12px）对齐，缩放严格以指针为锚点。
+    return { x: clientX - rect.left - 12 - this.size.width / 2, y: clientY - rect.top - 46 - this.size.height / 2 };
   }
 
   scale(factor: number, anchor = { x: 0, y: 0 }, shiftX = 0, shiftY = 0): void {

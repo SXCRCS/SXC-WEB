@@ -15,7 +15,7 @@ import type { VisualEquipment } from './equipment-telemetry';
 import { PlanNavigation, type LevelI18n } from './plan-navigation';
 import { MonitorPlan3D, PlanTheme } from './monitor.plan3d';
 
-/** 监控画布主题色，由组件从 --canvas-* / --map-* / --state-* 读取后传入 */
+/** 监控画布主题色，由组件从 --map-* / --state-* 读取后传入 */
 export interface MonitorCanvasTheme extends PlanTheme {
   font: string;
   line: string;
@@ -208,7 +208,7 @@ export class MonitorCanvas extends EventEmitter {
     this._cells.clear();
     this._device = {};
     for (const item of this.layout.device ?? []) {
-      this._device[item.id] = { id: item.id, type: item.type, pickByCell: item.pickByCell === true, layer: item.layer };
+      this._device[item.id] = { id: item.id, type: item.type, pickByCell: item.pickByCell === true, layer: item.layer ?? 0 };
     }
     if (!this._three) return;
     this._activeLayer = this._perspectiveLayer = -1;
@@ -223,7 +223,7 @@ export class MonitorCanvas extends EventEmitter {
 
   private _buildPlan(): void {
     this._plan?.dispose();
-    this._plan = new MonitorPlan3D(this.layout, this._theme);
+    this._plan = new MonitorPlan3D(this.layout, this._theme, () => this._three?.markActive(600));
     if (this._equipment) this._plan.refreshEquipment(this._equipment);
     this._three.scene.onBeforeRender = (_renderer, _scene, camera) => {
       // Three updates matrixWorld before this hook and builds the frustum after it.
@@ -613,7 +613,7 @@ export class MonitorCanvas extends EventEmitter {
     if (this.layer.length !== 3 || devices.length !== 16) return false;
     for (let col = 1; col <= 4; col++) {
       const lift = devices.find((d: any) => d.type === 'elevator' && String(d.id) === '1500' + col);
-      if (!lift || lift.layer !== 7 || lift.pos.l?.join(',') !== '5,15,25') return false;
+      if (!lift || lift.layer !== 7 || lift.pos?.l?.join(',') !== '5,15,25') return false;
       for (let n = 1; n <= 3; n++) {
         const line = devices.find((d: any) => d.type === 'conveyor' && String(d.id) === n + '200' + col);
         if (!line || line.layer !== (1 << (n - 1)) || line.pos.x !== lift.pos.x) return false;

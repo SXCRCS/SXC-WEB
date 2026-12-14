@@ -3,7 +3,7 @@
 // - 三套主题：.theme-light（浅色）/ .theme-dark（深色）/ .theme-green（白绿）
 // - 主题类加在 <body>（AppComponent）和登录页 .app-layout 上，浮层（cdk-overlay）也在 body 里，同样生效
 // - 自写样式只用这些变量，不要再写死颜色；新增变量三套主题都要补
-// - NG-ZORRO 的主题 css 由 _Claude辅助/scripts/build-nz-themes.js 编译，主色要与这里一致
+// - NG-ZORRO 的主题 css 由 scripts/build-nz-themes.js 编译，主色要与这里一致
 // =====================================================================
 
 .theme-light {
@@ -62,8 +62,8 @@
   --canvas-tooltip-bg: rgba(0, 0, 0, .75);
   --canvas-tooltip-text: #ffffff;
 
-  // 设备状态色
-  --state-loaded: #faad14;
+  // 设备状态色（货物采用清亮暖杏橘，明快不暗沉且与天蓝轨道互补）
+  --state-loaded: #ff9f43;
   --state-idle: #1677ff;
   --state-running: #52c41a;
   --state-charging: #722ed1;
@@ -129,7 +129,7 @@
   --canvas-tooltip-text: #e6edf3;
 
   // yzc - 深色主题设备色：比浅色主题略柔和的亮色，不发灰也不刺眼；色相与浅色主题一致，图例含义不变
-  --state-loaded: #d9a441;
+  --state-loaded: #ffa64d;
   --state-idle: #4a8fe0;
   --state-running: #5fb03f;
   --state-charging: #8f6fd6;
@@ -195,7 +195,7 @@
   --canvas-tooltip-bg: rgba(31, 42, 36, .85);
   --canvas-tooltip-text: #ffffff;
 
-  --state-loaded: #faad14;
+  --state-loaded: #ff9f43;
   --state-idle: #1677ff;
   --state-running: #00a76f;
   --state-charging: #722ed1;
@@ -221,7 +221,8 @@
   --map-track-rim: #3fabf5;
   --map-node: #0a7fdc; // 轨道节点
   --map-charger: #00b894; // 充电位
-  --map-goods-rim: #ffd877; // 货箱高光边
+  --map-goods-rim: #df7a1e; // 货箱轮廓边
+  --map-goods-tape: #fff3e0; // 货箱封箱线高光
   --map-conveyor: #1f7dff; // 输送线机身
   --map-conveyor-rim: #0a5fd6;
   --map-conveyor-slot: #0e2f5c; // 输送线滚筒槽
@@ -253,7 +254,8 @@
   --map-track-rim: #1fc3e8;
   --map-node: #8df4ff;
   --map-charger: #00c896;
-  --map-goods-rim: #ffe3a1;
+  --map-goods-rim: #ffd1a3;
+  --map-goods-tape: #fff6e8;
   --map-conveyor: #1f8bff;
   --map-conveyor-rim: #8fd0ff;
   --map-conveyor-slot: #06182f;
@@ -275,7 +277,7 @@
   --stage-pin-ring: rgba(4, 14, 34, .75);
 
   // 深底上的状态色提亮
-  --state-loaded: #ffb01f;
+  --state-loaded: #ffa64d;
   --state-idle: #3d9dff;
   --state-running: #23e58f;
   --state-charging: #a97bff;

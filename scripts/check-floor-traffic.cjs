@@ -10,6 +10,7 @@ const angular = {
   Component: () => () => {},
   Input: () => () => {},
   Output: () => () => {},
+  ViewChild: () => () => {},
   EventEmitter: class {}
 };
 
@@ -30,6 +31,11 @@ const floorMap = {};
 compile('floor-map')(floorMap, id => assert.fail(`意外依赖 ${id}`));
 const floorTraffic = {};
 compile('floor-traffic')(floorTraffic, id => {
+  assert.equal(id, './floor-map');
+  return floorMap;
+});
+const floorViewport = {};
+compile('floor-viewport')(floorViewport, id => {
   assert.equal(id, './floor-map');
   return floorMap;
 });
@@ -54,7 +60,8 @@ function scenario() {
     '@angular/core': angular,
     '@app/core/services/http.service': {},
     './floor-map': floorMap,
-    './floor-traffic': floorTraffic
+    './floor-traffic': floorTraffic,
+    './floor-viewport': floorViewport
   };
   const componentModule = {};
   loadFloor(componentModule, id => {
@@ -64,7 +71,7 @@ function scenario() {
     scheduled.set(++timerId, { callback, delay });
     return timerId;
   }, id => scheduled.delete(id));
-  const component = new componentModule.FloorComponent(api, { markForCheck() {} });
+  const component = new componentModule.FloorComponent(api, { markForCheck() {} }, { run: fn => fn(), runOutsideAngular: fn => fn() });
 
   function setMap(tier, original = false) {
     const previousValue = component.map;

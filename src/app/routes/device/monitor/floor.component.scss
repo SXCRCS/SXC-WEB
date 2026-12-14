@@ -5,6 +5,7 @@
   --blocking: #d83324;
   --route-tint: 0%;
   --cargo: var(--state-loaded);
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1 1 0;
@@ -30,9 +31,10 @@
 .plan {
   position: absolute;
   transform-origin: 50% 50%;
-  inset: 6px 12px 6px 5px;
-  width: calc(100% - 17px);
-  height: calc(100% - 12px);
+  inset: 46px 12px 52px 12px;
+  width: calc(100% - 24px);
+  height: calc(100% - 98px);
+  overflow: visible;
   text { text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
 }
 .overview {
@@ -43,28 +45,106 @@
 .cell-code {
   font: 500 8px Consolas, monospace;
   fill: var(--canvas-axis);
+  &.on-goods {
+    fill: #5c2d06;
+    font-weight: 600;
+  }
 }
 .axes { font: 500 13px Consolas, monospace; fill: var(--canvas-axis); }
-.cell .base { fill: url(#rack); stroke: var(--map-shelf-rim); }
-.cell.track .base { fill: var(--map-track); stroke: var(--map-track-rim); }
+.cell .base {
+  fill: color-mix(in srgb, var(--map-shelf) 65%, var(--map-plate));
+  stroke: var(--map-shelf-rim);
+  stroke-width: .9;
+}
+.cell.track .base {
+  fill: var(--map-track);
+  stroke: var(--map-track-rim);
+  stroke-width: .9;
+}
+// 与 3D 方案 B 统一的 2D 镂空子轨托座、托盘限位块与区块外角立柱
+.shelf-cradle {
+  fill: url(#rack);
+  stroke: var(--map-shelf-rim);
+  stroke-width: 1;
+  pointer-events: none;
+}
+.shelf-well {
+  fill: color-mix(in srgb, var(--map-plate) 58%, var(--map-shelf));
+  stroke: color-mix(in srgb, var(--map-shelf-rim) 72%, transparent);
+  stroke-width: .7;
+  pointer-events: none;
+}
+.shelf-lugs {
+  fill: color-mix(in srgb, var(--map-shelf-rim) 58%, var(--map-plate-rim));
+  pointer-events: none;
+}
+.shelf-posts {
+  fill: color-mix(in srgb, var(--map-shelf-rim) 62%, var(--map-car-dark));
+  stroke: var(--map-plate);
+  stroke-width: .45;
+  pointer-events: none;
+}
+// 与 3D 方案 B 统一的 2D 连续双母轨（深色轨座 + 亮金属轨冠）
+.rail-casing {
+  fill: none;
+  stroke: color-mix(in srgb, var(--map-track-rim) 72%, var(--map-car-dark));
+  stroke-width: 3.1;
+  stroke-linecap: butt;
+  pointer-events: none;
+}
+.rail-crown {
+  fill: none;
+  stroke: color-mix(in srgb, var(--map-track-rim) 36%, #ffffff);
+  stroke-width: 1.5;
+  stroke-linecap: butt;
+  pointer-events: none;
+}
+.node-ring {
+  fill: none;
+  stroke: var(--map-node);
+  stroke-width: 1.1;
+  opacity: .48;
+  pointer-events: none;
+}
 .node { fill: var(--map-node); }
 .charger { fill: var(--map-charger); }
-.goods { fill: var(--cargo); stroke: var(--map-goods-rim); background: var(--cargo); }
+.charger-inner {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: .95;
+  opacity: .55;
+  pointer-events: none;
+}
+.goods { fill: var(--cargo); stroke: var(--map-goods-rim); stroke-width: 1.25; background: var(--cargo); }
 .cell-cargo {
-  fill: var(--cargo, #faad14);
-  stroke: #583400;
-  stroke-width: 1.2;
-  stroke-linejoin: round;
-  rect { filter: drop-shadow(0 0 1px var(--surface)); }
-  path { fill: none; stroke-linecap: round; }
+  .cargo-badge-halo {
+    fill: var(--surface);
+    stroke: none;
+  }
+  .cargo-badge-box {
+    fill: var(--cargo, #ff9f43);
+    stroke: var(--map-goods-rim, #df7a1e);
+    stroke-width: 1.1;
+    stroke-linejoin: round;
+  }
+  .cargo-badge-tape {
+    fill: none;
+    stroke: var(--map-goods-tape, #fff3e0);
+    stroke-width: 1.15;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
 }
 .cell-cargo-key { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .unit-border, .ring { fill: none; }
 .car, .unit { cursor: pointer; }
 // 车壳、货箱外框、光晕及扩散环共用车辆状态色
 .car {
+  --shuttle-led: #18f5ff;
   transition: transform .32s ease-out;
-  text { fill: var(--map-car-dark); font-family: Consolas, monospace; font-weight: bold; }
+  text { fill: var(--map-car-dark); font-family: Consolas, monospace; font-weight: bold; letter-spacing: -.3px; }
+  &.muted { --shuttle-led: #637388; }
+  &.error { --shuttle-led: #ff4d4f; }
   .beacon { stroke: var(--surface); stroke-width: 2; }
   .active-id {
     font-size: 18px;
@@ -73,8 +153,8 @@
     stroke-width: 3px;
     paint-order: stroke;
   }
-  .on-box { fill: var(--map-car); }
-  .glow { fill: currentColor; opacity: .55; filter: blur(2.5px); }
+  .on-box { fill: #ffffff; }
+  .glow { fill: currentColor; opacity: .52; filter: blur(2.4px); }
   .pulse {
     fill: none;
     stroke: currentColor;
@@ -126,19 +206,82 @@
 }
 .pass { pointer-events: none; }
 .picking .cell, .picking .overview { cursor: crosshair; }
-.floor-bar, .zoom-bar, .route-switch, .route-key, .traffic-strip, .route-summary, .block-summary {
+.floor-bar, .dock-island, .zoom-bar, .route-switch, .route-key, .traffic-strip, .route-summary, .block-summary {
   display: flex;
   align-items: center;
 }
-.floor-bar, .traffic-strip {
-  flex: none;
-  padding: 6px 12px;
-  gap: 6px 13px;
+.floor-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 12;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8px;
   flex-wrap: wrap;
-  background: var(--app-bg-card);
-  border-top: 1px solid var(--app-border-split);
+  pointer-events: none;
   font-size: 12px;
   color: var(--app-text-2);
+}
+.dock-island {
+  pointer-events: auto;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  min-height: 32px;
+  padding: 4px 10px;
+  background: color-mix(in srgb, var(--app-bg-card) 84%, transparent);
+  backdrop-filter: blur(12px) saturate(1.25);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+  border: 1px solid color-mix(in srgb, var(--app-border) 82%, transparent);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .08), inset 0 1px 0 color-mix(in srgb, #fff 30%, transparent);
+}
+.dock-controls {
+  margin-left: auto;
+  padding: 3px 6px 3px 5px;
+  gap: 6px 9px;
+}
+.dock-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--app-border);
+  opacity: .7;
+}
+.traffic-strip {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 50px;
+  z-index: 11;
+  max-height: 76px;
+  overflow: auto;
+  padding: 5px 10px;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--app-text-2);
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--app-bg-card) 88%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--app-border) 80%, transparent);
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .08);
+  .route-summary, .block-summary { gap: 5px; padding: 2px 7px; }
+  .route-summary {
+    i { width: 12px; border-top: 3px solid var(--ink); border-radius: 4px; }
+    &.focused { background: var(--app-primary-bg); box-shadow: inset 0 0 0 1px var(--ink); }
+  }
+  .block-summary {
+    flex-wrap: wrap;
+    background: var(--app-error-bg);
+    color: var(--app-text);
+    border-left: 3px solid var(--blocking);
+    border-radius: 3px;
+    &.ahead { background: var(--app-warning-bg); border-color: var(--app-warning); }
+    span { color: var(--app-text-2); }
+  }
 }
 button {
   color: inherit;
@@ -152,48 +295,34 @@ button {
 .route-switch {
   padding: 2px;
   gap: 2px;
-  border: 1px solid var(--app-border);
-  border-radius: 6px;
-  button { padding: 3px 9px; white-space: nowrap; }
-  [aria-pressed=true] { color: white; background: var(--app-primary); }
+  background: color-mix(in srgb, var(--app-bg) 70%, transparent);
+  border: 1px solid var(--app-border-split);
+  border-radius: 7px;
+  button { padding: 2px 8px; white-space: nowrap; font-size: 11px; }
+  [aria-pressed=true] { color: #fff; background: var(--app-primary); }
 }
 .route-key {
   gap: 5px;
-  b { width: 17px; border-top: 2px solid var(--path); }
-  .dashed { margin-left: 4px; border-top-style: dashed; }
-  i { margin-left: 4px; color: var(--blocking); font: bold 20px/1 sans-serif; }
+  white-space: nowrap;
+  b { width: 14px; border-top: 2px solid var(--path); }
+  .dashed { margin-left: 3px; border-top-style: dashed; }
+  i { margin-left: 3px; color: var(--blocking); font: bold 18px/1 sans-serif; }
 }
-.traffic-strip {
-  max-height: 100px;
-  overflow: auto;
-  gap: 4px 8px;
+.route-summary, .route-status {
   font-variant-numeric: tabular-nums;
-  .route-summary, .block-summary { gap: 5px; padding: 3px 7px; }
-  .route-summary {
-    i { width: 14px; border-top: 4px solid var(--ink); border-radius: 4px; }
-    &.focused { background: var(--app-primary-bg); box-shadow: inset 0 0 0 1px var(--ink); }
-  }
-  .block-summary {
-    flex-wrap: wrap;
-    background: var(--app-error-bg);
-    color: var(--app-text);
-    border-left: 3px solid var(--blocking);
-    border-radius: 3px;
-    &.ahead { background: var(--app-warning-bg); border-color: var(--app-warning); }
-    span { color: var(--app-text-2); }
-  }
+  color: var(--app-text-3);
+  white-space: nowrap;
 }
-.route-summary { font-variant-numeric: tabular-nums; }
 .zoom-bar {
-  margin-left: auto;
-  border-radius: 6px;
-  border: 1px solid var(--app-border);
-  button { min-width: 30px; height: 26px; }
-  button:first-child, button:last-child { font-size: 16px; }
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--app-bg) 60%, transparent);
+  border: 1px solid var(--app-border-split);
+  button { min-width: 26px; height: 24px; padding: 0 5px; font-size: 11px; }
+  button:first-child, button:last-child { font-size: 14px; padding: 0; }
 }
 
-// 小屏保留可拖动区域与缩放控件，不改图元和视图坐标。
+// 小屏保留可拖动区域与缩放控件，不改图元和视图坐标，也不隐藏格子图例。
 @media (max-width: 1024px), (max-height: 640px) {
-  .surface { min-height: clamp(176px, 40vw, 260px); }
-  .zoom-bar button { height: 40px; min-width: 42px; }
+  .surface { min-height: clamp(220px, 48vw, 320px); }
+  .zoom-bar button { height: 30px; min-width: 32px; }
 }

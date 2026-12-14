@@ -4,6 +4,8 @@ import type { FloorBadge } from './plan-navigation';
 import type { VisualEquipment } from './equipment-telemetry';
 import { EquipmentMotion } from './equipment-motion';
 import { MachineModels, TRANSFER_TOP } from './machine-model';
+import { loadScultaCar, ScultaCarParts } from './sculta-car';
+import { loadScultaConveyor, loadScultaLift, ScultaConveyorParts, ScultaLiftParts } from './sculta-machines';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Easing, Tween } from '@tweenjs/tween.js';
 import { FloorCell, FloorMap, FloorRoute, buildFloor, carFont, cellId, pitch, vehicleDisplayState } from './floor-map';
@@ -25,7 +27,7 @@ export const mapTokens = {
   'track-rim': '#3fabf5',
   'node': '#0a7fdc',
   'charger': '#00b894',
-  'goods-rim': '#ffd877',
+  'goods-rim': '#df7a1e',
   'conveyor': '#1f7dff',
   'conveyor-rim': '#0a5fd6',
   'conveyor-slot': '#0e2f5c',
@@ -217,7 +219,6 @@ function rounded(rect: Rect, radius: number, segments = 3): Point[] {
 
 export class MonitorPlan3D {
   public readonly root = new Group();
-  /** 点击楼层牌 */
 
   private _lod = new PlanLod(this.root);
   private _layout: any;
@@ -255,6 +256,11 @@ export class MonitorPlan3D {
   private _tints = new Map<string, MeshBasicMaterial>();
   private _decals = new Map<string, MeshBasicMaterial>();
   private _cars = new Map<string, CarShape>();
+  private _scultaCars = new Map<string, Promise<ScultaCarParts>>();
+  private _scultaConveyors = new Map<string, Promise<ScultaConveyorParts>>();
+  private _scultaLifts = new Map<string, Promise<ScultaLiftParts>>();
+  private _obsoleteGeoms = new Set<BufferGeometry>();
+  private _disposed = false;
   private _moves = new Map<string, Tween<any>>();
   private _plate = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .86, depthWrite: false });
   // 底板为深色时用加色发光，浅色时用普通混合的彩色柔光（加色在白底上看不见）
@@ -263,7 +269,7 @@ export class MonitorPlan3D {
   // 行驶中的车：脚下扩散光环
   private _pulses = new Set<Mesh>();
 
-  constructor(layout: any, theme: PlanTheme) {
+  constructor(layout: any, theme: PlanTheme, private _onAssetReady?: () => void) {
     this._layout = layout;
     this._theme = theme;
     this._models = new MachineModels(theme.map.conveyor, theme.map.lift);
@@ -529,30 +535,115 @@ export class MonitorPlan3D {
     const covered = this._footprints(index);
     const shelves: FloorCell[] = [];
     const silhouette = new Solid(this._light, this._dark ? .62 : .82);
-    const segments = (map?.cells.size || 0) > 4000 ? 1 : 3;
+    const detailed = (map?.cells.size || 0) <= 2500;
+    const segments = (map?.cells.size || 0) > 4000 ? 1 : 2;
     const pending: { at: Rect, charging: boolean }[] = [];
+
+    // 方案 B：子母双轨 + 镂空轻型钢托座（全部合并进单层 1 个 BufferGeometry，零新增 Draw Call）
+    const byGrid = new Map<string, FloorCell>();
+    map?.cells.forEach(cell => byGrid.set(`${Math.round(cell.x / pitch)},${Math.round(cell.y / pitch)}`, cell));
+    const step = this._step;
+    const gauge = .388 * step; // 对齐四向车 V2 轮距
+    const railW = .088 * step;
+    const rectPts = (cx: number, cz: number, bw: number, bd: number): Point[] => [
+      [cx + bw / 2, cz + bd / 2], [cx - bw / 2, cz + bd / 2], [cx - bw / 2, cz - bd / 2], [cx + bw / 2, cz - bd / 2]
+    ];
+    const railTop = '#' + new Color(c['track-rim']).lerp(new Color('#ffffff'), this._dark ? .38 : .64).getHexString();
+    const railSide = '#' + new Color(c['track-rim']).lerp(new Color(c['car-dark']), this._dark ? .28 : .18).getHexString();
+    const rackRailTop = '#' + new Color(c['shelf-top']).lerp(new Color('#ffffff'), this._dark ? .18 : .25).getHexString();
+    const rackRailSide = c['shelf-rim'];
+    const rackRecess = '#' + new Color(c.shelf).lerp(new Color(c.plate), this._dark ? .42 : .35).getHexString();
+    const postCol = '#' + new Color(c['shelf-rim']).lerp(new Color(c['car-dark']), this._dark ? .22 : .36).getHexString();
+    const lugCol = '#' + new Color(c['shelf-rim']).lerp(new Color(c['plate-rim']), .42).getHexString();
+
     map?.cells.forEach(cell => {
       const { x, z } = this._center(cell);
       if (covered.some(r => Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2)) {
         return;
       }
       const at = { x, z, w: size, d: size };
-      // The distant floor uses simple prismatic silhouettes, not a scaled copy of the rounded mesh.
+      const gCell = gain(x, z);
+      // The distant floor uses simple prismatic silhouettes, not a scaled copy of the detailed mesh.
       const r = size * .5, track = cell.track || cell.charging;
       silhouette.prism([[x+r, z+r], [x-r, z+r], [x-r, z-r], [x+r, z-r]], PLATE_TOP,
         track && !cell.charging ? TRACK_TOP : 0, cell.charging ? c.charger : track ? c.track : c.shelf);
+
+      const gx = Math.round(cell.x / pitch), gz = Math.round(cell.y / pitch);
+      const nxP = byGrid.get(`${gx + 1},${gz}`), nxM = byGrid.get(`${gx - 1},${gz}`);
+      const nzP = byGrid.get(`${gx},${gz + 1}`), nzM = byGrid.get(`${gx},${gz - 1}`);
+
       if (cell.charging) {
-        solid.prism(rounded(at, .08 * this._step, segments), PLATE_TOP, TRACK_TOP, c.track, { color: c['track-rim'], width: .2, side: c['track-rim'] }, gain(x, z));
-        solid.prism(rounded({ x, z, w: .85 * this._step, d: .85 * this._step }, .13 * this._step, segments), TRACK_TOP, 0, c.charger);
-        pending.push({ at: { x, z, w: .85 * this._step, d: .85 * this._step }, charging: true });
+        solid.prism(rounded({ x, z, w: .94 * step, d: .94 * step }, .045 * step, 1), PLATE_TOP, -.68, c.track, { color: c['track-rim'], width: .16, side: c['track-rim'] }, gCell);
+        if (detailed) {
+          for (const s of [-1, 1]) {
+            if (nxP || nxM) solid.prism(rectPts(x, z + s * gauge, .96 * step, railW), -.68, -.02, railTop, { color: railTop, width: .06, side: railSide }, gCell);
+            if (nzP || nzM) solid.prism(rectPts(x + s * gauge, z, railW, .96 * step), -.68, -.02, railTop, { color: railTop, width: .06, side: railSide }, gCell);
+          }
+          solid.prism(rounded({ x, z, w: .66 * step, d: .66 * step }, .06 * step, 1), -.68, -.04, c.charger, { color: '#ffffff', width: .14, side: c.charger }, gCell);
+        } else {
+          solid.prism(rounded({ x, z, w: .85 * step, d: .85 * step }, .08 * step, segments), TRACK_TOP, 0, c.charger);
+        }
+        pending.push({ at: { x, z, w: .66 * step, d: .66 * step }, charging: true });
       }
       else if (cell.track) {
-        solid.prism(rounded(at, .08 * this._step, 1), PLATE_TOP, TRACK_TOP, c.track, { color: c['track-rim'], width: .2, side: c['track-rim'] }, gain(x, z));
-        const r = .06 * this._step;
-        solid.prism(rounded({ x, z, w: 2 * r, d: 2 * r }, r, 2), TRACK_TOP, TRACK_TOP + .03, c.node);
+        if (detailed) {
+          // 主行车道：下沉轨道槽 + 邻格自动贯通的连续双母轨（顶面 Y=-0.02 精准托住四向车轮）
+          solid.prism(rounded({ x, z, w: .94 * step, d: .94 * step }, .04 * step, 1), PLATE_TOP, -.68, c.track, { color: c['track-rim'], width: .14, side: c['track-rim'] }, gCell);
+          const conX = !!(nxP || nxM), conZ = !!(nzP || nzM);
+          if (conX || !conZ) {
+            const x0 = nxM ? -0.5 * step : -(gauge + railW / 2);
+            const x1 = nxP ?  0.5 * step :  (gauge + railW / 2);
+            for (const s of [-1, 1]) {
+              solid.prism(rectPts(x + (x0 + x1) / 2, z + s * gauge, x1 - x0, railW), -.68, -.02, railTop, { color: railTop, width: .06, side: railSide }, gCell);
+            }
+          }
+          if (conZ) {
+            const z0 = nzM ? -0.5 * step : -(gauge + railW / 2);
+            const z1 = nzP ?  0.5 * step :  (gauge + railW / 2);
+            for (const s of [-1, 1]) {
+              solid.prism(rectPts(x + s * gauge, z + (z0 + z1) / 2, railW, z1 - z0), -.68, -.02, railTop, { color: railTop, width: .06, side: railSide }, gCell);
+            }
+          }
+          const nr = .065 * step;
+          solid.prism(rounded({ x, z, w: 2.8 * nr, d: 2.8 * nr }, 1.4 * nr, 2), -.68, -.64, c['track-rim'], undefined, gCell);
+          solid.prism(rounded({ x, z, w: 1.5 * nr, d: 1.5 * nr }, .75 * nr, 2), -.64, -.59, c.node);
+        } else {
+          solid.prism(rounded(at, .06 * step, 1), PLATE_TOP, TRACK_TOP, c.track, { color: c['track-rim'], width: .2, side: c['track-rim'] }, gCell);
+          const nr = .06 * step;
+          solid.prism(rounded({ x, z, w: 2 * nr, d: 2 * nr }, nr, 2), TRACK_TOP, TRACK_TOP + .03, c.node);
+        }
       }
       else {
-        solid.prism(rounded(at, .18 * this._step, segments), PLATE_TOP, 0, c.shelf, { color: c['shelf-rim'], width: .2, far: c['shelf-top'], up, side: this._dark ? c.shelf : c['shelf-rim'] }, gain(x, z));
+        if (detailed) {
+          // 货位：轻薄下沉托底 + 四角支撑墩 + 镂空承重子轨框（Y=0.00 齐平轮底与货箱）+ 托盘定位角块
+          solid.prism(rounded({ x, z, w: .92 * step, d: .92 * step }, .045 * step, 1), PLATE_TOP, -.94, rackRecess, { color: c['shelf-rim'], width: .12, side: c['shelf-rim'] }, gCell);
+          const leg = .105 * step, legOff = .40 * step;
+          for (const sx of [-1, 1]) {
+            for (const sz of [-1, 1]) {
+              solid.prism(rectPts(x + sx * legOff, z + sz * legOff, leg, leg), -.94, -.26, postCol, undefined, gCell);
+            }
+          }
+          const beamW = .115 * step, tieW = .092 * step, span = .90 * step, innerSpan = 2 * gauge - beamW;
+          for (const s of [-1, 1]) {
+            solid.prism(rectPts(x, z + s * gauge, span, beamW), -.26, 0, rackRailTop, { color: c['shelf-rim'], width: .08, far: c['shelf-top'], up, side: rackRailSide }, gCell);
+            solid.prism(rectPts(x + s * gauge, z, tieW, innerSpan), -.26, -.04, rackRailTop, { color: c['shelf-rim'], width: .06, side: rackRailSide }, gCell);
+          }
+          // 四角微凸精密托盘限位块 + 货位区块外角纤细立柱
+          const lug = .11 * step, lugOff = .415 * step;
+          const isShelf = (nb?: FloorCell) => !!nb && !nb.track && !nb.charging;
+          for (const sx of [-1, 1]) {
+            for (const sz of [-1, 1]) {
+              solid.prism(rectPts(x + sx * lugOff, z + sz * lugOff, lug, lug), 0, .09, lugCol, undefined, gCell);
+              const nbX = sx > 0 ? nxP : nxM;
+              const nbZ = sz > 0 ? nzP : nzM;
+              if (!isShelf(nbX) && !isShelf(nbZ)) {
+                solid.prism(rectPts(x + sx * .445 * step, z + sz * .445 * step, .075 * step, .075 * step), PLATE_TOP, .40, postCol, { color: lugCol, width: .04, side: postCol }, gCell);
+              }
+            }
+          }
+        } else {
+          solid.prism(rounded(at, .06 * step, segments), PLATE_TOP, 0, c.shelf, { color: c['shelf-rim'], width: .2, far: c['shelf-top'], up, side: this._dark ? c.shelf : c['shelf-rim'] }, gCell);
+        }
         shelves.push(cell);
       }
     });
@@ -697,7 +788,7 @@ export class MonitorPlan3D {
   }
 
   private _buildCar(id: string, item: any): Unit {
-    const c = this._theme.map, w = .93 * item.size.x, d = .93 * item.size.y, m = Math.min(w, d);
+    const c = this._theme.map, w = .93 * (item.size?.x ?? this._cell), d = .93 * (item.size?.y ?? this._cell), m = Math.min(w, d);
     const shape = this._carShape(w, d), u = shape.unit, along = this._right.x !== 0;
     const label = { x: 0, z: 0, w: (along ? 24 : 12) * u, d: (along ? 12 : 24) * u };
     const group = new Group();
@@ -712,7 +803,9 @@ export class MonitorPlan3D {
     const pulse = new Mesh(new Solid(this._light, this._dark ? .62 : .82).ring(rounded({ x: 0, z: 0, w: 1.12 * w, d: 1.12 * d }, .28 * m, 5), rounded({ x: 0, z: 0, w: w, d: d }, .25 * m, 5), .1, '#ffffff').build());
     pulse.visible = false;
     const chassis = new Mesh(shape.body, this._solid), number = this._quad(label, shape.deck + .1, this._carNumber(id, false));
-    group.add(glow, pulse, chassis, casing, gaps, number, load);
+    const led = new Mesh(new BufferGeometry(), this._solid);
+    let scultaReady = false;
+    group.add(glow, pulse, chassis, casing, led, gaps, number, load);
     group.visible = false;
     const pin = document.createElement('span');
     pin.className = 'plan-pin';
@@ -723,7 +816,11 @@ export class MonitorPlan3D {
         // 同尺寸车辆共享几何体，每辆车独立切换状态材质。
         const color = this._stateColor(unit.state);
         casing.material = frame.material = this._tint(color);
-        gaps.visible = unit.state === 'disabled';
+        gaps.visible = !scultaReady && unit.state === 'disabled';
+        led.visible = scultaReady && !['offline', 'disabled'].includes(unit.state);
+        if (led.visible) {
+          led.material = this._tint(unit.state === 'error' ? color : (this._dark ? '#18f5ff' : '#00c8f8'));
+        }
         glow.material = this._glow(color);
         glow.visible = !['offline', 'disabled'].includes(unit.state);
         this._pulses.delete(pulse);
@@ -742,9 +839,32 @@ export class MonitorPlan3D {
     const preview = this._models.preview(w, d, 'rgv');
     this._lod.add(group, [
       [chassis, preview.body, preview.body], [casing, preview.shell, preview.shell],
-      [number, null, null], [loadNumber, null, null], [glow, null, null],
+      [led, null, null], [number, null, null], [loadNumber, null, null], [glow, null, null],
       [load, shape.box, shape.box], [frame, shape.frame, shape.frame]
     ], () => id === this.selected || unit.state === 'error');
+    const scultaKey = `${w}x${d}:${along ? 1 : 0}`;
+    if (!this._scultaCars.has(scultaKey)) {
+      this._scultaCars.set(scultaKey, loadScultaCar(w, d, along, this._light, this._dark));
+    }
+    this._scultaCars.get(scultaKey).then(sculta => {
+      if (this._disposed) {
+        sculta.body.dispose();
+        sculta.casing.dispose();
+        sculta.led.dispose();
+        return;
+      }
+      scultaReady = true;
+      led.geometry.dispose();
+      chassis.geometry = sculta.body;
+      casing.geometry = sculta.casing;
+      led.geometry = sculta.led;
+      load.position.y = sculta.lift + .05;
+      number.position.y = (sculta.deck + .08) - (shape.deck + .1);
+      number.scale.set(.66, 1, .66);
+      tag.position.y = sculta.lift + .42 * m + 1.5;
+      unit.paint();
+      this._onAssetReady?.();
+    }).catch(() => { /* Keep procedural fallback if GLB is unavailable */ });
     return unit;
   }
 
@@ -788,6 +908,24 @@ export class MonitorPlan3D {
     const preview = this._models.preview(w, d, 'belt');
     this._lod.add(group, [[bed, preview.middle, preview.far], [light, kit.indicator, kit.indicator],
       [stripes, null, null]], () => id === this.selected || unit.state === 'error');
+    const scultaKey = `${w}x${d}`;
+    if (!this._scultaConveyors.has(scultaKey)) {
+      this._scultaConveyors.set(scultaKey, loadScultaConveyor(w, d, this._light, this._dark));
+    }
+    this._scultaConveyors.get(scultaKey).then(sculta => {
+      if (this._disposed) {
+        sculta.bed.dispose();
+        sculta.indicator.dispose();
+        return;
+      }
+      this._obsoleteGeoms.add(bed.geometry);
+      this._obsoleteGeoms.add(light.geometry);
+      bed.geometry = sculta.bed;
+      light.geometry = sculta.indicator;
+      unit.radius = sculta.radius;
+      unit.paint();
+      this._onAssetReady?.();
+    }).catch(() => { /* Keep procedural fallback if GLB is unavailable */ });
     return unit;
   }
 
@@ -836,6 +974,36 @@ export class MonitorPlan3D {
       [deck, preview.deck, preview.deck], [light, kit.indicator, kit.indicator],
       ...stations.map(s => [s, preview.station, preview.station] as [Mesh, BufferGeometry, BufferGeometry])
     ], () => id === this.selected || unit.state === 'error' || this._shaft === id);
+    const scultaKey = `${w}x${d}`;
+    if (!this._scultaLifts.has(scultaKey)) {
+      this._scultaLifts.set(scultaKey, loadScultaLift(w, d, this._light, this._dark));
+    }
+    this._scultaLifts.get(scultaKey).then(sculta => {
+      if (this._disposed) {
+        sculta.guides.dispose();
+        sculta.crown.dispose();
+        sculta.indicator.dispose();
+        sculta.car.dispose();
+        sculta.transferLamp.dispose();
+        return;
+      }
+      this._obsoleteGeoms.add(guides.geometry);
+      this._obsoleteGeoms.add(crown.geometry);
+      this._obsoleteGeoms.add(light.geometry);
+      this._obsoleteGeoms.add(deck.geometry);
+      this._obsoleteGeoms.add(transferLamp.geometry);
+      guides.geometry = sculta.guides;
+      crown.geometry = sculta.crown;
+      light.geometry = sculta.indicator;
+      deck.geometry = sculta.car;
+      transferLamp.geometry = sculta.transferLamp;
+      stations.forEach((part, k) => {
+        this._obsoleteGeoms.add(part.geometry);
+        part.geometry = sculta.station(layers[k] + 1, k === 0);
+      });
+      unit.paint();
+      this._onAssetReady?.();
+    }).catch(() => { /* Keep procedural fallback if GLB is unavailable */ });
     return unit;
   }
 
@@ -958,8 +1126,9 @@ export class MonitorPlan3D {
     const tier = Number(raw?.Tier), bay = Number(raw?.Bay), row = Number(raw?.Row);
     if (![tier, bay, row].every(n => Number.isFinite(n) && n >= 1) || !this._floors[tier - 1]) return;
     const { pos, size } = unit.item;
-    const k = Number(pos.k ?? this._step), b = Number(pos.b ?? -this._step);
-    const x = k * (bay + 1) + b + size.x / 2, z = k * (row + 1) + b + size.y / 2;
+    const k = Number(pos?.k ?? this._step), b = Number(pos?.b ?? -this._step);
+    const sx = size?.x ?? this._cell, sy = size?.y ?? this._cell;
+    const x = k * (bay + 1) + b + sx / 2, z = k * (row + 1) + b + sy / 2;
     const jump = !tween || !unit.group.visible || unit.floor !== tier - 1;
     if (unit.floor !== tier - 1) {
       unit.floor = tier - 1;
@@ -1308,11 +1477,19 @@ export class MonitorPlan3D {
   }
 
   public dispose(): void {
+    this._disposed = true;
     this._moves.forEach(tween => tween.stop());
     for (const { object } of this._labels) {
       object.element.remove();
     }
-    const geometries = new Set<BufferGeometry>();
+    const geometries = new Set<BufferGeometry>(this._obsoleteGeoms);
+    this._cars.forEach(shape => {
+      geometries.add(shape.body);
+      geometries.add(shape.casing);
+      geometries.add(shape.frame);
+      geometries.add(shape.gaps);
+      geometries.add(shape.box);
+    });
     this._lod.dispose(geometries);
     this._goods.forEach(({ mesh }) => mesh.dispose());
     this._carsWithPins.forEach(({ unit }) => unit.pulse.material.dispose());

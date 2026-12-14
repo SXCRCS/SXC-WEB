@@ -4,6 +4,10 @@ export interface FloorCell extends GridPoint {
   id: string;
   track: boolean;
   charging: boolean;
+  /** 邻格自动贯通的 2D 双母轨 SVG 路径（与 3D 方案 B 同步） */
+  rails?: string;
+  /** 货位区块外角纤细立柱 SVG 路径（仅外角格存在） */
+  posts?: string;
 }
 export interface FloorEquipment extends GridPoint {
   id: string;
@@ -73,7 +77,7 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
     }
   }
   if (!cells.size) return null;
-  const onLayer = (item: any) => (item.layer & (1 << index)) !== 0;
+  const onLayer = (item: any) => ((item.layer ?? 0) & (1 << index)) !== 0;
   for (const item of layout.device || []) {
     if (!['conveyor', 'elevator'].includes(item.type)) continue;
     const bay = Math.round(item.pos.x / step), row = Math.round(item.pos.y / step);
@@ -92,7 +96,17 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
       width: (original ? h : w) * pitch, height: (original ? w : h) * pitch, data: device(item.id)
     });
   }
-  // 从地图中带闪电标记的充电位取坐标，不固定到某个货架。
+  // 充电位优先读显式 charging 配置（与 stock/track 同序：[排, 列] 或 [起排, 起列, 止排, 止列]）
+  for (const range of layout?.charging?.[index] || []) {
+    const [r, b, lastRow = r, lastBay = b] = range;
+    for (let row = r; row <= lastRow; row++) {
+      for (let bay = b; bay <= lastBay; bay++) {
+        const cell = cells.get(cellId(tier, bay, row));
+        if (cell) cell.charging = true;
+      }
+    }
+  }
+  // 兼容旧版 3d.json：从 infra 中 7 顶点闪电标记识别充电位
   for (const item of layout.infra || []) {
     if (!onLayer(item) || item.type !== 'flat' || item.size?.xy?.length !== 7) continue;
     const id = cellId(tier, Math.round(item.pos.x / step), Math.round(item.pos.y / step));
@@ -103,6 +117,36 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
     const { x: row, y: bay } = point;
     point.x = ((original ? bay : row) - 1) * pitch;
     point.y = (original ? row - 1 : bays - bay) * pitch;
+  }
+  // 与 3D 方案 B 统一：按屏幕邻格连通性预计算 2D 连续双母轨与货位区块外角立柱路径
+  const byScreen = new Map<string, FloorCell>();
+  for (const cell of cells.values()) byScreen.set(`${cell.x}:${cell.y}`, cell);
+  const isShelf = (c?: FloorCell) => !!c && !c.track && !c.charging;
+  for (const cell of cells.values()) {
+    const L = byScreen.get(`${cell.x - pitch}:${cell.y}`);
+    const R = byScreen.get(`${cell.x + pitch}:${cell.y}`);
+    const U = byScreen.get(`${cell.x}:${cell.y - pitch}`);
+    const D = byScreen.get(`${cell.x}:${cell.y + pitch}`);
+    if (cell.track || cell.charging) {
+      const segs: string[] = [];
+      const hasH = !!(L || R), hasV = !!(U || D);
+      if (hasH || !hasV) {
+        const x0 = L ? 0 : 4.5, x1 = R ? pitch : pitch - 4.5;
+        segs.push(`M${x0} 5.6H${x1}`, `M${x0} 34.4H${x1}`);
+      }
+      if (hasV) {
+        const y0 = U ? 0 : 4.5, y1 = D ? pitch : pitch - 4.5;
+        segs.push(`M5.6 ${y0}V${y1}`, `M34.4 ${y0}V${y1}`);
+      }
+      cell.rails = segs.join(' ');
+    } else {
+      const p: string[] = [];
+      if (!isShelf(L) && !isShelf(U)) p.push('M1.2 1.2h3.4v3.4h-3.4Z');
+      if (!isShelf(R) && !isShelf(U)) p.push('M35.4 1.2h3.4v3.4h-3.4Z');
+      if (!isShelf(L) && !isShelf(D)) p.push('M1.2 35.4h3.4v3.4h-3.4Z');
+      if (!isShelf(R) && !isShelf(D)) p.push('M35.4 35.4h3.4v3.4h-3.4Z');
+      if (p.length) cell.posts = p.join(' ');
+    }
   }
   return { tier, original, width: (original ? bays : rows) * pitch, height: (original ? rows : bays) * pitch, cells, equipment };
 }
