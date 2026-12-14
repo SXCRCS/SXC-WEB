@@ -102,15 +102,13 @@ export class VehicleTaskEditComponent implements OnInit {
   };
 
   public save = async () => {
-
-
- // 单独校验任务类型taskKind(type) SHK  
- const typeCtrl = this._form.controls.type;
- if (!typeCtrl.value && !this.onlyShowStatus) {
-   typeCtrl.markAsTouched();
-   this._toastService.show(this._i18nService.translate('routes.device.vehicle.task.typeRequiredTip'));
-   return;
- }
+    // 单独校验任务类型 taskKind(type)
+    const typeCtrl = this._form.controls.type;
+    if (!typeCtrl.value && !this.onlyShowStatus) {
+      typeCtrl.markAsTouched();
+      this._toastService.show(this._i18nService.translate('routes.device.vehicle.task.typeRequiredTip'));
+      return;
+    }
 
     if (!this._form.valid) {
       Object.values(this._form.controls).forEach(control => {
@@ -152,23 +150,4 @@ export class VehicleTaskEditComponent implements OnInit {
   public close(): void {
     this._modalRef.close();
   }
-
-  public error = (e: any) => {
-    switch (e.status) {
-      case 409:
-        this._toastService.show(`${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})`);
-        return false;
-      case 410:
-        this._toastService.show(`${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})`);
-        return true;
-      case 422:
-        this._toastService.show(e.error?.errorMessage ?
-          `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})` :
-          this._i18nService.translate('shared.notification.fail'));
-        return true;
-      default:
-        return true;
-    }
-  }
-
 }

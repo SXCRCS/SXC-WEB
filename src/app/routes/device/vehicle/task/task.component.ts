@@ -228,28 +228,14 @@ export class VehicleTaskComponent implements AfterViewInit {
   public editStep = async (item: any) => {
     VehicleTaskEditComponent.onlyShowStatusStatic = true;
     VehicleTaskEditComponent.currentRow = item;
-    // console.log(item)
-    const result = await this._dialogService.open(VehicleTaskEditComponent, {
-      data: { row: item
-      , onlyShowStatus: true } 
+    await this._dialogService.open(VehicleTaskEditComponent, {
+      data: { row: item, onlyShowStatus: true }
     });
     VehicleTaskEditComponent.onlyShowStatusStatic = false;
-  }
-
-  // getRowClass(row: any): string {
-    
-  //   return row.rmsStatus === 30 ? 'red-row' : '';
-  // }
-
-  // getErrorRowClass(row: any): string {
-    
-  //   return row.errorSplitStatus >= 255 ? 'red-row' : '';
-  // }
+  };
 
   getRowClass(row: any): string {
-    // 检查rmsStatus是否为30，或errorSplitStatus是否>=255
     const shouldApplyRedRow = row.rmsStatus === 30 || row.errorSplitStatus >= 255;
-    
     return shouldApplyRedRow ? 'red-row' : '';
   }
 

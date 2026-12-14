@@ -1,7 +1,5 @@
 /** 管理任务列表 */
 import { AfterViewInit, Component, TemplateRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
-import { I18nService } from '@app/core/services/i18n.service';
-import { ToastService } from '@app/core/services/toast.service';
 import { DialogService } from '@app/core/services/dialog.service';
 import { CrudComponent } from '@app/routes/.templates/crud/crud.component';
 import { StatusPill } from '@app/routes/.templates/crud/status-pill';
@@ -33,8 +31,6 @@ export class VehicleControlComponent implements AfterViewInit {
   private _colorful: boolean = true;
 
   constructor(
-    private _i18nService: I18nService,
-    private _toastService: ToastService,
     private _dialogService: DialogService,
   ) { }
 
@@ -154,31 +150,7 @@ export class VehicleControlComponent implements AfterViewInit {
   /** 整行按状态加左侧色条/底色 */
   public dyeing = (row: any) => {
     return this.colorful ? `row-tone-${this.statusMeta(row).tone}` : null;
-  }
-
-  public triggerColorfulByStatus(status: string): void {
-    if (['10', '11', '12'].includes(status)) {
-      this.colorful = true;
-    }
-  }
-
-  public error = (e: any) => {
-    switch (e.status) {
-      case 409:
-        this._toastService.show(`${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})`);
-        return false;
-      case 410:
-        this._toastService.show(`${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})`);
-        return true;
-      case 422:
-        this._toastService.show(e.error?.errorMessage ?
-          `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})` :
-          this._i18nService.translate('shared.notification.fail'));
-        return true;
-      default:
-        return true;
-    }
-  }
+  };
 
   public create = async () => {
     if (await this._dialogService.open(ControlCreateComponent)) {

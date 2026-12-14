@@ -20,7 +20,6 @@ import { CrudComponent } from '@app/routes/.templates/crud/crud.component';
     _batteingColumn: new ViewChild('$batteing'),
     _connectedColumn: new ViewChild('$connected'),
     _rmsStatusColumn: new ViewChild('$rmsStatus'),
-    _forbiddenToggleColumn: new ViewChild('$forbiddenToggle'),
   }
 })
 export class VehiclesComponent implements AfterViewInit {
@@ -33,7 +32,6 @@ export class VehiclesComponent implements AfterViewInit {
   private _batteingColumn: TemplateRef<any>;
   private _connectedColumn: TemplateRef<any>;
   private _rmsStatusColumn: TemplateRef<any>;
-  private _forbiddenToggleColumn: TemplateRef<any>;
 
   private _defination: any;
   private _api: string;

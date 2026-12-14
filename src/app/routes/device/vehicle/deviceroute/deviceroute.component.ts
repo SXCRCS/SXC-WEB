@@ -81,13 +81,12 @@ export class DevicerouteComponent implements AfterViewInit {
     return this._api;
   }
 
-  /** routeFlag：0 不可用，1 可用；兼容 number / string */
-  public routeFlagStateKey(flag: number | string | null | undefined): string {
- 
-    if (flag === 0 || flag === '0'|| !flag) {
+  /** routeFlag：0 不可用，1 可用；兼容 number / string / boolean */
+  public routeFlagStateKey(flag: number | string | boolean | null | undefined): string {
+    if (flag === 0 || flag === '0' || flag === false) {
       return 'routes.device.vehicle.deviceroute.state.0';
     }
-    if (flag === 1 || flag === '1'|| flag ) {
+    if (flag === 1 || flag === '1' || flag === true) {
       return 'routes.device.vehicle.deviceroute.state.1';
     }
     return 'routes.device.vehicle.deviceroute.state.unknown';
