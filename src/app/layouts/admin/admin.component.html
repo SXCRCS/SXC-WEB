@@ -195,23 +195,23 @@
   <nz-drawer
     *ngIf="layout.media == 'mobile'"
     class="nav-drawer"
+    [nzContent]="$nav"
     [nzVisible]="layout.sidenavopen"
     [nzPlacement]="'left'"
     [nzWidth]="255"
     [nzClosable]="false"
     [nzBodyStyle]="{ padding: '0' }"
     (nzOnClose)="layout.sidenavopen = false">
-    <ng-container *ngTemplateOutlet="$nav"></ng-container>
   </nz-drawer>
 
   <nz-drawer
     *ngIf="layout.media == 'mobile'"
+    [nzContent]="$settings"
     [nzVisible]="layout.settingsopen"
     [nzPlacement]="'right'"
     [nzWidth]="280"
     [nzClosable]="true"
     (nzOnClose)="layout.settingsopen = false">
-    <ng-container *ngTemplateOutlet="$settings"></ng-container>
   </nz-drawer>
 </div>
 

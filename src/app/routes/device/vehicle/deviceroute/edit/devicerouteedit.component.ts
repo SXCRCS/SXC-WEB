@@ -65,13 +65,7 @@ export class DevicerouteEditComponent implements OnInit {
     const routeId = this.data.row.id;
     const res = await this._http
       .put(`deviceroute/${routeId}`, { status })
-      .catch((e) => {
-        this._toast.show(
-          e.error?.errorMessage
-            ? `${this._i18n.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})`
-            : this._i18n.translate('shared.notification.unknown')
-        );
-      });
+      .catch(() => undefined);
     if (res !== undefined) {
       this._toast.show(this._i18n.translate('shared.notification.success'));
       this._modalRef.close(true);

@@ -16,6 +16,7 @@ import { VehicleTaskEditComponent } from './edit/edit.component';
   styleUrls: ['./task.component.scss'],
   queries: {
     _template: new ViewChild('$crud'),
+    _reference: new ViewChild('$reference'),
     _timeColumn: new ViewChild('$time'),
     _kindColumn: new ViewChild('$kind'),
     _statusColumn:new ViewChild('$steps'),
@@ -30,6 +31,7 @@ import { VehicleTaskEditComponent } from './edit/edit.component';
 export class VehicleTaskComponent implements AfterViewInit {
 
   private _template: CrudComponent;
+  private _reference: TemplateRef<any>;
   private _timeColumn: TemplateRef<any>;
   private _defination: any;
   private _api: string;
@@ -53,7 +55,7 @@ export class VehicleTaskComponent implements AfterViewInit {
     setTimeout(() => {
       this._defination = [{
         id: 'rmsStatus',
-        header: 'routes.device.instruction.states',
+        header: 'routes.device.taskLists.assignment',
         template: this._stateColumn,
         sortable: false,
         style: { cursor: 'default' }
@@ -65,8 +67,9 @@ export class VehicleTaskComponent implements AfterViewInit {
         filter: {order: 1, field: 'text' }
       }, {
         id: 'relativeTaskNo',
+        template: this._reference,
         header: 'routes.device.vehicle.task.relativeTaskNo',
-        filter: { field: 'text' }
+        filter: { order: 2, field: 'text' }
       }, {
         id: 'taskKind',
         header: 'routes.device.vehicle.task.taskKind',
@@ -102,7 +105,7 @@ export class VehicleTaskComponent implements AfterViewInit {
         header: 'routes.device.vehicle.task.status',
         template: this._statusColumn,
         tag: { '0': 'default', '1': 'processing', '2': 'processing', '3': 'processing', '4': 'success', '900': 'error', '999': 'success' },
-        filter: {  field: 'select', range: [{ id: '0', name: 'routes.device.vehicle.task.statusstep.0' }, { id: '1', name: 'routes.device.vehicle.task.statusstep.1' }, { id: '2', name: 'routes.device.vehicle.task.statusstep.2' }, { id: '3', name: 'routes.device.vehicle.task.statusstep.3'}, { id: '4', name: 'routes.device.vehicle.task.statusstep.4' }] }
+        filter: { order: 3, field: 'select', convertor: (val: string) => val?.length ? 'state=' + encodeURIComponent(val) + '&' : '', range: [{ id: '0', name: 'routes.device.vehicle.task.statusstep.0' }, { id: '1', name: 'routes.device.vehicle.task.statusstep.1' }, { id: '2', name: 'routes.device.vehicle.task.statusstep.2' }, { id: '3', name: 'routes.device.vehicle.task.statusstep.3'}, { id: '4', name: 'routes.device.vehicle.task.statusstep.4' }] }
       
       },{
         id: 'origin_pallet_barcode',
@@ -198,11 +201,7 @@ export class VehicleTaskComponent implements AfterViewInit {
       const res = await this._httpService.post('rmstask', { 
         id: item.taskNo,
         device: item.rmsNo,
-      }).catch(e => {
-        this._toastService.show(e.error?.errorMessage ?
-          `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})` :
-          this._i18nService.translate('shared.notification.unknown'));
-      });
+      }).catch(() => undefined);
       if (res !== undefined) {
         this._toastService.show(this._i18nService.translate('shared.notification.success'));
         this._template.refresh();
@@ -216,11 +215,7 @@ export class VehicleTaskComponent implements AfterViewInit {
       const res = await this._httpService.post(`rmstask/${item.taskNo}`, { 
         id: item.taskNo,
         device: item.rmsNo,
-      }).catch(e => {
-        this._toastService.show(e.error?.errorMessage ?
-          `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})` :
-          this._i18nService.translate('shared.notification.unknown'));
-      });
+      }).catch(() => undefined);
       if (res !== undefined) {
         this._toastService.show(this._i18nService.translate('shared.notification.success'));
         this._template.refresh();

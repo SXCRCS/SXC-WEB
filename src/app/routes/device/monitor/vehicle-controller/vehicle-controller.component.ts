@@ -158,11 +158,7 @@ export class VehicleControllerComponent {
       status: this._status,
       taskKind: '100',
       barcode: this.data.deviceId
-    }).catch(e => {
-      this._toastService.show(e.error?.errorMessage ?
-        `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})` :
-        this._i18nService.translate('shared.notification.unknown'));
-    });
+    }).catch(() => undefined);
     if (res !== undefined) {
       this._toastService.show(this._i18nService.translate('vehicleController.sendSuccess'));
       // yzc - 发送成功后清空目标，等待下一次操作

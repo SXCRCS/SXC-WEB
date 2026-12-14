@@ -127,6 +127,11 @@ export class RouterService {
     }
   }
 
+  // 仅用于按需显示与预读本人已有菜单；实际访问仍经过原路由守卫和后端 ACL。
+  public hasMenu(url: string): boolean {
+    return !!this._path[url]?.length;
+  }
+
   public permit(...items: string[]): void {
     this._permission = items.reduce((obj: any, item: any) => { return obj[item] = true, obj }, {});
   }

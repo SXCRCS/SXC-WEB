@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { CanActivate, CanActivateChild, ActivatedRouteSnapshot, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { Observable } from 'rxjs';
-import { HttpService } from '@app/core/services/http.service';
+import { HttpService, webApis } from '@app/core/services/http.service';
 import { RouterService } from '@app/core/services/router.service';
 import { AdminComponent } from '@app/layouts/admin/admin.component';
 
@@ -25,8 +25,18 @@ export class ActivateGuard implements CanActivate, CanActivateChild {
     else {
       // 请求服务，返回 Promise<boolean>
       return new Promise(resolve => {
-        this._httpService.get(`users/current/routes/${encodeURIComponent(state.url).toLowerCase()}`).then(
-          r => resolve((this._routerService.permit(...<string[]>r), true)),
+        // Native RCS checks an encoded URL. Only a gateway which explicitly opts in
+        // may take the path form; denied requests never retry through another endpoint.
+        const path = state.url.split(/[?#]/, 1)[0].replace(/\/+$/, '');
+        const endpoint = webApis['routeCheckMode'] === 'path-v1'
+          ? 'users/current/route-check' + path
+          : 'users/current/routes/' + encodeURIComponent(state.url).toLowerCase();
+        this._httpService.get(endpoint).then(
+          permissions => {
+            if (!Array.isArray(permissions) || !permissions.every(p => typeof p === 'string')) return resolve(false);
+            this._routerService.permit(...permissions);
+            resolve(true);
+          },
           _ => resolve(false)
         );
       });

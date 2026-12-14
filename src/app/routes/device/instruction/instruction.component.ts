@@ -56,7 +56,11 @@ export class InstructionComponent implements AfterViewInit, OnDestroy {
         template: this._stateColumn,
         sortable: false,
         style: { cursor: 'default' },
-        header: 'routes.device.instruction.states'
+        header: 'routes.device.instruction.states',
+        filter: { order: 2, field: 'select', range: [
+          ['Created', 'created'], ['Ready', 'ready'], ['ReadyAm', 'readyAm'], ['Sent', 'sent'],
+          ['Running', 'running'], ['Error', 'error'], ['Completed', 'complete']
+        ].map(([id, key]) => ({ id, name: 'routes.device.instruction.state.' + key })) }
       }, {
         id: 'task',
         header: 'routes.device.instruction.task',
@@ -69,7 +73,7 @@ export class InstructionComponent implements AfterViewInit, OnDestroy {
       }, {
         id: 'number',
         header: 'routes.device.instruction.number',
-        filter: { order: 2, field: 'text' }
+        filter: { order: 6, field: 'text' }
       }, {
         id: 'type',
         header: 'routes.device.instruction.type',
@@ -93,8 +97,7 @@ export class InstructionComponent implements AfterViewInit, OnDestroy {
         header: 'routes.device.instruction.destination'
       },  {
         id: 'currenLocation',
-        header: 'routes.device.instruction.currenLocation',
-        filter: { order: 7, field: 'text' }
+        header: 'routes.device.instruction.currenLocation'
       },{
         id: 'generatedTime',
         header: 'routes.device.instruction.generated',
@@ -174,7 +177,10 @@ export class InstructionComponent implements AfterViewInit, OnDestroy {
         }
       }
       if (item.error) {
-        const error = JSON.parse(item.error);
+        let error: any;
+        try { error = typeof item.error === 'string' ? JSON.parse(item.error) : item.error; }
+        catch { return; } // Older devices also report plain text.
+        if (!error?.error) { item.error = typeof item.error === 'string' ? item.error : ''; return; }
         switch (item.state) {
           case 'Ready':
             item.error = `server.${error.error}`;
@@ -196,6 +202,7 @@ export class InstructionComponent implements AfterViewInit, OnDestroy {
 
   /** yzc 设备任务状态 → 胶囊样式（tone 见 .templates/crud/status-pill.ts） */
   private readonly _statusMetaMap: { [state: string]: StatusPill } = {
+    'Created': { tone: 'gray', icon: 'clock-circle', text: 'routes.device.instruction.state.created' },
     'Ready': { tone: 'gray', icon: 'pause-circle', text: 'routes.device.instruction.state.ready' },
     'ReadyAm': { tone: 'orange', icon: 'field-time', running: true, text: 'routes.device.instruction.state.readyAm' },
     'Sent': { tone: 'purple', icon: 'send', anim: 'drive', running: true, text: 'routes.device.instruction.state.sent' },
@@ -203,7 +210,7 @@ export class InstructionComponent implements AfterViewInit, OnDestroy {
     'Completed': { tone: 'green', icon: 'check-circle', theme: 'fill', text: 'routes.device.instruction.state.complete' },
     'Error': { tone: 'red', icon: 'close-circle', theme: 'fill', text: 'routes.device.instruction.state.error' },
   };
-  private readonly _statusMetaDefault: StatusPill = { tone: 'gray', icon: 'clock-circle', text: 'routes.device.instruction.state.created' };
+  private readonly _statusMetaDefault: StatusPill = { tone: 'gray', icon: 'clock-circle', text: 'routes.device.taskLists.unknown' };
   // 就绪但带错误原因（如找不到路径）时用橙色提醒
   private readonly _statusMetaReadyError: StatusPill = { tone: 'orange', icon: 'warning', text: 'routes.device.instruction.state.ready' };
 
@@ -211,7 +218,7 @@ export class InstructionComponent implements AfterViewInit, OnDestroy {
     if (row?.state === 'Ready' && row?.error) {
       return this._statusMetaReadyError;
     }
-    return this._statusMetaMap[row?.state] || this._statusMetaDefault;
+    return Object.hasOwn(this._statusMetaMap, row?.state) ? this._statusMetaMap[row.state] : this._statusMetaDefault;
   }
 
   /** 整行按状态加左侧色条/底色（工具栏着色按钮可关） */
@@ -227,11 +234,7 @@ export class InstructionComponent implements AfterViewInit, OnDestroy {
 
   public resend = async (id: number) => {
     if (await this._dialogService.confirm(this._i18nService.translate('shared.notification.confirm'))) {
-      const res = await this._httpService.post('instructions', { id: id }).catch(e => {
-        this._toastService.show(e.error?.errorMessage ?
-          `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})` :
-          this._i18nService.translate('shared.notification.unknown'));
-      });
+      const res = await this._httpService.post('instructions', { id: id }).catch(() => undefined);
       if (res !== undefined) {
         this._toastService.show(this._i18nService.translate('shared.notification.success'));
         this._template.refresh();
@@ -254,11 +257,7 @@ export class InstructionComponent implements AfterViewInit, OnDestroy {
           }
         }
       }
-      const res = await this._httpService.delete(`instructions/${id}`, { forward }).catch(e => {
-        this._toastService.show(e.error?.errorMessage ?
-          `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})` :
-          this._i18nService.translate('shared.notification.unknown'));
-      });
+      const res = await this._httpService.delete(`instructions/${id}`, { forward }).catch(() => undefined);
       if (res !== undefined) {
         this._toastService.show(this._i18nService.translate('shared.notification.success'));
         this._template.refresh();

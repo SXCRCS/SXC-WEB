@@ -186,10 +186,18 @@ export class AdminComponent implements OnDestroy {
       { key: 'device', items: [] as RouterItem[] },
       { key: 'system', items: [] as RouterItem[] }
     ];
+    // 只调整展示用分组：已授权的根级报警叶放在设备组末尾、系统组之前。
+    // 沿用原对象的 active / media；不动路由树、默认首页或其他项的相对顺序。
+    let alarm: RouterItem | undefined;
     (this.menu.items || []).forEach(item => {
+      if (item.url === '/device/alarms' && !item.children?.length) {
+        alarm ??= item;
+        return;
+      }
       const group = result.find(itemGroup => itemGroup.key === this.groupOf(item));
       group && group.items.push(item);
     });
+    if (alarm) result.find(group => group.key === 'device').items.push(alarm);
     return result.filter(group => group.items.length);
   }
 
@@ -309,7 +317,7 @@ export class AdminComponent implements OnDestroy {
           id: item.id,
           parent: item.parent,
           header: item.name,
-          icon: item.icon,
+          icon: item.icon || (item.parameter === '/device/alarms' ? 'notifications' : item.icon),
           url: item.parameter,
           media: item.media?.split(',').reduce((obj: any, item: string) => { return obj[item] = true, obj }, {})
         }));
@@ -328,10 +336,13 @@ export class AdminComponent implements OnDestroy {
   //上线
   private async online(): Promise<void> {
     if (this._alive) {
+      const sessionAtConnect = localStorage.getItem('token');
       this._onlineHub = await this._signalrService.connect('identity', {
         kickout: async () => {
           this._onlineHub.stop();
           await this._dialogService.alert(this._i18nService.translate('shared.notification.kickout'));
+          if (localStorage.getItem('token') !== sessionAtConnect) return;
+          localStorage.removeItem('token');
           this._routerService.navigate('/auth/login');
         }
       }).catch(e => {
@@ -418,7 +429,8 @@ export class AdminComponent implements OnDestroy {
   //注销
   public logout(): void {
     this._$progress.progressRef = null;
-    this._httpService.delete('sessions', { reason: 'Logout' });
+    this._httpService.delete('sessions', { reason: 'Logout' }).catch(() => {});
+    localStorage.removeItem('token');
     this._routerService.navigate('/auth/login');
   }
 }

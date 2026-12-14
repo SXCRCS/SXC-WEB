@@ -25,13 +25,24 @@
   touch-action: none;
   cursor: grab;
 }
+.surface:focus-visible { outline: 2px solid var(--app-primary); outline-offset: -2px; }
 .surface:active { cursor: grabbing; }
 .plan {
   position: absolute;
+  transform-origin: 50% 50%;
   inset: 6px 12px 6px 5px;
   width: calc(100% - 17px);
   height: calc(100% - 12px);
   text { text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+}
+.overview {
+  .shelves { fill: var(--map-shelf); stroke: var(--map-shelf-rim); }
+  .rails { fill: var(--map-track); stroke: var(--map-track-rim); stroke-width: 2; }
+  .origin { fill: none; stroke: var(--path); stroke-width: 4; }
+}
+.cell-code {
+  font: 500 8px Consolas, monospace;
+  fill: var(--canvas-axis);
 }
 .axes { font: 500 13px Consolas, monospace; fill: var(--canvas-axis); }
 .cell .base { fill: url(#rack); stroke: var(--map-shelf-rim); }
@@ -39,12 +50,29 @@
 .node { fill: var(--map-node); }
 .charger { fill: var(--map-charger); }
 .goods { fill: var(--cargo); stroke: var(--map-goods-rim); background: var(--cargo); }
+.cell-cargo {
+  fill: var(--cargo, #faad14);
+  stroke: #583400;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  rect { filter: drop-shadow(0 0 1px var(--surface)); }
+  path { fill: none; stroke-linecap: round; }
+}
+.cell-cargo-key { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .unit-border, .ring { fill: none; }
 .car, .unit { cursor: pointer; }
 // 车壳、货箱外框、光晕及扩散环共用车辆状态色
 .car {
   transition: transform .32s ease-out;
   text { fill: var(--map-car-dark); font-family: Consolas, monospace; font-weight: bold; }
+  .beacon { stroke: var(--surface); stroke-width: 2; }
+  .active-id {
+    font-size: 18px;
+    fill: #fff;
+    stroke: var(--map-car-dark);
+    stroke-width: 3px;
+    paint-order: stroke;
+  }
   .on-box { fill: var(--map-car); }
   .glow { fill: currentColor; opacity: .55; filter: blur(2.5px); }
   .pulse {
@@ -97,7 +125,7 @@
   .link, .ahead { stroke-dasharray: 5 4; }
 }
 .pass { pointer-events: none; }
-.picking .cell { cursor: crosshair; }
+.picking .cell, .picking .overview { cursor: crosshair; }
 .floor-bar, .zoom-bar, .route-switch, .route-key, .traffic-strip, .route-summary, .block-summary {
   display: flex;
   align-items: center;
@@ -162,4 +190,10 @@ button {
   border: 1px solid var(--app-border);
   button { min-width: 30px; height: 26px; }
   button:first-child, button:last-child { font-size: 16px; }
+}
+
+// 小屏保留可拖动区域与缩放控件，不改图元和视图坐标。
+@media (max-width: 1024px), (max-height: 640px) {
+  .surface { min-height: clamp(176px, 40vw, 260px); }
+  .zoom-bar button { height: 40px; min-width: 42px; }
 }

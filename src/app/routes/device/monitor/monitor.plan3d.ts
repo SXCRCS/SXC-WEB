@@ -1,4 +1,9 @@
-import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Object3D, Plane, Ray, Raycaster, RepeatWrapping, Vector3 } from 'three';
+import { AdditiveBlending, BufferGeometry, Camera, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Object3D, Plane, Ray, Raycaster, RepeatWrapping, ShapeUtils, Vector2, Vector3 } from 'three';
+import { PlanLod } from './plan-lod';
+import type { FloorBadge } from './plan-navigation';
+import type { VisualEquipment } from './equipment-telemetry';
+import { EquipmentMotion } from './equipment-motion';
+import { MachineModels, TRANSFER_TOP } from './machine-model';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Easing, Tween } from '@tweenjs/tween.js';
 import { FloorCell, FloorMap, FloorRoute, buildFloor, carFont, cellId, pitch, vehicleDisplayState } from './floor-map';
@@ -54,6 +59,12 @@ interface Unit {
   state: string;
   floor: number;
   loaded?: Object3D;
+  motion?: EquipmentMotion;
+  marker?: Mesh;
+  travel?: number;
+  stripes?: Mesh;
+  radius?: number;
+  transferLamp?: Mesh;
   paint: () => void;
   [key: string]: any;
 }
@@ -91,7 +102,7 @@ class Solid {
   }
 
   /** 棱柱：rim 为顶面描边色，far 为远端顶色（与平面图的渐变对应） */
-  public prism(line: Point[], y0: number, y1: number, color: string, rim?: { color: string, width: number, far?: string, up?: Point, side?: string }, gain = 1): this {
+  public prism(line: Point[], y0: number, y1: number, color: string, rim?: { color: string, width: number, far?: string, up?: Point, side?: string }, gain = 1, holes: Point[][] = []): this {
     const fill = new Color(color).multiplyScalar(gain), edge = new Color(rim?.color ?? color).multiplyScalar(gain);
     const wall = new Color(rim?.side ?? color).multiplyScalar(gain);
     const n = line.length;
@@ -117,8 +128,16 @@ class Solid {
         this.tri(ta, ib, tb, edge);
         this.tri(ta, ia, ib, edge);
       }
-      if (i > 0 && i < n - 1) {
+      if (!holes.length && i > 0 && i < n - 1) {
         this.tri([inner[0][0], y1, inner[0][1]], [inner[j][0], y1, inner[j][1]], [inner[i][0], y1, inner[i][1]], tones[0], tones[j], tones[i]);
+      }
+    }
+    if (holes.length) {
+      const path = (points: Point[]) => points.map(([x, z]) => new Vector2(x, z));
+      const points = inner.concat(...holes), vertex = (i: number) => [points[i][0], y1, points[i][1]];
+      // Cut actual lift wells through each slab. Earcut CCW in XZ points down in Three.
+      for (const [a, b, c] of ShapeUtils.triangulateShape(path(inner), holes.map(path))) {
+        this.tri(vertex(a), vertex(c), vertex(b), fill);
       }
     }
     return this;
@@ -199,9 +218,11 @@ function rounded(rect: Rect, radius: number, segments = 3): Point[] {
 export class MonitorPlan3D {
   public readonly root = new Group();
   /** 点击楼层牌 */
-  public onfloor: (index: number) => void;
 
+  private _lod = new PlanLod(this.root);
   private _layout: any;
+  private _shaft = '';
+  private _observed = new Set<number>();
   private _theme: PlanTheme;
   private _step = 11;
   private _cell = 10;
@@ -212,13 +233,21 @@ export class MonitorPlan3D {
   private _light = new Vector3();
   private _maps: (FloorMap | null)[] = [];
   private _floors: Group[] = [];
+  private _frames: { full: Group, slice: Mesh }[] = [];
   private _labels: { object: CSS2DObject, floor: () => number }[] = [];
   private _units: { [id: string]: Unit } = {};
   private _goods: { mesh: InstancedMesh, loaded: Set<string> }[] = [];
   private _goodsDirty = new Set<number>();
   private _frame: Rect;
   private _gap = 10;
+  private _elevations: number[];
+  private _compact = 10;
+  private _models: MachineModels;
+  private _simulated = false;
+  private _machines: Unit[] = [];
+  private readonly _reduce = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   private _solo = -1;
+  private _carsWithPins: { unit: Unit, label: CSS2DObject }[] = [];
   private _selected: { id: string, mesh?: Mesh };
   private _route: Mesh;
   private _solid = new MeshBasicMaterial({ vertexColors: true });
@@ -237,6 +266,7 @@ export class MonitorPlan3D {
   constructor(layout: any, theme: PlanTheme) {
     this._layout = layout;
     this._theme = theme;
+    this._models = new MachineModels(theme.map.conveyor, theme.map.lift);
     this._dark = new Color(theme.map.plate).getHSL({ h: 0, s: 0, l: 0 }).l < .4;
     this._plate.opacity = this._dark ? .86 : .95;
     this._build();
@@ -249,45 +279,49 @@ export class MonitorPlan3D {
 
   // ---------------------------------------------------------------- 尺寸
 
+  /** Map the *actual* landing table, even with non-uniform floor heights.
+   * Extra spacing is a view offset, never a change in reported device position. */
+  private _y(level: number, gap = this._gap): number {
+    const i = Math.max(0, Math.floor(level)), start = this._elevations[i] ?? 5 + i * 10;
+    const end = this._elevations[i + 1] ?? start;
+    return start - this._elevations[0] + (end - start) * (level - i) + level * (gap - this._compact);
+  }
+
   /** 画面需要容纳的包围点 */
   public corners(gap = this._gap): Vector3[] {
-    const f = this._frame, from = this._solo < 0 ? 0 : this._solo, to = this._solo < 0 ? this._floors.length - 1 : this._solo;
-    const top = to * gap + (this._has('elevator') ? 9 : 6);
+    const focus = this._units[this._shaft], f = focus ? this._rect(focus.item) : this._frame;
+    const from = this._solo < 0 ? 0 : this._solo, to = this._solo < 0 ? this._floors.length - 1 : this._solo;
+    const top = this._y(to, gap) + (this._has('elevator') ? .75 * this._step + 1 : 6);
     const list: Vector3[] = [];
     for (const x of [f.x - f.w / 2, f.x + f.w / 2]) {
       for (const z of [f.z - f.d / 2, f.z + f.d / 2]) {
-        list.push(new Vector3(x, from * gap + PLATE_BOTTOM, z), new Vector3(x, top, z));
+        list.push(new Vector3(x, this._y(from, gap) + PLATE_BOTTOM, z), new Vector3(x, top, z));
       }
     }
     return list;
   }
 
-  /**
-   * 层间距：展开时让相邻楼层在屏幕上尽量互不遮挡，画面高度不够就按画布比例收紧；叠放时接近实际层高
-   */
+  /** 展开只改变展示比例；不再把整张图的纵深换算成无限增长的井道。 */
   public gapFor(open: boolean, elevation: number, aspect: number): number {
-    const closed = 1.3 * this._step;
-    if (!open || this._floors.length < 2) {
-      return closed;
-    }
-    const width = this._wide ? this._frame.d : this._frame.w, depth = this._wide ? this._frame.w : this._frame.d;
-    const sin = Math.sin(elevation), cos = Math.cos(elevation);
-    const clear = 1.06 * depth * sin / cos;
-    const room = (width / (.86 * aspect) - depth * sin) / cos / (this._floors.length - 1);
-    return Math.max(closed, Math.min(clear, Math.max(room, .6 * clear)));
+    if (!open || this._floors.length < 2 || this._floors.length > 4) return this._compact;
+    const depth = this._wide ? this._frame.w : this._frame.d;
+    const clearance = depth * Math.tan(elevation) + .95 * this._step;
+    const limit = Math.min(2.25 * this._step, this._compact * (aspect < 1 ? 2.25 : 2.1));
+    return Math.max(this._compact, Math.min(limit, clearance));
   }
 
-  /** 默认俯角：层数多就压低视线，让各层在当前画布里刚好排开；层数少则抬高，更接近平面图 */
+  /** 展开时降低视线，叠放时方便俯看。地图单独指定的相机参数仍优先。 */
   public elevationFor(open: boolean, aspect: number): number {
-    const width = this._wide ? this._frame.d : this._frame.w, depth = this._wide ? this._frame.w : this._frame.d;
-    const sin = width / (.86 * aspect) / (1.06 * depth * (open ? this._floors.length : 1));
-    return Math.max(open ? 28 : 34, Math.min(46, Math.asin(Math.min(1, sin)) * 180 / Math.PI));
+    if (this._shaft) return 12;
+    if (this._solo >= 0) return 34;
+    if (!open || this._floors.length < 2) return this._floors.length === 1 ? 32 : this._floors.length > 4 ? 11.25 : 22;
+    return Math.min(13, Math.max(9, 10.5 + (1.8 - aspect) * 2));
   }
 
   public setGap(gap: number): void {
     this._gap = gap;
     this._syncPins();
-    this._floors.forEach((floor, i) => floor.position.y = i * gap);
+    this._floors.forEach((floor, i) => floor.position.y = this._y(i, gap));
     for (const id in this._units) {
       this._units[id].arrange?.();
     }
@@ -298,7 +332,7 @@ export class MonitorPlan3D {
     const mask = Number(object.userData.layer) || 0;
     object.userData.planY ??= object.position.y;
     const index = this._floors.findIndex((_, i) => (mask & (1 << i)) !== 0);
-    object.position.y = object.userData.planY + (index < 0 ? -5 : index * (this._gap - 10) - 5 + .06);
+    object.position.y = object.userData.planY + (index < 0 ? -this._elevations[0] : this._y(index) - this._elevations[index] + .06);
   }
 
   // ---------------------------------------------------------------- 搭建
@@ -312,6 +346,12 @@ export class MonitorPlan3D {
     this._step = Number(layout.axis?.step) || 11;
     this._cell = Number(layout.axis?.cell) || 10;
     const count = Math.max(layout.layer?.length || 0, layout.stock?.length || 0, layout.track?.length || 0);
+    // pos.l is a physical, one-dimensional landing table; display levels are zero-based.
+    const heights = (layout.device || []).find((d: any) => d.type === 'elevator' &&
+      Array.isArray(d.pos.l) && d.pos.l.length === count && d.pos.l.every((h: number, i: number, a: number[]) =>
+        Number.isFinite(h) && (!i || h > a[i - 1])))?.pos.l;
+    this._elevations = heights || Array.from({ length: Math.max(1, count) }, (_, i) => 5 + 10 * i);
+    if (count > 1) this._compact = (this._elevations[count - 1] - this._elevations[0]) / (count - 1);
     this._maps = Array.from({ length: count }, (_, i) => buildFloor(layout, i, () => null, true));
 
     // 各层共用一个外框，上下对齐
@@ -363,6 +403,7 @@ export class MonitorPlan3D {
           item.type === 'conveyor' ? this._buildConveyor(id, item) : this._buildBlock(id, item);
       if (unit) {
         this._units[id] = unit;
+        if (unit.motion) this._machines.push(unit);
         unit.group.traverse(object => object.userData.id = id);
         unit.paint();
       }
@@ -454,15 +495,40 @@ export class MonitorPlan3D {
     const f = this._frame, size = .92 * this._step;
     // 半透明玻璃底板 + 发光描边 + 外侧柔光
     const line = rounded(f, 5, 5), inside = rounded({ ...f, w: f.w - 1.1, d: f.d - 1.1 }, 4.5, 5);
-    const plate = new Mesh(new Solid(this._light, this._dark ? .62 : .82).prism(line, PLATE_BOTTOM, PLATE_TOP, c.plate, { color: c.plate, width: .4, side: c['plate-rim'] }).build(), this._plate);
+    const wells: Point[][] = (this._layout.device || [])
+      .filter((item: any) => item.type === 'elevator' && (item.layer & (1 << index)) !== 0)
+      .map((item: any) => {
+        const r = this._rect(item);
+        // All four uprights must clear the opening, including the outer returns.
+        return rounded(r, .15, 1);
+      });
+    const plate = new Mesh(new Solid(this._light, this._dark ? .62 : .82).prism(line, PLATE_BOTTOM, PLATE_TOP, c.plate, { color: c.plate, width: .4, side: c['plate-rim'] }, 1, wells).build(), this._plate);
     plate.renderOrder = -2;
     const halo = this._quad({ x: f.x, z: f.z, w: 1.16 * f.w, d: f.d + .16 * f.w }, PLATE_BOTTOM - .2, this._halo(f.w, f.d));
     halo.renderOrder = -3;
-    floor.add(halo, plate, new Mesh(new Solid(this._light, this._dark ? .62 : .82).ring(line, inside, PLATE_TOP + .03, c['plate-rim']).build(), this._solid));
+    const frame = new Group();
+    frame.add(halo, plate, new Mesh(new Solid(this._light, this._dark ? .62 : .82).ring(line, inside, PLATE_TOP + .03, c['plate-rim']).build(), this._solid));
+    floor.add(frame);
+    // A stacked 2–4-storey warehouse used to carry one opaque ruler over each
+    // shaft mouth. Keep a single full base ruler and restore all markings in a cut.
+    if (this._maps.length > 4 || (index > 0 && wells.length > 0)) {
+      // The extra annotation margins otherwise hide the vertical guides. Remove only those
+      // margins in the stack, not any cells, walls, shaft openings or physical height.
+      const trim = 1.40 * this._step;
+      const rim = rounded({ x: f.x + (this._right.x + this._up.x) * trim / 2,
+        z: f.z + (this._right.z + this._up.z) * trim / 2, w: f.w - trim, d: f.d - trim }, 2, 3);
+      const slice = new Mesh(new Solid(this._light).prism(rim, PLATE_BOTTOM, PLATE_TOP, c.plate,
+        { color: c['plate-rim'], width: .30, side: c.lift }, 1, wells).build(), this._plate);
+      slice.renderOrder = -2;
+      frame.visible = false;
+      floor.add(slice);
+      this._frames.push({ full: frame, slice });
+    }
     // 整层由近左到远右逐渐提亮，像一束斜光扫过
     const gain = (x: number, z: number) => (this._dark ? .84 : .97) + (this._dark ? .2 : .03) * (((x - f.x) / f.w) * (this._right.x + this._up.x) + ((z - f.z) / f.d) * (this._right.z + this._up.z) + 1);
     const covered = this._footprints(index);
     const shelves: FloorCell[] = [];
+    const silhouette = new Solid(this._light, this._dark ? .62 : .82);
     const segments = (map?.cells.size || 0) > 4000 ? 1 : 3;
     const pending: { at: Rect, charging: boolean }[] = [];
     map?.cells.forEach(cell => {
@@ -471,6 +537,10 @@ export class MonitorPlan3D {
         return;
       }
       const at = { x, z, w: size, d: size };
+      // The distant floor uses simple prismatic silhouettes, not a scaled copy of the rounded mesh.
+      const r = size * .5, track = cell.track || cell.charging;
+      silhouette.prism([[x+r, z+r], [x-r, z+r], [x-r, z-r], [x+r, z-r]], PLATE_TOP,
+        track && !cell.charging ? TRACK_TOP : 0, cell.charging ? c.charger : track ? c.track : c.shelf);
       if (cell.charging) {
         solid.prism(rounded(at, .08 * this._step, segments), PLATE_TOP, TRACK_TOP, c.track, { color: c['track-rim'], width: .2, side: c['track-rim'] }, gain(x, z));
         solid.prism(rounded({ x, z, w: .85 * this._step, d: .85 * this._step }, .13 * this._step, segments), TRACK_TOP, 0, c.charger);
@@ -486,7 +556,9 @@ export class MonitorPlan3D {
         shelves.push(cell);
       }
     });
-    floor.add(new Mesh(solid.build(), this._solid));
+    const full = new Mesh(solid.build(), this._solid), coarse = new Mesh(silhouette.build(), this._solid);
+    floor.add(full, coarse);
+    this._lod.floor(full, coarse);
     for (const { at } of pending) {
       floor.add(this._quad(at, .03, this._decal('charger', 1, 1, g => {
         g.fillStyle = '#fff';
@@ -502,8 +574,7 @@ export class MonitorPlan3D {
     goods.frustumCulled = false;
     floor.add(goods);
     this._goods[index] = { mesh: goods, loaded: new Set() };
-    this._buildRuler(index, floor);
-    this._buildTag(index, floor);
+    this._buildRuler(index, frame);
   }
 
   /** 本层设备占地（格子不再重复画） */
@@ -549,23 +620,6 @@ export class MonitorPlan3D {
     };
     strip(this._wide ? rows : bays, true, this._wide);
     strip(this._wide ? bays : rows, false, !this._wide);
-  }
-
-  private _buildTag(index: number, floor: Group): void {
-    const element = document.createElement('button');
-    element.type = 'button';
-    element.className = 'plan-floor-tag';
-    element.textContent = `${index + 1}F`;
-    element.addEventListener('pointerdown', e => e.stopPropagation());
-    element.addEventListener('click', e => {
-      e.stopPropagation();
-      this.onfloor?.(index);
-    });
-    const f = this._frame;
-    const at = new Vector3(f.x, PLATE_TOP, f.z)
-      .addScaledVector(this._right, -(this._wide ? f.d : f.w) / 2)
-      .addScaledVector(this._up, -.12 * (this._wide ? f.w : f.d));
-    this._label(element, floor, at, () => index);
   }
 
   private _label(element: HTMLElement, parent: Object3D, at: Vector3, floor: () => number): CSS2DObject {
@@ -652,17 +706,19 @@ export class MonitorPlan3D {
     const load = new Mesh(shape.box, this._solid);
     load.position.y = shape.lift + .05;
     load.visible = false;
-    load.add(frame, this._quad(label, .42 * m + .08, this._carNumber(id, true)));
+    const loadNumber = this._quad(label, .42 * m + .08, this._carNumber(id, true));
+    load.add(frame, loadNumber);
     const glow = this._quad({ x: 0, z: 0, w: 3 * w, d: 3 * d }, .08, this._hidden);
     const pulse = new Mesh(new Solid(this._light, this._dark ? .62 : .82).ring(rounded({ x: 0, z: 0, w: 1.12 * w, d: 1.12 * d }, .28 * m, 5), rounded({ x: 0, z: 0, w: w, d: d }, .25 * m, 5), .1, '#ffffff').build());
     pulse.visible = false;
-    group.add(glow, pulse, new Mesh(shape.body, this._solid), casing, gaps, this._quad(label, shape.deck + .1, this._carNumber(id, false)), load);
+    const chassis = new Mesh(shape.body, this._solid), number = this._quad(label, shape.deck + .1, this._carNumber(id, false));
+    group.add(glow, pulse, chassis, casing, gaps, number, load);
     group.visible = false;
     const pin = document.createElement('span');
     pin.className = 'plan-pin';
     pin.textContent = id;
     const unit: Unit = {
-      id, type: 'rgv', item, group, size: { w, d }, state: 'offline', floor: -1, loaded: load, pin,
+      id, type: 'rgv', item, group, size: { w, d }, state: 'offline', floor: -1, loaded: load, pin, pulse,
       paint: () => {
         // 同尺寸车辆共享几何体，每辆车独立切换状态材质。
         const color = this._stateColor(unit.state);
@@ -681,139 +737,105 @@ export class MonitorPlan3D {
         pin.style.color = .3 * r + .59 * g + .11 * b > .7 ? c['car-dark'] : '#fff';
       }
     };
-    this._label(pin, group, new Vector3(0, shape.lift + .42 * m + 1.5, 0), () => group.visible ? unit.floor : -2);
+    const tag = this._label(pin, group, new Vector3(0, shape.lift + .42 * m + 1.5, 0), () => group.visible ? unit.floor : -2);
+    this._carsWithPins.push({ unit, label: tag });
+    const preview = this._models.preview(w, d, 'rgv');
+    this._lod.add(group, [
+      [chassis, preview.body, preview.body], [casing, preview.shell, preview.shell],
+      [number, null, null], [loadNumber, null, null], [glow, null, null],
+      [load, shape.box, shape.box], [frame, shape.frame, shape.frame]
+    ], () => id === this.selected || unit.state === 'error');
     return unit;
+  }
+
+  /** 设备局部 +Z 指向对接端。转模型，不转地图包围盒、选中环或拾取坐标。 */
+  private _machineFrame(item: any, group: Group): { w: number, d: number, model: Group } {
+    const r = this._rect(item), axis = String(item.pos.d || (r.w > r.d ? 'x' : 'y'));
+    const alongX = axis.replace('-', '') === 'x', model = new Group();
+    model.rotation.y = (alongX ? Math.PI / 2 : 0) + (axis.startsWith('-') ? Math.PI : 0);
+    group.position.set(r.x, 0, r.z);
+    group.add(model);
+    return { w: (alongX ? r.d : r.w) - .3, d: (alongX ? r.w : r.d) - .3, model };
+  }
+
+  private _machineLoad(w: number, d: number): Mesh {
+    const size = .65 * Math.min(w, d);
+    const load = new Mesh(this._box(size, .45 * this._step, size), this._solid);
+    load.position.y = TRANSFER_TOP + .015;
+    load.visible = false;
+    return load;
   }
 
   private _buildConveyor(id: string, item: any): Unit {
     const index = this._floors.findIndex((_, i) => (item.layer & (1 << i)) !== 0);
     if (index < 0) return null;
-    const c = this._theme.map, rect = this._rect(item), w = rect.w - .3, d = rect.d - .3, top = 1.1;
-    const group = new Group();
-    group.position.set(rect.x, 0, rect.z);
-    const body = new Mesh(new Solid(this._light, this._dark ? .62 : .82).prism(rounded({ x: 0, z: 0, w, d }, .9, 3), PLATE_TOP, top, '#ffffff').build());
-    const face = this._quad({ x: 0, z: 0, w, d }, top + .03, this._hidden);
-    const unitSize = .7 * Math.min(w, d), load = new Mesh(this._box(unitSize, .45 * this._step, unitSize), this._solid);
-    load.position.y = top + .05;
-    load.visible = false;
-    const glow = this._quad({ x: 0, z: 0, w: w + 12, d: d + 12 }, PLATE_TOP + .06, this._hidden);
-    group.add(glow, body, face, load);
+    const group = new Group(), { w, d, model } = this._machineFrame(item, group);
+    const kit = this._models.conveyor(w, d);
+    const light = new Mesh(kit.indicator, this._hidden);
+    const marker = new Mesh(kit.motion, this._tint('#13f1d3'));
+    const stripes = new Mesh(kit.stripes, this._solid);
+    stripes.visible = marker.visible = false;
+    const load = this._machineLoad(w, d);
+    const bed = new Mesh(kit.bed, this._solid);
+    model.add(bed, light, marker, stripes, load);
     this._floors[index].add(group);
-    // 输送方向：pos.d 指定，否则取长边
-    const alongX = item.pos.d ? String(item.pos.d).replace('-', '') === 'x' : item.size.x >= item.size.y;
-    const across = alongX === (this._right.x !== 0);
-    const [cw, ch] = this._cells(w, d);
     const unit: Unit = {
-      id, type: 'conveyor', item, group, size: { w, d }, state: 'offline', floor: index, loaded: load,
-      paint: () => {
-        const color = this._stateColor(unit.state);
-        // 与平面图一致：平时天蓝机身，运行或真故障时整块换状态色
-        const frame = unit.alarm || unit.state === 'running' ? color : c.conveyor;
-        body.material = this._tint(frame);
-        glow.material = frame === c.conveyor ? this._hidden : this._glow(color);
-        face.material = this._decal(`conveyor${cw.toFixed(2)}x${ch.toFixed(2)}${across}${frame}${color}`, cw, ch, g => {
-          const W = cw * 40, H = ch * 40;
-          this._roundRect(g, 0, 0, W, H, 4, frame, frame === c.conveyor ? c['conveyor-rim'] : frame, 1.4);
-          g.fillStyle = c['conveyor-slot'];
-          g.fillRect(3, across ? 6 : 3, W - 6, H - (across ? 12 : 6));
-          if (!across) {
-            g.fillStyle = frame;
-            g.fillRect(1, 3, 5, H - 6);
-            g.fillRect(W - 6, 3, 5, H - 6);
-          }
-          const length = across ? W : H;
-          for (let i = 5; i + 5 < length - 3; i += 7) {
-            const steel = across ? g.createLinearGradient(i, 0, i + 5.5, 0) : g.createLinearGradient(0, i, 0, i + 5.5);
-            steel.addColorStop(0, c.roller);
-            steel.addColorStop(.45, c['roller-light']);
-            steel.addColorStop(1, c.roller);
-            g.fillStyle = steel;
-            across ? g.fillRect(i, 7.5, 5.5, H - 15) : g.fillRect(7.5, i, W - 15, 5.5);
-          }
-          this._dot(g, W - 6, 6, color);
-        });
-      }
+      id, type: 'conveyor', item, group, size: this._rect(item), state: 'offline', floor: index, loaded: load,
+      marker, travel: d * .76, stripes, radius: kit.radius,
+      motion: new EquipmentMotion('conveyor', id, [index + 1], () => !!this._reduce?.matches),
+      paint: () => light.material = this._tint(this._stateColor(unit.state))
     };
+    const preview = this._models.preview(w, d, 'belt');
+    this._lod.add(group, [[bed, preview.middle, preview.far], [light, kit.indicator, kit.indicator],
+      [stripes, null, null]], () => id === this.selected || unit.state === 'error');
     return unit;
   }
 
   private _buildLift(id: string, item: any): Unit {
-    const c = this._theme.map, rect = this._rect(item), w = rect.w - .3, d = rect.d - .3;
     const layers = this._floors.map((_, i) => i).filter(i => (item.layer & (1 << i)) !== 0);
     if (!layers.length) return null;
-    const group = new Group();
-    group.position.set(rect.x, 0, rect.z);
+    const group = new Group(), { w, d, model } = this._machineFrame(item, group);
+    const kit = this._models.lift(w, d);
+    const guides = new Mesh(kit.guides, this._solid), crown = new Mesh(kit.crown, this._solid);
+    const light = new Mesh(kit.indicator, this._hidden);
+    const stations = layers.map(i => new Mesh(kit.station(i + 1), this._solid));
+    const carriage = new Group(), load = this._machineLoad(w, d);
+    const transferLamp = new Mesh(kit.transferLamp, this._tint('#13f1d3'));
+    transferLamp.visible = false;
+    const deck = new Mesh(kit.car, this._solid);
+    carriage.add(deck, load, transferLamp);
+    crown.add(light);
+    model.add(guides, ...stations, crown, carriage);
     this.root.add(group);
-    const [cw, ch] = this._cells(w, d);
-    const post = Math.min(.9, .08 * Math.min(w, d));
-    const station = new Solid(this._light, this._dark ? .62 : .82)
-      .prism(rounded({ x: 0, z: 0, w, d }, 1.2, 3), PLATE_TOP, .5, c.lift).build();
-    // 各层工位：井口外框，载货台不在本层时露出深色井道
-    const well = this._decal(`well${cw.toFixed(2)}x${ch.toFixed(2)}`, cw, ch, g => {
-      this._roundRect(g, 4, 4, cw * 40 - 8, ch * 40 - 8, 4, c['lift-well']);
-    });
-    const stations = layers.map(i => {
-      const part = new Group();
-      part.add(new Mesh(station, this._solid), this._quad({ x: 0, z: 0, w, d }, .53, well));
-      part.userData.floor = i;
-      group.add(part);
-      return part;
-    });
-    const shaft = new Solid(this._light, this._dark ? .62 : .82), cap = new Solid(this._light, this._dark ? .62 : .82);
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        shaft.prism(rounded({ x: sx * (w / 2 - post), z: sz * (d / 2 - post), w: post, d: post }, .1, 1), 0, 1, c.lift);
-      }
-    }
-    // 顶框只有四根梁，状态色，不挡住载货台
-    for (const s of [-1, 1]) {
-      cap.prism(rounded({ x: 0, z: s * (d / 2 - post), w: w - post, d: 1.2 * post }, .1, 1), 0, 1.1, '#ffffff');
-      cap.prism(rounded({ x: s * (w / 2 - post), z: 0, w: 1.2 * post, d: d - post }, .1, 1), 0, 1.1, '#ffffff');
-    }
-    const shaftMesh = new Mesh(shaft.build(), this._solid), capMesh = new Mesh(cap.build());
-    // 载货台
-    const carriage = new Group();
-    const deck = { x: 0, z: 0, w: w - 2.6 * post, d: d - 2.6 * post };
-    const face = this._quad(deck, 1.33, this._hidden);
-    const load = new Mesh(this._box(.68 * w, .45 * this._step, .68 * d), this._solid);
-    load.position.y = 1.35;
-    load.visible = false;
-    carriage.add(new Mesh(new Solid(this._light, this._dark ? .62 : .82).prism(rounded(deck, .8, 3), .4, 1.3, c['lift-well']).build(), this._solid), face, load);
-    group.add(shaftMesh, capMesh, carriage);
     const unit: Unit = {
-      id, type: 'elevator', item, group, size: { w, d }, state: 'offline', floor: layers[0], loaded: load, carriage, level: layers[0],
+      id, type: 'elevator', item, group, size: this._rect(item), state: 'offline', floor: layers[0], loaded: load,
+      carriage, level: null, transferLamp,
+      motion: new EquipmentMotion('elevator', id, layers.map(i => i + 1), () => !!this._reduce?.matches),
       arrange: () => {
         const low = this._solo < 0 ? layers[0] : this._solo, high = this._solo < 0 ? layers[layers.length - 1] : this._solo;
-        group.visible = layers.includes(low);
-        stations.forEach(part => {
-          part.position.y = part.userData.floor * this._gap;
-          part.visible = this._solo < 0 || part.userData.floor === this._solo;
+        group.visible = layers.includes(low) && (!this._shaft || this._shaft === id);
+        stations.forEach((part, k) => {
+          part.position.y = this._y(layers[k]);
+          part.visible = this._solo < 0 || layers[k] === this._solo;
         });
         const head = .75 * this._step;
-        shaftMesh.position.y = low * this._gap;
-        shaftMesh.scale.y = (high - low) * this._gap + head;
-        capMesh.position.y = high * this._gap + head;
-        carriage.position.y = unit.level * this._gap;
-        carriage.visible = this._solo < 0 || Math.round(unit.level) === this._solo;
+        guides.position.y = this._y(low);
+        guides.scale.y = this._y(high) - this._y(low) + head;
+        crown.position.y = this._y(high) + head;
+        carriage.visible = unit.level !== null && (this._solo < 0 || this._solo === unit.level);
+        if (carriage.visible) carriage.position.y = this._y(unit.level);
+        // When position is unknown, selection points to the machine head, never a false floor.
+        if (this._selected?.id === id && this._selected.mesh) {
+          this._selected.mesh.position.y = carriage.visible ? carriage.position.y + .5 : crown.position.y + .8;
+        }
       },
-      paint: () => {
-        const color = this._stateColor(unit.state);
-        capMesh.material = this._tint(color);
-        face.material = this._decal(`lift${cw.toFixed(2)}x${ch.toFixed(2)}${color}${!!unit.alarm}`, cw, ch, g => {
-          const W = cw * 40, H = ch * 40;
-          g.fillStyle = unit.alarm ? color : c['lift-well'];
-          g.fillRect(0, 0, W, H);
-          g.translate(W / 2 - 20, H / 2 - 20);
-          g.strokeStyle = c.lift;
-          g.lineWidth = 3;
-          g.lineCap = g.lineJoin = 'round';
-          g.stroke(new Path2D('M5 6V34M35 6V34'));
-          g.strokeStyle = c['lift-mark'];
-          g.lineWidth = 3.6;
-          g.stroke(new Path2D('M13 17L20 10L27 17M13 23L20 30L27 23'));
-        });
-      }
+      paint: () => light.material = this._tint(this._stateColor(unit.state))
     };
+    const preview = this._models.preview(w, d, 'lift');
+    this._lod.add(group, [[guides, preview.middle, preview.far], [crown, preview.crown, preview.crown],
+      [deck, preview.deck, preview.deck], [light, kit.indicator, kit.indicator],
+      ...stations.map(s => [s, preview.station, preview.station] as [Mesh, BufferGeometry, BufferGeometry])
+    ], () => id === this.selected || unit.state === 'error' || this._shaft === id);
     return unit;
   }
 
@@ -835,12 +857,6 @@ export class MonitorPlan3D {
   }
 
   // ---------------------------------------------------------------- 图元
-
-  /** 占地换算成贴图的格数：[向右, 向上] */
-  private _cells(w: number, d: number): [number, number] {
-    const a = w / this._step, b = d / this._step;
-    return this._right.x !== 0 ? [a, b] : [b, a];
-  }
 
   /** 货箱：橙色箱体 + 封箱带 */
   private _box(w: number, h: number, d: number): BufferGeometry {
@@ -899,16 +915,6 @@ export class MonitorPlan3D {
     }
   }
 
-  private _dot(g: CanvasRenderingContext2D, x: number, y: number, color: string): void {
-    g.beginPath();
-    g.arc(x, y, 4.6, 0, 2 * Math.PI);
-    g.fillStyle = color;
-    g.fill();
-    g.strokeStyle = this._theme.map.plate;
-    g.lineWidth = 1.6;
-    g.stroke();
-  }
-
   private _tint(color: string): MeshBasicMaterial {
     let material = this._tints.get(color);
     if (!material) {
@@ -926,7 +932,7 @@ export class MonitorPlan3D {
   /** data 为合并后的设备数据，change 为本次推送 */
   public refresh(id: string, data: any, change: any, tween: boolean): void {
     const unit = this._units[id];
-    if (!unit) return;
+    if (!unit || (unit.motion && this._simulated)) return;
     const state = unit.type === 'rgv' ? vehicleDisplayState(data) :
       data.enabled === false || data.enabled === 0 ? 'disabled' : data.state || 'offline';
     // 输送线/提升机状态字非 0/1/2 都会报 error，有故障码才算真故障
@@ -939,7 +945,12 @@ export class MonitorPlan3D {
     if (change.loaded !== undefined && change.loaded !== null && unit.loaded) {
       unit.loaded.visible = !!change.loaded;
     }
-    if (unit.type === 'elevator') this._moveLift(unit, change.raw, tween);
+    if (unit.type === 'elevator') {
+      const floor = Number(data.raw?.currentLayer ?? data.raw?.positionlayer ?? data.raw?.layer);
+      unit.level = !['offline', 'disabled'].includes(state) && Number.isInteger(floor) &&
+        floor >= 1 && floor <= this._floors.length && (unit.item.layer & (1 << (floor - 1))) ? floor - 1 : null;
+      unit.arrange();
+    }
     if (unit.type === 'rgv') this._moveCar(unit, change.raw, tween);
   }
 
@@ -970,27 +981,49 @@ export class MonitorPlan3D {
       .onUpdate(p => unit.group.position.set(p.x, 0, p.z)).start());
   }
 
-  private _moveLift(unit: Unit, raw: any, tween: boolean): void {
-    const floor = Number(raw?.currentLayer ?? raw?.positionlayer ?? raw?.layer);
-    if (!Number.isFinite(floor) || floor < 1) return;
-    const level = Math.min(floor, this._floors.length) - 1;
-    if (unit.target === level) return;
-    unit.target = level;
-    this._moves.get(unit.id)?.stop();
-    if (!tween) {
-      unit.level = level;
-      unit.arrange();
-      return;
+  /** Separate visual channel: no mutations to device.data, control state, vehicles, or inventory. */
+  public refreshEquipment(snapshot: Readonly<Record<string, VisualEquipment>>): void {
+    this._simulated = true;
+    const now = performance.now();
+    for (const unit of this._machines) {
+      unit.motion.accept(snapshot[unit.id], now);
+      this._paintEquipment(unit);
     }
-    this._moves.set(unit.id, new Tween({ level: unit.level }).to({ level }, 1500).easing(Easing.Quadratic.InOut)
-      .onUpdate(p => {
-        unit.level = p.level;
+  }
+
+  private _paintEquipment(unit: Unit): void {
+    const { sample, position, directionPhase } = unit.motion;
+    const status = sample?.status;
+    const state = status === 'fault' ? 'error' : status === 'paused' ? 'hand' : status || 'offline';
+    if (unit.state !== state) {
+      unit.state = state;
+      unit.paint();
+    }
+    unit.loaded.visible = sample?.loaded === true;
+    if (unit.marker) {
+      unit.marker.visible = directionPhase !== null;
+      unit.stripes.visible = unit.marker.visible;
+      if (unit.marker.visible) {
+        unit.marker.position.z = directionPhase * unit.travel;
+        // All rollers share one rim-highlight buffer. Move it through the actual cylinder arc.
+        // Units are indicative direction only: the simulator reports no RPM or package progress.
+        const angle = directionPhase * Math.PI * 6;
+        unit.stripes.position.y = TRANSFER_TOP - unit.radius + unit.radius * Math.cos(angle);
+        unit.stripes.position.z = unit.radius * Math.sin(angle);
+      }
+    } else {
+      unit.transferLamp.visible = sample?.status === 'running' && sample.atLayer && sample.transfer;
+      const level = position === null ? null : position - 1;
+      if (unit.level !== level) {
+        unit.level = level;
         unit.arrange();
-      }).start());
+      }
+    }
   }
 
   public refreshCell(id: string, loaded: boolean): void {
     const index = Number(id.slice(0, 2)) - 1, goods = this._goods[index];
+    if (goods && typeof loaded === 'boolean') this._observed.add(index);
     const cell = this._maps[index]?.cells.get(id);
     if (!goods || !cell || cell.track || cell.charging || goods.loaded.has(id) === !!loaded) return;
     loaded ? goods.loaded.add(id) : goods.loaded.delete(id);
@@ -1018,18 +1051,45 @@ export class MonitorPlan3D {
   // ---------------------------------------------------------------- 交互
 
   /** -1 显示全部楼层，否则只显示一层 */
-  public solo(layer: number): void {
+  public solo(layer: number, shaft = ''): void {
     this._solo = layer;
-    this._floors.forEach((floor, i) => floor.visible = layer < 0 || i === layer);
+    this._shaft = shaft;
+    this._frames.forEach(pair => {
+      pair.full.visible = layer >= 0;
+      pair.slice.visible = layer < 0;
+    });
+    this._carsWithPins.forEach(({ unit }) => unit.pin.style.visibility = '');
+    this._floors.forEach((floor, i) => floor.visible = !shaft && (layer < 0 || i === layer));
     for (const id in this._units) {
       this._units[id].arrange?.();
     }
     this._syncLabels();
   }
 
+  public badges(): FloorBadge[] {
+    const rows = this._goods.map(({ loaded }, index) => ({
+      occupied: this._observed.has(index) ? loaded.size : null, alarms: 0
+    }));
+    for (const u of Object.values(this._units)) {
+      if (u.state !== 'error' || (u.motion && !this._simulated && !u.alarm)) continue;
+      const floor = u.type === 'elevator' ? u.level : u.floor;
+      if (Number.isInteger(floor) && rows[floor]) rows[floor].alarms++;
+    }
+    return rows;
+  }
+
+  public shaftLabel(id: string): string {
+    const unit = this._units[id];
+    if (!unit || unit.type !== 'elevator') return '';
+    if (unit.state === 'error') return '故障';
+    if (unit.level === null) return '未知';
+    return Number.isInteger(unit.level) && unit.motion.sample?.atLayer !== false ?
+      (unit.level + 1) + 'F' : '层间 ' + (unit.level + 1).toFixed(2);
+  }
+
   /** CSS2DRenderer 不看父级是否隐藏，标签要单独同步 */
   private _syncLabels(): void {
-    const shown = this.root.visible;
+    const shown = this.root.visible && !this._shaft;
     for (const { object, floor } of this._labels) {
       const index = floor();
       object.visible = shown && index >= 0 && (this._solo < 0 || index === this._solo);
@@ -1060,9 +1120,9 @@ export class MonitorPlan3D {
     const mesh = new Mesh(new Solid(this._light, this._dark ? .62 : .82).ring(line(2.4), line(.9), .14, this._theme.map.path).build(), this._tint('#ffffff'));
     mesh.add(this._quad({ x: 0, z: 0, w: 2.4 * w, d: 2.4 * d }, .06, this._glow(this._theme.map.path)));
     mesh.userData.id = id;
-    mesh.position.y = unit.type === 'elevator' ? .5 : 0;
-    (unit.carriage ?? unit.group).add(mesh);
+    unit.group.add(mesh);
     this._selected.mesh = mesh;
+    if (unit.type === 'elevator') unit.arrange();
   }
 
   /** 选中车辆的指令路线，数据和规则与平面图相同 */
@@ -1138,15 +1198,64 @@ export class MonitorPlan3D {
   public anchor(id: string): Vector3 {
     const unit = this._units[id];
     if (!unit || (unit.type === 'rgv' && !unit.group.visible)) return null;
-    return (unit.carriage ?? unit.group).getWorldPosition(new Vector3());
+    const point = (unit.carriage?.visible ? unit.carriage : unit.group).getWorldPosition(new Vector3());
+    if (unit.carriage && !unit.carriage.visible && this._selected?.id === id) point.y += this._selected.mesh?.position.y || 0;
+    return point;
+  }
+
+  /** scene.onBeforeRender runs after matrices update but before draw-list construction.
+   * This prevents one-frame ghost instances while moving the camera or changing cutaways. */
+  public updateDensity(camera: Camera, height: number): void {
+    this._lod.update(camera, height, this._step);
+  }
+
+  /** CSS2DRenderer 没有深度测试。在小屏或叠放时让被选、故障、运行车辆优先，
+   * 仅隐藏重叠的浮签；车身编号、拾取、地图数据保持不变。避免逐帧读取 DOM 尺寸。 */
+  public arrangePins(camera: Camera, width: number, height: number): void {
+    if (!width || !height) return;
+    if (this._shaft) return;
+    const projected = new Vector3();
+    const boxes: { x: number, y: number, half: number, unit: Unit, count: number }[] = [];
+    const candidates = this._carsWithPins.filter(({ unit, label }) => unit.group.visible && label.visible)
+      .map(({ unit, label }) => {
+        projected.setFromMatrixPosition(label.matrixWorld).project(camera);
+        const x = (1 + projected.x) * width * .5, y = (1 - projected.y) * height * .5 - 9;
+        const half = 8 + unit.pin.textContent.length * 3.75 + (width < 680 ? 10 : 0);
+        const priority = unit.id === this.selected ? 4 : unit.state === 'error' ? 3 :
+          unit.state === 'running' ? 2 : unit.loaded.visible ? 1 : 0;
+        return { unit, x, y, half, priority, depth: projected.z, count: 0 };
+      })
+      .sort((a, b) => b.priority - a.priority || a.depth - b.depth);
+    for (const item of candidates) {
+      const { unit, x, y, half } = item;
+      const collides = boxes.find(b => Math.abs(b.y - y) < 22 && Math.abs(b.x - x) < b.half + half + 4);
+      if (collides) collides.count++;
+      const hidden = x + half < 0 || x - half > width || y < 0 || y > height || !!collides;
+      const style = hidden ? 'hidden' : '';
+      if (unit.pin.style.visibility !== style) unit.pin.style.visibility = style;
+      if (!hidden) boxes.push(item);
+    }
+    for (const { unit, count } of boxes) {
+      if (!count) {
+        if (unit.pin.hasAttribute('data-nearby')) unit.pin.removeAttribute('data-nearby');
+      } else if (unit.pin.dataset.nearby !== '+' + count) unit.pin.dataset.nearby = '+' + count;
+    }
   }
 
   /** 当前有持续动画（行驶光环、路线流动） */
   public get animated(): boolean {
-    return this._solo < 0 && (this._pulses.size > 0 || !!this._route);
+    return this._pulses.size > 0 || !!this._route || this._machines.some(unit => unit.motion.animated);
   }
 
   public tick(now: number): void {
+    if (this._simulated) {
+      for (const unit of this._machines) {
+        if (unit.motion.sample) {
+          unit.motion.tick(now);
+          this._paintEquipment(unit);
+        }
+      }
+    }
     const t = (now % 1600) / 1600;
     this._pulses.forEach(mesh => {
       mesh.scale.set(1 + 1.1 * t, 1, 1 + 1.1 * t);
@@ -1162,7 +1271,7 @@ export class MonitorPlan3D {
     const f = this._frame;
     let best: Vector3 = null, near = Infinity;
     this._floors.forEach((floor, i) => {
-      const point = floor.visible && raycaster.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -i * this._gap), new Vector3());
+      const point = floor.visible && raycaster.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -this._y(i)), new Vector3());
       if (!point || Math.abs(point.x - f.x) > f.w / 2 || Math.abs(point.z - f.z) > f.d / 2) return;
       const distance = point.distanceTo(raycaster.ray.origin);
       if (distance < near) {
@@ -1175,12 +1284,17 @@ export class MonitorPlan3D {
 
   /** 射线命中的设备或货格 */
   public pick(raycaster: Raycaster): { id?: string, cell?: string } {
-    const targets = Object.values(this._units).filter(u => u.group.visible && (this._solo < 0 || u.type === 'elevator' || u.floor === this._solo)).map(u => u.group);
-    const hit = raycaster.intersectObjects(targets, true).find(h => h.object.visible && h.object.userData.id);
+    const targets = Object.values(this._units).filter(u => u.group.visible && (!this._shaft || u.id === this._shaft) && (this._solo < 0 || u.type === 'elevator' || u.floor === this._solo)).map(u => u.group);
+    const hits = this._lod.intersections(raycaster, targets);
+    const hit = hits.find(h => {
+      if (!h.object.userData.id) return false;
+      for (let part = h.object; part; part = part.parent) if (!part.visible) return false;
+      return true;
+    });
     let near = hit?.distance ?? Infinity, cell: string;
     for (let i = 0; i < this._floors.length; i++) {
       if (!this._floors[i].visible || !this._maps[i]) continue;
-      const point = (raycaster.ray as Ray).intersectPlane(new Plane(new Vector3(0, 1, 0), -i * this._gap), new Vector3());
+      const point = (raycaster.ray as Ray).intersectPlane(new Plane(new Vector3(0, 1, 0), -this._y(i)), new Vector3());
       if (!point) continue;
       const f = this._frame, distance = point.distanceTo(raycaster.ray.origin);
       if (Math.abs(point.x - f.x) > f.w / 2 || Math.abs(point.z - f.z) > f.d / 2 || distance > near) continue;
@@ -1198,7 +1312,12 @@ export class MonitorPlan3D {
     for (const { object } of this._labels) {
       object.element.remove();
     }
-    this.root.traverse((object: any) => object.geometry?.dispose());
+    const geometries = new Set<BufferGeometry>();
+    this._lod.dispose(geometries);
+    this._goods.forEach(({ mesh }) => mesh.dispose());
+    this._carsWithPins.forEach(({ unit }) => unit.pulse.material.dispose());
+    this.root.traverse((object: any) => { if (object.geometry) geometries.add(object.geometry); });
+    geometries.forEach(geometry => geometry.dispose());
     this.root.parent?.remove(this.root);
     for (const material of [...this._tints.values(), ...this._decals.values(), this._solid, this._plate, this._hidden]) {
       material.map?.dispose();

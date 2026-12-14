@@ -46,6 +46,8 @@ export class CrudComponent implements OnDestroy {
   private _filters: { id: string, type: string, label: string, order?: number, template?: TemplateRef<any>, range?: any[], convertor?: (val: any) => string, default?: any }[];
   private _editors: { id: string, type: string, label: string, order?: number, template?: TemplateRef<any>, range?: any[], convertor?: (val: any, io: 'r' | 'w') => any, validator: ValidatorFn[], required?: boolean, default?: any }[];
   private _loading: boolean = true;
+  private _readSeq = 0;
+  private _listFailed = false;
   private _query: { static: string, dynamic: string } = { static: '', dynamic: '' };
   private _pageIndex: number = 0;
   private _pageSize: number = 30;
@@ -68,6 +70,7 @@ export class CrudComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    ++this._readSeq;
     this._resizeObserver.unobserve(this._elementRef.nativeElement);
   }
 
@@ -157,6 +160,20 @@ export class CrudComponent implements OnDestroy {
 
   public get rows() {
     return this._rows;
+  }
+
+  // A route can open before the first filter is rendered, or return to a cached list.
+  // Seed the form and first query together; a normal reset must clear the reference.
+  public referenceFilter?: Record<string, string>;
+  public focusReference(field: 'controlID' | 'task' | 'relativeTaskNo', id: string) {
+    this.referenceFilter = { [field]: id };
+    const query = CrudFilterComponent.queryString({ id: field }, id);
+    if (this._api) void this.refresh({ action: 'search', query });
+    else this._query.dynamic = query;
+  }
+
+  public get matchedCount(): number | string {
+    return this.loading ? '…' : this._listFailed ? '—' : this.total;
   }
 
   public get total() {
@@ -420,7 +437,7 @@ export class CrudComponent implements OnDestroy {
   }
 
   public get emptyText(): string {
-    return this._loading ? '' : this._i18nService.translate('shared.data.empty');
+    return this._loading ? '' : this._i18nService.translate(this._listFailed ? 'shared.notification.listReadFailed' : 'shared.data.empty');
   }
 
   public sortOrder(item: any): 'ascend' | 'descend' | null {
@@ -479,27 +496,55 @@ export class CrudComponent implements OnDestroy {
         this._pageIndex = 0;
       }
     }
-    let res: any = null;
-    if (this._pageable) {
-      let lastPage: number = -1;
-      while (this._pageIndex > lastPage) {
-        lastPage > -1 && (this._pageIndex = lastPage);
-        res = await this._httpService.get(`${this._api}?${this.query}sort=${this._sort}&offset=${this._pageSize * this._pageIndex}&limit=${this._pageSize}`, undefined, { observe: 'response' }).catch(_ => this._loading = false);
-        lastPage = res?.body ? Math.max(0, Math.ceil(res.body.total / this._pageSize) - 1) : Number.MAX_VALUE;
+    // 设备任务列表需要有界读取；其它业务保留原有请求和反馈。
+    const taskList = ['rmstask', 'control', 'rmsinstructions', 'instructions'].includes(this._api);
+    const seq = ++this._readSeq;
+    const current = () => !taskList || seq === this._readSeq;
+    const opts = { observe: 'response' as const, ...(taskList ? { timeout: 10000 } : {}) };
+    const url = this._api + '?' + this.query + 'sort=' + this._sort;
+    if (taskList) this._loading = true;
+    try {
+      let res: any;
+      let lastPage: number;
+      do {
+        const page = this._pageable ? '&offset=' + (this._pageSize * this._pageIndex) + '&limit=' + this._pageSize : '';
+        res = await this._httpService.get(url + page, undefined, opts).catch(err => {
+          if (taskList) throw err;
+          this._loading = false;
+          return null;
+        });
+        if (!current()) return;
+        if (taskList && res?.body?.done === false) throw { error: res.body };
+        if (taskList && (!Array.isArray(res?.body?.items) ||
+            (this._pageable && (!Number.isSafeInteger(res.body.total) || res.body.total < 0)))) throw new Error();
+        lastPage = this._pageable && res?.body ? Math.max(0, Math.ceil(res.body.total / this._pageSize) - 1) : Number.MAX_VALUE;
+        if (!(this._pageIndex > lastPage)) break;
+        this._pageIndex = lastPage;
+      } while (this._pageable);
+      if (res?.body) {
+        let body = res.body;
+        if (this._convertor) {
+          body = await this._convertor(Object.assign({ get: (name: string) => res.headers.get(name) }, body));
+          if (!current()) return;
+        }
+        this._listFailed = false;
+        this._loading = false;
+        this._total = body.total;
+        this._rows = body.items;
+        this._selection.clear();
       }
-    }
-    else {
-      res = await this._httpService.get(`${this._api}?${this.query}sort=${this._sort}`, undefined, { observe: 'response' }).catch(_ => this._loading = false);
-    }
-    if (res?.body) {
-      let body = res.body;
-      if (this._convertor) {
-        body = await this._convertor(Object.assign({ get: (name: string) => res.headers.get(name) }, body));
-      }
-      this._loading = false;
-      this._total = body.total;
-      this._rows = body.items;
+    } catch (error: any) {
+      if (!taskList) throw error;
+      if (!current()) return;
+      this._listFailed = true;
+      this.empty();
       this._selection.clear();
+      if (![0,401,403,419,428,500,555].includes(error?.status)) {
+        const detail = typeof error?.error?.message === 'string' ? error.error.message.trim().slice(0,320) : '';
+        this._dialogService.actionAlert(detail || this._i18nService.translate('shared.notification.listReadFailed'));
+      }
+    } finally {
+      if (taskList && current()) this._loading = false;
     }
     this.refreshEvent.emit(action);
   }

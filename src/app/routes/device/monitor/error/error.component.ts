@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input, OnInit, OnDestroy, ChangeDetectionStrategy, ChangeDetectorRef, inject } from '@angular/core';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { NzModalRef } from 'ng-zorro-antd/modal';
 import { HttpService } from '@app/core/services/http.service';
@@ -6,6 +6,8 @@ import { I18nService } from '@app/core/services/i18n.service';
 import { ToastService } from '@app/core/services/toast.service';
 import { buildErrorXlsxBlob, saveErrorXlsx } from '@app/shared/utilities/error-excel-export';
 import moment from 'moment';
+import { DialogService } from '@app/core/services/dialog.service';
+import { monitorRead, readIssue, requireItems } from '../monitor-read';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -14,7 +16,7 @@ import moment from 'moment';
   templateUrl: './error.component.html',
   styleUrls: ['./error.component.scss']
 })
-export class MonitorErrorComponent implements OnInit {
+export class MonitorErrorComponent implements OnInit, OnDestroy {
 
   @Input()
   public data: any;
@@ -30,13 +32,18 @@ export class MonitorErrorComponent implements OnInit {
   private _exporting: boolean;
   private _filterForm: FormGroup;
   private _filterQuery = '';
+  private readonly _cd = inject(ChangeDetectorRef);
+  private _epoch = 0;
+  private _closed = false;
+  public loadIssue = '';
 
   constructor(
     private _httpService: HttpService,
     private _modalRef: NzModalRef,
     private _i18nService: I18nService,
     private _toastService: ToastService,
-    private _formBuilder: FormBuilder
+    private _formBuilder: FormBuilder,
+    private _dialogService: DialogService
   ) {
     this._tab = 'active';
     this._columns = {
@@ -70,6 +77,11 @@ export class MonitorErrorComponent implements OnInit {
 
   ngOnInit(): void {
     this.refresh();
+  }
+
+  ngOnDestroy(): void {
+    this._closed = true;
+    ++this._epoch;
   }
 
   public get filterForm() {
@@ -209,13 +221,14 @@ export class MonitorErrorComponent implements OnInit {
       `devices/errors?sort=${this._sort || '~startTime'}&offset=${offset}&limit=${limit}&${this._filterQuery}`;
   }
 
-  private _mapItem(item: any, now: moment.Moment): any {
-    item.type = (item.type || this.data[item.device || item.id]?.type)?.replace(/^./, (char: string) => char.toLowerCase());
-    item.duration ??= item.startTime && item.endTime ?
-      moment(item.endTime).diff(moment(item.startTime), 'seconds') :
-      now.diff(item.timestamp, 'seconds');
-    const seconds = typeof item.duration == 'number' ? item.duration : 0;
-    item.duration = {
+  private _mapItem(source: any, now: moment.Moment | null): any {
+    const item = { ...source };
+    item.type = (item.type || this.data?.[item.device || item.id]?.type)?.replace(/^./, (char: string) => char.toLowerCase());
+    // Client time is not station time. Preserve explicit zero and completed intervals.
+    const seconds = item.duration ?? (item.startTime && item.endTime
+      ? moment(item.endTime).diff(moment(item.startTime), 'seconds')
+      : (now && item.timestamp ? now.diff(item.timestamp, 'seconds') : null));
+    item.duration = !Number.isFinite(seconds) || seconds < 0 ? { unknown: true } : {
       zero: seconds === 0,
       hour: Math.floor(seconds / 3600),
       minute: Math.floor(seconds % 3600 / 60),
@@ -229,6 +242,7 @@ export class MonitorErrorComponent implements OnInit {
   }
 
   private _formatDuration(duration: any): string {
+    if (duration?.unknown) return '—';
     let text = '';
     if (duration?.hour) {
       text += this._i18nService.translate('routes.device.monitor.hour', { value: duration.hour });
@@ -277,37 +291,44 @@ export class MonitorErrorComponent implements OnInit {
     });
   }
 
-  private async _fetchAllItems(): Promise<any[]> {
-    const limit = 500;
-    let offset = 0;
-    let total = 0;
-    const items: any[] = [];
-    let serverNow: moment.Moment = moment();
-
-    while (offset === 0 || items.length < total) {
-      const res: any = await this._httpService.get(this._listUrl(offset, limit), undefined, { observe: 'response' })
-        .catch(_ => null);
-      if (!res?.body?.items) {
-        break;
-      }
-      serverNow = moment(res.headers.get('Server-Info').split(',')[1]);
-      total = res.body.total;
-      items.push(...res.body.items.map((item: any) => this._mapItem(item, serverNow)));
-      offset += limit;
-      if (!res.body.items.length) {
-        break;
-      }
+  private async _page(offset: number, limit: number) {
+    const options = { ...monitorRead, observe: 'response' as const };
+    const res: any = await this._httpService.get(this._listUrl(offset, limit), undefined, options);
+    requireItems(res?.body);
+    const { items, total } = res.body;
+    if (!Number.isSafeInteger(total) || total < 0 || items.length > limit
+      || items.length > Math.max(0, total - offset) || (!items.length && offset < total)) {
+      throw new Error('Incomplete alarm page');
     }
+    const time = res.headers?.get('Server-Info')?.split(',')[1];
+    const now = time ? moment(time, moment.ISO_8601, true) : null;
+    const rows = items.map((item: any) => this._mapItem(item, now?.isValid() ? now : null));
+    return { rows, total };
+  }
+
+  private _queryChanged(): never {
+    throw { error: { done: false, message: this._i18nService.translate('shared.notification.exportChanged') } };
+  }
+
+  private async _fetchAllItems(epoch: number): Promise<any[]> {
+    const items: any[] = [];
+    let total: number | undefined;
+    do {
+      const page = await this._page(items.length, 500);
+      if (epoch !== this._epoch || (total != null && page.total !== total)) this._queryChanged();
+      total = page.total;
+      items.push(...page.rows);
+    } while (items.length < total);
     return items;
   }
 
   public async export(): Promise<void> {
-    if (this._loading || this._exporting) {
-      return;
-    }
+    if (this._closed || this.loadIssue || this._loading || this._exporting) return;
+    const epoch = this._epoch;
     this._exporting = true;
     try {
-      const items = await this._fetchAllItems();
+      const items = await this._fetchAllItems(epoch);
+      if (epoch !== this._epoch) this._queryChanged();
       if (!items.length) {
         this._toastService.show(this._i18nService.translate('routes.device.monitor.exportEmpty'));
         return;
@@ -319,34 +340,48 @@ export class MonitorErrorComponent implements OnInit {
       const fileName = `${this._i18nService.translate('routes.device.monitor.error')}_${tabName}_${moment().format('YYYYMMDDHHmmss')}.xlsx`;
       const blob = buildErrorXlsxBlob(tabName, headers, rows);
       const saved = await saveErrorXlsx(blob, fileName);
-      if (saved) {
+      if (saved && !this._closed) {
         this._toastService.show(this._i18nService.translate('routes.device.monitor.exportSuccess'));
       }
     }
-    catch (_) {
-      this._toastService.show(this._i18nService.translate('routes.device.monitor.exportFail'));
+    catch (err) {
+      if (!this._closed) readIssue(err, 'routes.device.monitor.exportFail', this._i18nService, this._dialogService);
     }
     finally {
       this._exporting = false;
+      if (!this._closed) this._cd.markForCheck();
     }
   }
 
   public async refresh(): Promise<void> {
-    let res: any = null;
-    let lastPage: number = -1;
+    if (this._closed) return;
+    const epoch = ++this._epoch;
     this._loading = true;
-    while (this._pageIndex > lastPage) {
-      lastPage > -1 && (this._pageIndex = lastPage);
-      res = await this._httpService.get(this._listUrl(this._pageSize * this._pageIndex, this._pageSize), undefined, { observe: 'response' })
-        .catch(_ => this._modalRef.close());
-      const total = res?.body?.total ?? res?.total;
-      lastPage = res ? Math.max(0, Math.ceil(total / this._pageSize) - 1) : Number.MAX_VALUE;
-    }
-    if (res) {
-      this._loading = false;
-      const now = moment(res.headers.get('Server-Info').split(',')[1]);
-      this._total = res.body.total;
-      this._rows = res.body.items.map((item: any) => this._mapItem(item, now));
+    this.loadIssue = '';
+    this._rows = [];
+    try {
+      let page = await this._page(this._pageIndex * this._pageSize, this._pageSize);
+      if (epoch !== this._epoch) return;
+      // The last page may disappear while viewing active alarms. Correct at most once.
+      const last = Math.max(0, Math.ceil(page.total / this._pageSize) - 1);
+      if (this._pageIndex > last) {
+        this._pageIndex = last;
+        page = await this._page(last * this._pageSize, this._pageSize);
+        if (epoch !== this._epoch) return;
+        if (last && !page.rows.length) throw new Error('Alarm page moved again');
+      }
+      this._total = page.total;
+      this._rows = page.rows;
+    } catch (err) {
+      if (epoch !== this._epoch) return;
+      this._total = 0;
+      this.loadIssue = readIssue(err, 'shared.notification.alarmReadFailed', this._i18nService, this._dialogService);
+    } finally {
+      if (epoch === this._epoch) {
+        this._loading = false;
+        // The modal host may skip this subtree until another click.
+        this._cd.markForCheck();
+      }
     }
   }
 

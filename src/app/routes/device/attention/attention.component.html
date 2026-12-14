@@ -1,0 +1,96 @@
+<button #trigger type="button" class="attention-trigger" aria-haspopup="dialog" (click)="open()">
+  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14M3 10h8M3 16h6M15 8v5M15 16v.5"/></svg>待关注
+</button>
+<dialog #panel aria-labelledby="watch-heading" (keydown.escape)="$event.preventDefault();close()" (cancel)="$event.preventDefault();close()" (click)="$event.target===panel && close()">
+ <section class="board">
+  <header>
+   <div class="head"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h10M3 19h7M18 10v5M18 19v.2"/></svg></span>
+    <h2 id="watch-heading">待关注</h2>
+    <span class="clock" [class.old]="stale()">{{stale()?'已过期':watching()?'观察中':'快照'}} {{status()}}</span>
+   </div>
+   <button class="dismiss" type="button" aria-label="关闭待关注" (click)="close()">×</button>
+   <div class="actions">
+    @if(canWatch()){
+      <button type="button" class="toggle" [attr.aria-pressed]="watching()" (click)="watch()" [disabled]="loading() && !watching()">
+        <i></i>{{watching()?'停止观察':'连续观察'}}
+      </button>
+    }
+    <button type="button" (click)="refresh()" [disabled]="loading()">{{loading()?'读取中…':'刷新'}}</button>
+   </div>
+  </header>
+  <div class="bar">
+   <label><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="9" cy="9" r="6.5"/><path d="m14 14 6 6"/></svg>
+     <input autofocus aria-label="查询车辆、任务或格位" [value]="query()" (input)="find($any($event.target).value)" placeholder="车号、任务号、格位或阻挡车" type="search">
+   </label>
+   <select aria-label="楼层筛选" [value]="floor()" (change)="layer($any($event.target).value)">
+    <option value="">所有楼层</option>
+    @for(n of floors();track n){<option [value]="n">{{n?n+' 层':'位置未核'}}</option>}
+    @if(floor() && !floors().includes(+floor())){<option [value]="floor()">{{floor()==='0'?'位置未核':floor()+' 层'}}</option>}
+   </select>
+  </div>
+  <nav aria-label="按关注原因筛选">
+   <button type="button" [attr.aria-pressed]="!category()" (click)="filter('')">全部</button>
+   @for(b of bands();track b.key){
+     @if(b.n || category()===b.key){
+       <button type="button" [attr.data-kind]="b.key" [attr.aria-pressed]="category()===b.key" (click)="filter(b.key)">
+        <i></i>{{labels[b.key]}} <b>{{b.n}}</b>
+       </button>
+     }
+   }
+  </nav>
+  @if(notice()){<p role="alert" class="warning">{{notice()}}</p>}
+  @if(watching()){<p class="watch-note" role="status">仅本页连续观测确认步。不同步、换路或切到后台会中断；不是故障判定。</p>}
+  <div #rows class="records" [attr.aria-busy]="loading()" tabindex="0" aria-label="关注记录">
+   @for(entry of shown();track entry.row.key){
+      @let r=entry.row;
+      @if(entry.group){
+       <h3>同一阻挡点 <b>{{r.blockedAt}}</b> · 阻挡车 {{r.blockers[0]}} <span>{{entry.group}} 项</span></h3>
+      }
+      <article [attr.data-kind]="r.level" [class.grouped]="!!r.cluster">
+       <div class="owner">
+        <span class="chip"><i></i>{{labels[r.level]}}</span>
+        <strong>{{r.vehicle?'车 '+r.vehicle:r.label}}</strong>
+        <small>{{r.cell || '位置未核'}}</small>
+       </div>
+       <div class="summary">
+        <div class="line"><strong>{{r.title}}</strong>@if(r.vehicle){<span>{{r.label}}</span>}</div>
+        <p>{{r.detail}}</p>
+        @if(r.blockedAt || r.blockers.length){
+         <p class="block"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 2v8h14m-4-4 4 4-4 4"/></svg>
+          {{r.blockedAt}} {{r.level==='risk'?'前方':'阻挡'}}{{r.blockers.length?'车 '+r.blockers.join('、'):'对象未明确'}}
+         </p>
+        }
+        @if(r.link?.kind==='flow'){<small class="id" [title]="r.link.id" [attr.aria-label]="r.link.id">{{r.link.source==='manual' ? r.link.id.slice(0,9)+'…'+r.link.id.slice(-10) : r.link.id}}</small>}
+       </div>
+       <div class="links">
+        @if(r.link){
+          <button type="button" class="record" [disabled]="loading()||stale()" (click)="openRecord(r.link)">
+            {{r.link.kind==='alarm'?'看报警':'看流程'}} <span aria-hidden="true">↗</span>
+          </button>
+        }
+        @if(r.vehicle){
+          <button type="button" class="locate" [disabled]="loading()||stale()||!mapAllowed(r)" (click)="goMap(r)">
+            {{blocked()?'选点中':mapAllowed(r)?'定位车辆':'暂无报位'}}
+          </button>
+        }
+       </div>
+      </article>
+   } @empty {
+      <div class="blank"><strong>{{loading()?'正在读取…':stale()?'请刷新核对':items().length?'当前筛选未命中':'本次已读范围内暂无关注项'}}</strong>
+        <p>未读取或缺少证据的任务不计为正常。</p>
+        @if(floor()||query()||category()){<button type="button" (click)="find('');layer('');filter('')">清空筛选</button>}
+      </div>
+   }
+  </div>
+  <footer>
+   <div class="scope"><strong>{{sourceNote() || '仅使用已授权数据'}}</strong>
+    <small>仅本次窗口 · 不代表全库。等待不等于停滞；未连续观测，时长未知。</small>
+   </div>
+   <div class="page">
+    <button type="button" aria-label="上一页" (click)="changePage(page()-1)" [disabled]="!page()">‹</button>
+    <span aria-live="polite">{{page()+1}} / {{pages()}}</span>
+    <button type="button" aria-label="下一页" (click)="changePage(page()+1)" [disabled]="page()+1>=pages()">›</button>
+   </div>
+  </footer>
+ </section>
+</dialog>

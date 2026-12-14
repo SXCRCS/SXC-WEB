@@ -24,11 +24,27 @@ export interface DialogConfig<D = any> {
 })
 export class DialogService {
 
+  private readonly actionMessages = new Set<string>();
+  private actionQueue: Promise<void> = Promise.resolve();
+
   constructor(
     private _modal: NzModalService,
     // yzc - 不能注入 I18nService：I18nService 创建时加载语言文件 → 错误拦截器 → 本服务 → I18nService，形成循环依赖，生产包里会拿到空对象导致弹框报错、白屏
     private _translate: TranslateService
   ) { }
+
+  // NzModalService.info renders a string using innerHTML. Treat API feedback as text,
+  // and never stack identical dialogs from concurrent/repeated responses.
+  public actionAlert(message: string): void {
+    const text = String(message).trim().slice(0, 600);
+    if (!text || this.actionMessages.has(text)) return;
+    this.actionMessages.add(text);
+    const escaped = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    this.actionQueue = this.actionQueue.then(async () => {
+      try { await this.alert(escaped); }
+      finally { this.actionMessages.delete(text); }
+    }).catch(() => { this.actionMessages.delete(text); });
+  }
 
   public alert(content: string, options?: {
     title?: string

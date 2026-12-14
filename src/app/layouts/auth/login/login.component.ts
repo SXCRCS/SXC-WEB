@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, FormBuilder, Validators } from '@angular/forms';
 import { AppSettings, appSettings } from '@app/core/services/setting.service';
 import { DialogService } from '@app/core/services/dialog.service';
@@ -14,7 +14,7 @@ import { RouterService } from '@app/core/services/router.service';
   styleUrls: ['./login.component.scss'],
   encapsulation: ViewEncapsulation.None
 })
-export class LoginComponent implements OnInit {
+export class LoginComponent {
 
   private _loading: boolean;
   private _form: FormGroup;
@@ -30,10 +30,6 @@ export class LoginComponent implements OnInit {
       account: ['', [Validators.required]],
       password: ['', [Validators.required]],
     });
-  }
-
-  ngOnInit(): void {
-    localStorage.removeItem('token');
   }
 
   public get settings(): AppSettings {

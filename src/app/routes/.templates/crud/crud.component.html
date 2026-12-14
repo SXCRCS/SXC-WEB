@@ -32,7 +32,7 @@
   <table-column-pattern [columns]="columns"></table-column-pattern>
 </ng-template>
 
-<crud-template-filter #$filter *ngIf="filters?.length" [fields]="filters" (changed)="refresh($event)"></crud-template-filter>
+<crud-template-filter #$filter *ngIf="filters?.length" [fields]="filters" [referenceFilter]="referenceFilter" (changed)="refresh($event)"></crud-template-filter>
 
 <div class="crud-table-wrap">
   <nz-table

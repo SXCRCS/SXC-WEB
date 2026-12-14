@@ -1,6 +1,6 @@
 <!-- 管理任务列表（异常上报已移除） -->
 <crud-template
-  #$crud
+  #$crud taskList="control"
   [selectable]="false"
   [addable]="false"
   [row-class]="dyeing"
@@ -10,6 +10,9 @@
   [api]="api"
   [toolbar-buttons-template]="$add"
 >
+  <ng-template #$reference let-row>
+    <app-task-reference page="control" [index]="row.controlID" />
+  </ng-template>
   <ng-template #$state let-row>
     <!-- yzc 任务状态胶囊：颜色/图标/动画由 statusMeta 按 status 决定（全局样式 theme/status.scss） -->
     <span *ngIf="statusMeta(row) as meta" class="app-status" [ngClass]="'tone-' + meta.tone">
@@ -25,6 +28,7 @@
   <ng-template #$time let-row let-col="field.id">{{ row[col] | date:'yyyy-MM-dd  HH:mm:ss' }}</ng-template>
 
   <ng-template #$add>
+    <span class="task-count" role="status" [title]="'routes.device.taskLists.scope' | translate">{{ 'routes.device.taskLists.matches' | translate }} <b>{{ $crud.matchedCount }}</b></span>
     <button nz-button nzType="primary" (click)="create()">
       <i nz-icon nzType="plus"></i>{{ 'routes.device.vehicle.control.create' | translate }}
     </button>

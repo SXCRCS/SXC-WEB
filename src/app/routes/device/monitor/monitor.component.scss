@@ -3,6 +3,17 @@
   height: 100%;
 }
 
+.monitor-read-issue {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  min-height: 60%;
+  overflow-wrap: anywhere;
+  color: var(--app-text);
+}
+
 .monitor-shell {
   display: flex;
   flex-direction: column;
@@ -15,13 +26,13 @@
 }
 
 .monitor-toolbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: clamp(120px, 12vw, 160px) minmax(0, 1fr) auto;
   flex: none;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 12px 16px;
-  min-height: 64px;
-  padding: 10px 20px;
+  gap: 6px 12px;
+  min-height: 52px;
+  padding: 6px 14px;
   background: var(--app-bg);
   border-bottom: 1px solid var(--app-border-split);
 
@@ -35,16 +46,24 @@
 
   .scope-select {
     flex: none;
-    width: 160px;
+    width: 100%;
   }
 
   .layer-switch {
-    flex: none;
+    display: flex;
+    width: max-content;
+    max-width: 100%;
+    min-width: 0;
+    margin-inline: auto;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    white-space: nowrap;
+    > label { flex: none; }
   }
 
   .toolbar-right {
     display: flex;
-    flex: 1 1 420px;
+    flex: 1 1 auto;
     min-width: 0;
     align-items: center;
     justify-content: flex-end;
@@ -52,8 +71,9 @@
   }
 
   .search-input {
-    flex: none;
-    width: 230px;
+    flex: 1 1 auto;
+    min-width: 95px;
+    width: clamp(140px, 15vw, 220px);
   }
 
   .toolbar-actions {
@@ -71,11 +91,12 @@
   flex: 1 1 0;
   min-height: 400px;
   gap: 12px;
-  padding: 12px 20px 16px;
+  padding: 8px 14px 12px;
   align-items: stretch;
 }
 
 .monitor-map-card {
+  container-type: inline-size;
   position: relative;
   display: flex;
   flex: 1 1 auto;
@@ -107,18 +128,18 @@
 .map-header {
   display: flex;
   flex: none;
-  min-height: 48px;
+  min-height: 44px;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 10px 18px;
+  gap: 5px 10px;
+  padding: 5px 12px;
   border-bottom: 1px solid var(--app-border-split);
 
   .map-title {
     display: flex;
     min-width: 0;
     align-items: baseline;
-    gap: 10px;
+    flex: none;
+    gap: 8px;
 
     h2 {
       position: relative;
@@ -153,11 +174,14 @@
 
   .map-legend {
     display: flex;
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
     align-items: center;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 6px 16px;
+    gap: 6px 12px;
+    li:first-of-type { margin-inline-start: auto; }
+    &:focus-visible { outline: 2px solid var(--app-primary); outline-offset: -2px; }
     margin: 0;
     padding: 0;
     list-style: none;
@@ -188,6 +212,38 @@
   .map-fullscreen-btn {
     flex: none;
     margin-left: 4px;
+  }
+}
+
+// 同一条统计带给“读取、失败、快照”保留位置，换状态不推挤地图和控制条。
+.map-insights {
+  display: grid;
+  grid-template-columns: minmax(328px, 43fr) minmax(406px, 57fr);
+  grid-auto-rows: minmax(122px, auto);
+  flex: none;
+  min-width: 0;
+  border-bottom: 1px solid var(--app-border-split);
+}
+@container (max-width: 960px) {
+  .map-header .map-legend .empty-state { display: none; }
+  .map-header .map-legend li:first-of-type { margin-inline-start: 0; }
+}
+@container (max-width: 760px) {
+  .map-insights { grid-template-columns: minmax(0, 1fr); }
+  .map-insights .monitor-daily {
+    border-inline-start: none;
+    border-block-start: 1px solid var(--app-border-split);
+  }
+}
+@container (max-width: 650px) {
+  .map-header {
+    flex-wrap: wrap;
+    padding: 5px 10px;
+    gap: 4px 7px;
+    .map-title { flex: 1 0 auto; flex-wrap: wrap; }
+    .map-legend { flex: 1 1 100%; order: 2; }
+    .map-legend:empty { display: none; }
+    .map-fullscreen-btn { min-height: 32px; }
   }
 }
 
@@ -281,22 +337,7 @@
     transform: translateY(-50%);
   }
 
-  .plan-floor-tag {
-    padding: 0 12px;
-    color: var(--app-primary);
-    background: linear-gradient(90deg, var(--app-bg-card), color-mix(in srgb, var(--app-primary) 16%, var(--app-bg-card)));
-    border: 1px solid var(--app-primary-border);
-    border-left: 3px solid var(--app-primary);
-    border-radius: 3px;
-    box-shadow: 0 2px 12px color-mix(in srgb, var(--app-primary) 32%, transparent);
-    font: 700 15px/28px Consolas, monospace;
-    letter-spacing: 1px;
-    cursor: pointer;
-    pointer-events: auto;
-    transform: translateX(-62%);
 
-    &:hover, &:focus-visible { color: #fff; background: var(--app-primary); }
-  }
 }
 
 // yzc - 只让地图卡片进入浏览器全屏，画布随全屏尺寸重新铺满
@@ -664,6 +705,20 @@
 
 .detail-panel {
   flex: none;
+  .load-label { color: var(--app-text-2); font-size: 12px; }
+  .feedback-fault { color: var(--state-error); }
+}
+
+.deck-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--app-border-split);
+  font-size: 12px;
+  color: var(--app-text-2);
+  b { color: var(--app-text); margin-left: 4px; }
 }
 
 .detail-highlight {
@@ -906,4 +961,152 @@
     max-height: 260px;
   }
 
+}
+
+// 统计卡片、图例换行时由监控页滚动，不把平面地图挤到零高。
+@media (max-width: 1024px), (max-height: 640px) {
+  .monitor-shell .monitor-content {
+    flex: 1 0 auto;
+    min-height: min-content;
+  }
+  .monitor-shell .monitor-map-card:not(:fullscreen) {
+    flex: 1 1 auto;
+    min-height: min-content;
+  }
+  .monitor-shell .monitor-map-card app-monitor-floor {
+    flex: 1 0 auto;
+    min-height: min-content;
+  }
+}
+
+@media (max-width: 1024px) {
+  .monitor-shell .monitor-toolbar {
+    grid-template-columns: clamp(108px, 30vw, 158px) minmax(0, 1fr);
+    gap: 6px;
+    padding-inline: 8px;
+    .toolbar-right { grid-column: 1 / -1; gap: 6px; }
+    .search-input { flex: 1 1 100px; width: auto; }
+    .toolbar-actions { gap: 5px; }
+    .layer-switch > label { padding-inline: 11px; }
+  }
+  .monitor-shell .monitor-content { padding: 6px; }
+}
+@media (pointer: coarse) {
+  .monitor-toolbar .layer-switch > label, .toolbar-actions > button {
+    min-height: 36px;
+    min-width: 36px;
+    line-height: 34px;
+  }
+}
+
+// Large sites: compact, scrollable 3D index. The original horizontal controls still open 2D.
+.monitor-canvas ::ng-deep {
+  .plan-pin[data-nearby]::after {
+    padding-left: 4px;
+    color: inherit;
+    font-size: 10px;
+    content: attr(data-nearby);
+  }
+  .plan-index {
+    position: absolute;
+    z-index: 8;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 76px;
+    max-height: calc(100% - 28px);
+    box-sizing: border-box;
+    padding: 4px;
+    background: color-mix(in srgb, var(--app-bg-card) 96%, transparent);
+    border: 1px solid var(--app-border);
+    border-radius: 11px;
+    box-shadow: 0 5px 19px #172f5015;
+    color: var(--app-text-2);
+    font: 600 12px/1.3 'Consolas',monospace;
+    text-align: center;
+    [hidden] { display: none; }
+    button, select {
+      flex: none;
+      width: 100%;
+      min-height: 23px;
+      color: inherit;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+      font: inherit;
+      &:hover { background: var(--app-primary-bg); color: var(--app-primary); }
+      &:focus-visible { outline: 2px solid var(--app-primary); outline-offset: -2px; }
+    }
+    select { min-height: 29px; background: var(--app-bg-card); border: 1px solid var(--app-border); }
+    button[aria-pressed=true] { color: #fff; background: var(--app-primary); }
+    > button:first-child { min-height: 31px; }
+    > small { color: var(--app-text-3); font-size: 10px; }
+    .level-list {
+      position: relative;
+      display: grid;
+      min-height: 33px;
+      max-height: 243px;
+      gap: 2px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      touch-action: pan-y;
+      button {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        min-height: 33px;
+        padding: 0 5px;
+        font-weight: 700;
+      }
+      small { font-size: 10px; opacity: .78; }
+      .alarm { color: #fff; background: #c23646; padding: 1px 4px; border-radius: 5px; opacity: 1; }
+    }
+    output { padding: 4px; color: var(--app-primary); font-size: 11px; }
+  }
+  @media (max-width: 660px) {
+    .plan-index { left: 5px; width: 62px; font-size: 11px; }
+    .plan-index .level-list button { padding: 0 3px; }
+    .plan-index select { font-size: 10px; }
+  }
+}
+
+/* 窄屏平面：首行留给楼层和车况，下一行固定为操作，空层不引起按钮换行。 */
+@container (max-width: 650px) {
+  .floor-mode .monitor-map-card .map-header {
+    display: grid;
+    grid-template-columns: max-content max-content minmax(0,1fr);
+    align-items: center;
+    justify-items: start;
+    padding: 4px 8px;
+    gap: 3px 5px;
+  }
+  .floor-mode .monitor-map-card .map-header .map-title {
+    grid-column: 1;
+    gap: 5px;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .floor-mode .monitor-map-card .map-header .map-legend {
+    grid-column: 2 / -1;
+    order: 0;
+    width: 100%;
+  }
+  .floor-mode .monitor-map-card .map-header .map-legend li:first-of-type { margin-inline-start: auto; }
+  .floor-mode .monitor-map-card .map-header button {
+    grid-row: 2;
+    min-height: 36px;
+    padding-inline: 8px;
+  }
+  .monitor-shell .monitor-map-card .map-insights {
+    grid-template-rows: minmax(116px,auto) minmax(122px,auto);
+  }
+}
+@media (max-width: 640px) {
+  .monitor-shell .monitor-toolbar { padding-block: 4px; gap: 4px 6px; }
+  .monitor-shell .monitor-content { padding-top: 3px; }
 }

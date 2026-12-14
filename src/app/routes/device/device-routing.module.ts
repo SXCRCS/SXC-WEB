@@ -1,5 +1,7 @@
 import { NgModule } from '@angular/core';
 import { Routes, RouterModule } from '@angular/router';
+import { KernelFlowComponent } from './kernel-flow/kernel-flow.component';
+import { AlarmsComponent } from './alarms/alarms.component';
 import { MonitorComponent } from './monitor/monitor.component';
 import { InstructionComponent } from './instruction/instruction.component';
 import { VehicleTaskComponent } from './vehicle/task/task.component';
@@ -10,6 +12,8 @@ import { DevicerouteComponent } from './vehicle/deviceroute/deviceroute.componen
 
 
 const routes: Routes = [
+  { path: 'kernel-flow', component: KernelFlowComponent },
+  { path: 'alarms', component: AlarmsComponent },
   {
     path: 'monitor',
     component: MonitorComponent

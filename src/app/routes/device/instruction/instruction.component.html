@@ -1,4 +1,4 @@
-<crud-template #$crud [selectable]="false" [addable]="false" [editable]="false" [deletable]="false" [row-class]="dyeing"
+<crud-template #$crud taskList="instruction" [selectable]="false" [addable]="false" [editable]="false" [deletable]="false" [row-class]="dyeing"
   [defination]="defination" [default-sort]="'id'" [api]="api" [convertor]="convertor" [toolbar-buttons-template]="$add" [toolbar-icons-template]="$dyeing" [row-operation-template]="$operation">
   <!--状态列-->
   <!-- yzc 状态胶囊：配置见 ts 的 statusMeta；就绪/错误悬停显示原因，等待安迈显示已等待时长 -->
@@ -8,12 +8,12 @@
       <span class="app-status-dot" *ngIf="meta.running"></span>
       <i nz-icon [nzType]="meta.icon" [nzTheme]="meta.theme || 'outline'" [nzSpin]="!!meta.spin" [ngClass]="meta.anim ? 'anim-' + meta.anim : ''"></i>
       <span>{{ meta.text | translate }}</span>
-      <span class="app-status-extra" *ngIf="row.state == 'ReadyAm' && formatStateDuration(row)">{{ formatStateDuration(row) }}</span>
+      <span class="app-status-extra" *ngIf="row.state == 'ReadyAm' && formatStateDuration(row)">{{ 'routes.device.taskLists.observed' | translate }} {{ formatStateDuration(row) }}</span>
     </span>
   </ng-template>
   <!--任务列-->
   <ng-template #$task let-row>
-    <ng-container *ngIf="row.task; else custom">{{ row.task }}</ng-container>
+    <app-task-reference *ngIf="row.task; else custom" page="instruction" [index]="row.task" />
     <ng-template #custom>
       <nz-tag>{{ 'routes.device.instruction.custom' | translate }}</nz-tag>
     </ng-template>
@@ -50,6 +50,7 @@
   </ng-template>
   <!--手动创建按钮-->
   <ng-template #$add>
+    <span class="task-count" role="status" [title]="'routes.device.taskLists.scope' | translate">{{ 'routes.device.taskLists.matches' | translate }} <b>{{ $crud.matchedCount }}</b></span>
     <button nz-button nzType="primary" (click)="create()">
       <i nz-icon nzType="plus"></i>{{ 'routes.device.instruction.create' | translate }}
     </button>

@@ -43,11 +43,7 @@ export class ControlCreateComponent {
     const res = await this._httpService.post('control', {
       device: this._form.controls.device.value,
       barcode: this._form.controls.barcode.value,
-    }).catch(e => {
-      this._toastService.show(e.error?.errorMessage
-        ? `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})`
-        : this._i18nService.translate('shared.notification.unknown'));
-    });
+    }).catch(() => undefined);
 
     if (res !== undefined) {
       this._toastService.show(this._i18nService.translate('shared.notification.success'));

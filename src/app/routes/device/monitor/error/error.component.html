@@ -32,7 +32,13 @@
       </form>
     </section>
 
-    <nz-table #table class="app-card-table" [nzData]="rows" [nzLoading]="loading" [nzFrontPagination]="false" [nzShowPagination]="false" [nzSize]="'small'" [nzBordered]="false">
+    @if (loadIssue) {
+      <div class="empty" role="alert">
+        <p>{{ loadIssue }}</p>
+        <button nz-button type="button" (click)="refresh()">{{ 'shared.operation.reload' | translate }}</button>
+      </div>
+    }
+    <nz-table *ngIf="!loadIssue" #table class="app-card-table" [nzData]="rows" [nzLoading]="loading" [nzFrontPagination]="false" [nzShowPagination]="false" [nzSize]="'small'" [nzBordered]="false">
       <thead>
         <tr>
           <th *ngFor="let col of columns" [nzSortOrder]="sortOrder(col.id)" (nzSortOrderChange)="sortChange(col.id, $any($event))">{{ col.header | translate }}</th>
@@ -45,6 +51,7 @@
               <ng-container *ngSwitchCase="'description'">{{ describe(row, col.id) }}</ng-container>
               <ng-container *ngSwitchCase="'time'">{{ row[col.id] | date:'yyyy-MM-dd HH:mm:ss' }}</ng-container>
               <ng-container *ngSwitchCase="'duration'">
+                <ng-container *ngIf="row[col.id].unknown">—</ng-container>
                 <ng-container *ngIf="row[col.id].hour">{{ 'routes.device.monitor.hour' | translate : { value: row[col.id].hour } }}</ng-container>
                 <ng-container *ngIf="row[col.id].minute">{{ 'routes.device.monitor.minute' | translate : { value: row[col.id].minute } }}</ng-container>
                 <ng-container *ngIf="row[col.id].second || row[col.id].zero">{{ 'routes.device.monitor.second' | translate : { value: row[col.id].second } }}</ng-container>
@@ -55,7 +62,7 @@
         </tr>
       </tbody>
     </nz-table>
-    <div class="empty" *ngIf="!loading && !rows.length">{{ 'shared.data.empty' | translate }}</div>
+    <div class="empty" *ngIf="!loadIssue && !loading && !rows.length">{{ 'shared.data.empty' | translate }}</div>
   </div>
 
   <div class="error-footer">
@@ -64,8 +71,8 @@
       <nz-tab [nzTitle]="'routes.device.monitor.history' | translate"></nz-tab>
     </nz-tabs>
     <div class="footer-actions">
-      <button nz-button nzType="primary" (click)="export()" [disabled]="loading || exporting">{{ (exporting ? 'routes.device.monitor.exporting' : 'routes.device.monitor.export') | translate | uppercase }}</button>
-      <nz-pagination [nzPageIndex]="pageIndex + 1" [nzPageSize]="pageSize" [nzTotal]="total" [nzShowSizeChanger]="true" [nzPageSizeOptions]="[10, 30, 50, 100]" (nzPageIndexChange)="pageIndexChange($event)" (nzPageSizeChange)="pageSizeChange($event)"></nz-pagination>
+      <button nz-button nzType="primary" (click)="export()" [disabled]="!!loadIssue || loading || exporting">{{ (exporting ? 'routes.device.monitor.exporting' : 'routes.device.monitor.export') | translate | uppercase }}</button>
+      <nz-pagination *ngIf="!loadIssue" [nzPageIndex]="pageIndex + 1" [nzPageSize]="pageSize" [nzTotal]="total" [nzShowSizeChanger]="true" [nzPageSizeOptions]="[10, 30, 50, 100]" (nzPageIndexChange)="pageIndexChange($event)" (nzPageSizeChange)="pageSizeChange($event)"></nz-pagination>
     </div>
   </div>
 </div>

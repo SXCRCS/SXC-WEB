@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { FormGroup, Validators, FormBuilder } from '@angular/forms';
 import { NzModalRef } from 'ng-zorro-antd/modal';
 import { DialogService } from '@app/core/services/dialog.service';
@@ -31,7 +31,8 @@ export class MonitorScannerComponent implements OnInit {
     private _httpService: HttpService,
     private _i18nService: I18nService,
     private _toastService: ToastService,
-    private _modalRef: NzModalRef
+    private _modalRef: NzModalRef,
+    private _cd: ChangeDetectorRef
   ) {
   }
 
@@ -65,18 +66,20 @@ export class MonitorScannerComponent implements OnInit {
 
   // yzc2.0前端扫码头显示条码
   private async loadBarcode(): Promise<void> {
-    const res: any = await this._httpService.post('devices/scanner-barcode', { id: this.data.id }).catch(e => {
-      this._toastService.show(e.error?.errorMessage ?
-        `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})` :
-        this._i18nService.translate('shared.notification.unknown'));
-    });
-    if (res !== undefined) {
+    try {
+      const res: any = await this._httpService.post('devices/scanner-barcode', { id: this.data.id }).catch(() => undefined);
+      if (res === undefined) return;
       const obj = typeof res === 'string' ? JSON.parse(res) : res;
-      this._barcode = obj?.barcode || '-';
-      this._scanTime = obj?.time || '-';
-      this._form.controls.barcode.setValue(this._barcode === '-' ? '' : this._barcode);
+      if (typeof obj?.barcode !== 'string') throw new Error();
+      this._barcode = obj.barcode || '-';
+      this._scanTime = obj.time || '-';
+    } catch {
+      this._dialogService.actionAlert(this._i18nService.translate('shared.notification.barcodeReadFailed'));
+    } finally {
+      this._loading = false;
+      if (!this._edit) this._form.controls.barcode.setValue(this._barcode === '-' ? '' : this._barcode);
+      this._cd.markForCheck();
     }
-    this._loading = false;
   }
 
   public switch = () => {
@@ -95,11 +98,7 @@ export class MonitorScannerComponent implements OnInit {
       const res = await this._httpService.post('instructions', {
         device: this.data.id,
         parameters: this._form.controls.barcode.value
-      }).catch(e => {
-        this._toastService.show(e.error?.errorMessage ?
-          `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})` :
-          this._i18nService.translate('shared.notification.unknown'));
-      });
+      }).catch(() => undefined);
       if (res !== undefined) {
         this._toastService.show(this._i18nService.translate('shared.notification.success'));
         this._modalRef.close();

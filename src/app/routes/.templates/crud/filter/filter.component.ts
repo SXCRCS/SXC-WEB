@@ -60,6 +60,11 @@ export class CrudFilterComponent {
     }
   }
 
+  @Input()
+  public set referenceFilter(value: Record<string, string> | undefined) {
+    if (value) this.form.reset(value);
+  }
+
   private toMoment(value: any): any {
     if (value == null || value._isAMomentObject) {
       return value;

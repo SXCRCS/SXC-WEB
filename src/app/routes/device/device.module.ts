@@ -1,3 +1,4 @@
+import { TaskReferenceComponent, TaskListBinding } from './task-reference';
 import { NgModule } from '@angular/core';
 import { SharedModule } from '@app/shared/shared.module';
 import { DeviceRoutingModule } from './device-routing.module';
@@ -5,6 +6,9 @@ import { TemplatesModule } from '../.templates/templates.module';
 import { MonitorComponent } from './monitor/monitor.component';
 import { MoveVehicleComponent } from './monitor/move-vehicle.component';
 import { FloorComponent } from './monitor/floor.component';
+import { DailyTasksComponent } from './daily-tasks/daily-tasks.component';
+import { AttentionComponent } from './attention/attention.component';
+import { CapacityComponent } from './monitor/capacity.component';
 import { MapKeyComponent } from './monitor/map-key.component';
 import { MonitorErrorComponent } from './monitor/error/error.component';
 import { MonitorInstructComponent } from './monitor/instruct/instruct.component';
@@ -46,6 +50,11 @@ import { DevicerouteEditComponent } from './vehicle/deviceroute/edit/deviceroute
     DevicerouteEditComponent,
   ],
   imports: [
+    TaskReferenceComponent,
+    TaskListBinding,
+    CapacityComponent,
+    AttentionComponent,
+    DailyTasksComponent,
     SharedModule,
     DeviceRoutingModule,
     TemplatesModule

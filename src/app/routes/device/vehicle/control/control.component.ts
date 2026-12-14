@@ -15,6 +15,7 @@ import { ControlCreateComponent } from './create/create.component';
   styleUrls: ['./control.component.scss'],
   queries: {
     _template: new ViewChild('$crud'),
+    _reference: new ViewChild('$reference'),
     _statusColumn: new ViewChild('$state'),
     _begintimeColumn: new ViewChild('$time'),
     _typeColumn: new ViewChild('$type'),
@@ -23,6 +24,7 @@ import { ControlCreateComponent } from './create/create.component';
 export class VehicleControlComponent implements AfterViewInit {
 
   private _template: CrudComponent;
+  private _reference: TemplateRef<any>;
   private _begintimeColumn: TemplateRef<any>;
   private _typeColumn: TemplateRef<any>;
   private _statusColumn: TemplateRef<any>;
@@ -44,10 +46,11 @@ export class VehicleControlComponent implements AfterViewInit {
          template: this._statusColumn,
          header: 'routes.device.vehicle.control.status',
          style: { cursor: 'default' },
-         filter: { field: 'select', range: [ { id: '0', name: 'routes.device.vehicle.control.state1' }, { id: '7', name: 'routes.device.vehicle.control.state5' }, { id: '10', name: 'routes.device.vehicle.control.state2'}, { id: '11', name: 'routes.device.vehicle.control.state3' }, { id: '12', name: 'routes.device.vehicle.control.state4' }] }
+         filter: { field: 'select', range: [ { id: '0', name: 'routes.device.vehicle.control.state1' }, { id: '7', name: 'routes.device.vehicle.control.state5' }, { id: '10', name: 'routes.device.vehicle.control.state2'}, { id: '11', name: 'routes.device.vehicle.control.state3' }, { id: '12', name: 'routes.device.vehicle.control.state4' }, { id: '900', name: 'routes.device.taskLists.cancelled' }, { id: '999', name: 'routes.device.taskLists.receipt' }] }
         },
         {
           id: 'controlID',
+          template: this._reference,
           header: 'routes.device.vehicle.control.controlID',
           editor: { field: 'text', required: true },
           filter: {order: 1, field: 'text' }
@@ -95,22 +98,18 @@ export class VehicleControlComponent implements AfterViewInit {
         {
           id: 'interface1',
           header: 'routes.device.vehicle.control.Interface1',
-          filter: { field: 'text' },
         },
         {
           id: 'goodsBrarcode',
           header: 'routes.device.vehicle.control.goodsBrarcode',
-          filter: { field: 'text' },
         },
         {
           id: 'controlBatch',
           header: 'routes.device.vehicle.control.controlBatch',
-          filter: { field: 'text' },
         },
         {
           id: 'materialName',
           header: 'routes.device.vehicle.control.materialName',
-          filter: { field: 'text' },
         },
       ];
       this._api = 'control';
@@ -139,12 +138,17 @@ export class VehicleControlComponent implements AfterViewInit {
     '7': { tone: 'purple', icon: 'download', anim: 'drop', running: true, text: 'routes.device.vehicle.control.state5' },
     '10': { tone: 'cyan', icon: 'sync', spin: true, running: true, text: 'routes.device.vehicle.control.state2' },
     '11': { tone: 'blue', icon: 'car', theme: 'fill', anim: 'drive', running: true, text: 'routes.device.vehicle.control.state3' },
-    '12': { tone: 'green', icon: 'check-circle', theme: 'fill', text: 'routes.device.vehicle.control.state4' },
+    '12': { tone: 'blue', icon: 'car', text: 'routes.device.vehicle.control.state4' },
+    '900': { tone: 'gray', icon: 'close-circle', text: 'routes.device.taskLists.cancelled' },
+    '999': { tone: 'green', icon: 'check-circle', text: 'routes.device.taskLists.completed' },
   };
-  private readonly _statusMetaDefault: StatusPill = { tone: 'orange', icon: 'clock-circle', text: 'routes.device.vehicle.control.state1' };
+  private readonly _statusMetaDefault: StatusPill = { tone: 'gray', icon: 'question-circle', text: 'routes.device.taskLists.unknown' };
 
   public statusMeta(row: any): StatusPill {
-    return this._statusMetaMap[String(row?.status ?? '')] || this._statusMetaDefault;
+    const status = String(row?.status ?? '');
+    if (status === '999' && (typeof row.endTime !== 'string' || !/^\d{4}-\d{2}-\d{2}[T ]/.test(row.endTime)
+        || row.endTime.startsWith('0001-') || !Number.isFinite(Date.parse(row.endTime)))) return this._statusMetaDefault;
+    return Object.hasOwn(this._statusMetaMap, status) ? this._statusMetaMap[status] : this._statusMetaDefault;
   }
 
   /** 整行按状态加左侧色条/底色 */

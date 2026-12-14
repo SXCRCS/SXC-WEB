@@ -1,0 +1,116 @@
+<div class="analysis" [attr.aria-busy]="loading">
+  <section class="sheet">
+    <div class="filters">
+      <div class="segment" role="group" [attr.aria-label]="key+'source'|translate">
+        @for(s of sources; track s){
+          <button type="button" [attr.aria-pressed]="source===s" (click)="load(s)">{{key+s|translate}}</button>
+        }
+      </div>
+      <div class="segment period" role="group" [attr.aria-label]="key+'range'|translate">
+        @for(p of periods; track p){
+          <button type="button" [attr.aria-pressed]="period===p" (click)="load(source,p)">{{key+p|translate}}</button>
+        }
+      </div>
+      <div class="calendar">
+        <button type="button" [attr.aria-label]="key+'prev'|translate" [disabled]="!data" (click)="load(source,period,data.previous)">‹</button>
+        <input type="date" [value]="date || data?.date || ''" [max]="today || ''" [attr.aria-label]="key+'anchor'|translate"
+          (change)="load(source,period,$any($event.target).value)">
+        <button type="button" [attr.aria-label]="key+'next'|translate" [disabled]="!data?.hasNext" (click)="load(source,period,data.until)">›</button>
+        <button type="button" (click)="load(source,period,'')">{{ key+'now'|translate }}</button>
+        <button type="button" class="reload" [disabled]="loading" (click)="load()" [attr.aria-label]="key+'refresh'|translate">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 9a8.5 8.5 0 1 0 0 6M20 4v5h-5"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+    @if (loading) {
+      <div role="status" class="message">{{key+'reading'|translate}}</div>
+    } @else if (error) {
+      <div role="alert" class="message error">{{error}} <button type="button" (click)="load()">{{key+'retry'|translate}}</button></div>
+    } @else if (data; as r) {
+      <div class="scope">
+        <strong>{{r.from}}@if (r.from!==r.last) { – {{r.last}} }</strong>
+        <span>{{r.siteId}} · {{key+'siteClock'|translate}} UTC{{r.siteOffset}}</span>
+        <span>{{key+(source==='kernel'?'kernelScope':'historyScope')|translate}}</span>
+      </div>
+      @if(!r.total) {
+        <div class="message" role="status">{{key+'empty'|translate}}</div>
+      } @else {
+        <div class="metrics">
+          <div><small>{{key+'total'|translate}}</small><b>{{r.total}}</b></div>
+          <div><small>{{key+'peak'|translate}}</small>
+            <b>{{r.peak.value}}</b><span>{{r.peak.key.replace('T',' ')}}{{period==='day'?':00':''}}</span>
+          </div>
+          <div><small>{{key+'deviceCount'|translate}}</small><b>{{r.devices.length}}</b></div>
+          <div><small>{{key+'known'|translate}}</small><b>{{percent(r.total-r.unknownPoint,r.total)}}</b></div>
+        </div>
+        <div class="chart">
+          <div class="chart-heading">
+            <h2>{{key+'trend'|translate}} <small>{{key+(period==='day'?'hourly':period==='year'?'monthly':'daily')|translate}}</small></h2>
+            <output>{{r.trend[cursor].key.replace('T',' ')}}{{period==='day'?':00':''}} · <b>{{r.trend[cursor].value}}</b>
+              @if(r.trend[cursor].current) { <small>{{key+'soFar'|translate}}</small> }
+            </output>
+          </div>
+          <div class="plot" tabindex="0" role="slider" [attr.aria-label]="key+'trend'|translate"
+            aria-valuemin="0" [attr.aria-valuemax]="r.lastActive" [attr.aria-valuenow]="cursor"
+            [attr.aria-valuetext]="r.trend[cursor].key+' · '+r.trend[cursor].value"
+            (pointermove)="inspect($event)" (pointerdown)="inspect($event)" (keydown)="moveCursor($event)">
+            @for (tick of r.ticks; track $index){
+              <div class="rule" [style.top.%]="$index*25"><span>{{tick}}</span></div>
+            }
+            @if(r.lastActive<r.trend.length-1){
+              <span class="future" [style.left.%]="r.trend[r.lastActive].x"></span>
+            }
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <defs><linearGradient id="alarm-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="currentColor" stop-opacity="0.24"/>
+                <stop offset="100%" stop-color="currentColor" stop-opacity="0.02"/>
+              </linearGradient></defs>
+              <polygon [attr.points]="'0,100 '+r.line+' '+r.trend[r.lastActive].x+',100'" fill="url(#alarm-fill)"/>
+              <polyline [attr.points]="r.line" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+            </svg>
+            @for (b of r.trend; track b.key){
+              @if(!b.future){ <i class="dot" [class.active]="$index===cursor" [style.left.%]="b.x" [style.top.%]="b.y"></i> }
+              @if ($index===0 || $last || period==='week' || period==='year' || ($index%3===0 && $index<r.trend.length-2)){
+                <span class="axis" [class.optional]="!$first && !$last && (period==='day'||period==='month' ? $index%6!==0 : $index%2!==0)"
+                  [class.later]="b.future" [style.left.%]="b.x">{{b.label}}</span>
+              }
+            }
+            <span class="cursor" [style.left.%]="r.trend[cursor].x"></span>
+          </div>
+        </div>
+      }
+    }
+  </section>
+  @if(data && data.total; as t){
+    <div class="breakdowns">
+      @for (type of ['device','point']; track type) {
+        @let isDevice = type==='device';
+        @let groups = isDevice ? data.devices : data.points;
+        @let unknown = isDevice ? data.unknownDevice : data.unknownPoint;
+        <section class="sheet ranking" [class.locations]="!isDevice">
+          <h2>{{key+(isDevice?'deviceShare':'pointRanking')|translate}} <small>{{key+'outOf'|translate}} {{t}}</small></h2>
+          <p>{{key+(isDevice?'deviceNote':source==='kernel'?'pointNote':'historyPointNote')|translate}}</p>
+          @if(groups.length){
+            <ol tabindex="0" [attr.aria-label]="key+(isDevice?'deviceShare':'pointRanking')|translate">
+              @for(g of groups; track g.name){
+                <li>
+                  <small>{{g.rank}}</small>
+                  <strong [attr.title]="g.name">{{g.name}}</strong>
+                  <span class="track"><i [style.width.%]="g.fraction"></i></span>
+                  <b>{{g.count}}</b>
+                  <span>{{g.percent}}</span>
+                </li>
+              }
+            </ol>
+          } @else { <div class="missing">{{key+(isDevice?'noDevices':'noPoints')|translate}}</div> }
+          <div class="unassigned">
+            <span>{{key+(isDevice?'unassigned':'unlocated')|translate}}</span><b>{{unknown}}</b>
+            <span>{{percent(unknown,t)}}</span>
+          </div>
+        </section>
+      }
+    </div>
+  }
+</div>

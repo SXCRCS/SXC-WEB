@@ -126,11 +126,7 @@ export class VehicleTaskEditComponent implements OnInit {
         device: this.currentItem.rmsNo,
         status: this._form.controls.status.value,
         taskKind: this.currentItem.taskKind
-      }).catch(e => {
-        this._toastService.show(e.error?.errorMessage ?
-          `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})` :
-          this._i18nService.translate('shared.notification.unknown'));
-      });
+      }).catch(() => undefined);
       if (res !== undefined) {
         this._toastService.show(this._i18nService.translate('shared.notification.success'));
         this._modalRef.close(true);
@@ -145,11 +141,7 @@ export class VehicleTaskEditComponent implements OnInit {
         status: this._form.controls.status.value,
         taskKind: this._form.controls.type.value,
         barcode: this._form.controls.barcode.value
-      }).catch(e => {
-        this._toastService.show(e.error?.errorMessage ?
-          `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})` :
-          this._i18nService.translate('shared.notification.unknown'));
-      });
+      }).catch(() => undefined);
       if (res !== undefined) {
         this._toastService.show(this._i18nService.translate('shared.notification.success'));
         this._modalRef.close(true);

@@ -1,6 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { EventEmitter } from 'events';
+import { firstValueFrom, Subject, takeUntil, timeout } from 'rxjs';
 import { debounce } from 'lodash-es';
 import { BoxGeometry, BufferGeometry, Color, DoubleSide, ExtrudeGeometry, LineBasicMaterial, LineSegments, Material, Matrix4, Mesh, MeshBasicMaterial, Shape, ShapeGeometry, Vector2, Vector3 } from 'three';
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
@@ -10,6 +11,8 @@ import { CSG } from 'three-csg-ts';
 import { Easing, Tween, getAll as getAllTweens, update } from '@tweenjs/tween.js';
 import { Three } from '../../../shared/utilities/three';
 import { FloorMap, FloorRoute, cellId } from './floor-map';
+import type { VisualEquipment } from './equipment-telemetry';
+import { PlanNavigation, type LevelI18n } from './plan-navigation';
 import { MonitorPlan3D, PlanTheme } from './monitor.plan3d';
 
 /** 监控画布主题色，由组件从 --canvas-* / --map-* / --state-* 读取后传入 */
@@ -44,12 +47,26 @@ interface Device {
 /** 相机视场角：窄视角接近轴测图，远近格子大小一致 */
 const FOV = 24;
 
+/** Two-point architectural perspective. Vertical vanishing point is at infinity.
+ * Do not rotate devices to fake a straight mast. Instead use depth -z+k*y in camera
+ * space. For world up (0,cos(a),sin(a)) the depth derivative is exactly zero.
+ * Fade to native perspective when orbiting overhead, well before tan(a) diverges. */
+function verticalShift(sinPitch: number): number {
+  const s = Math.abs(sinPitch);
+  if (s >= .90) return 0;
+  const t = Math.max(0, (s - .60) / .30);
+  return sinPitch / Math.sqrt(1 - s * s) * (1 - t * t * (3 - 2 * t));
+}
+
 /**
  * 监控透视图：负责地图加载、镜头操作、点选与提示；图形由 MonitorPlan3D 绘制
  */
 export class MonitorCanvas extends EventEmitter {
+  private readonly _dispose = new Subject<void>();
+  private _disposed = false;
   private _three: Three;
   private _plan: MonitorPlan3D;
+  private _equipment?: Readonly<Record<string, VisualEquipment>>;
   private _theme: MonitorCanvasTheme;
   private _layout: any;
   private _scope: number;
@@ -62,8 +79,12 @@ export class MonitorCanvas extends EventEmitter {
   private _cells = new Map<string, any>();
   private _tooltip: CSS2DObject;
   private _hoverTip: HTMLDivElement;
-  private _spread = true;
+  private _spread = false;
   private _activeLayer = -1;
+  private _perspectiveLayer = -1;
+  private _shaft = '';
+  private _navigation?: PlanNavigation;
+  private _nextBadges = 0;
   // 默认镜头
   private _home = { position: new Vector3(), target: new Vector3() };
   private _cameraTween: Tween<any>;
@@ -71,9 +92,11 @@ export class MonitorCanvas extends EventEmitter {
   private _viewMoved = false;
   private _press = { x: 0, y: 0 };
 
-  constructor(private _httpClient: HttpClient) {
+  constructor(private _httpClient: HttpClient, private _language?: LevelI18n) {
     super();
   }
+
+  public get has3D(): boolean { return !!this._three; }
 
   /** 区域范围 */
   public get scope(): any[] {
@@ -102,31 +125,41 @@ export class MonitorCanvas extends EventEmitter {
 
   // ---------------------------------------------------------------- 生命周期
 
-  public init(canvas: ElementRef, theme: MonitorCanvasTheme): Promise<void> {
+  public async init(canvas: ElementRef, theme: MonitorCanvasTheme): Promise<void> {
+    const data = await firstValueFrom(this._httpClient.get<any[]>(`assets/settings/3d.json?timestamp=${Date.now()}`)
+      .pipe(timeout(15_000), takeUntil(this._dispose)));
+    if (this._disposed) return;
+    if (!Array.isArray(data) || !data.length || data.some(area =>
+      !area || ![area.layer, area.stock, area.track].some(rows => Array.isArray(rows) && rows.length)
+      || (area.layer != null && !Array.isArray(area.layer)) || (area.device != null && !Array.isArray(area.device)))) {
+      throw new Error('Invalid map layout');
+    }
     this._theme = theme;
     this._material = {
       infra: new MeshBasicMaterial({ color: theme.infra, transparent: true, opacity: .25, depthWrite: false, side: DoubleSide }),
       line: new LineBasicMaterial({ color: theme.line }),
       font: new MeshBasicMaterial({ color: theme.font })
     };
-    return new Promise(resolve => this._httpClient.get(`assets/settings/3d.json?timestamp=${Date.now()}`).subscribe((data: any) => {
-      this._layout = data;
-      this._host = canvas.nativeElement;
+    this._layout = data;
+    this._host = canvas.nativeElement;
+    try {
       this._three = new Three(this._host, FOV);
-      // 按像素预算超采样，空闲时低帧率，照顾现场核显
-      this._three.pixelBudget = 1.6e6;
-      this._three.maxPixelRatio = Math.min(2, (window.devicePixelRatio || 1) * 1.5);
-      this._three.idleFps = 10;
-      this._three.isBusy = () => getAllTweens().length > 0;
-      this._three.applyPixelBudget();
-      this._three.onrender.subscribe(update);
-      this._three.onrender.subscribe(() => this._tick());
-      this._three.render();
-      this._createHoverTip();
-      this._applyTooltipTheme();
-      this._bindEvents(this._three.surface);
-      resolve();
-    }));
+    } catch {
+      // Keep the layout and device model usable when the browser has no WebGL.
+      return;
+    }
+    // 按像素预算超采样，空闲时低帧率，照顾现场核显
+    this._three.pixelBudget = 1.6e6;
+    this._three.maxPixelRatio = Math.min(2, (window.devicePixelRatio || 1) * 1.5);
+    this._three.idleFps = 10;
+    this._three.isBusy = () => getAllTweens().length > 0;
+    this._three.applyPixelBudget();
+    this._three.onrender.subscribe(update);
+    this._three.onrender.subscribe(() => this._tick());
+    this._three.render();
+    this._createHoverTip();
+    this._applyTooltipTheme();
+    this._bindEvents(this._three.surface);
   }
 
   private _bindEvents(surface: HTMLElement): void {
@@ -153,7 +186,11 @@ export class MonitorCanvas extends EventEmitter {
   }
 
   public dispose(): void {
+    this._disposed = true;
+    this._dispose.next();
+    this._dispose.complete();
     this._cameraTween?.stop();
+    this._navigation?.dispose();
     this._hoverTip?.remove();
     this._plan?.dispose();
     this._three?.onrender.unsubscribe();
@@ -161,28 +198,52 @@ export class MonitorCanvas extends EventEmitter {
   }
 
   /** 绘制区域 */
-  public draw(scope: number): Promise<void> {
+  public async draw(scope: number): Promise<void> {
+    if (this._scope !== scope) this._equipment = undefined;
     this._scope = scope;
-    return new Promise(resolve => setTimeout(() => {
-      this._clearInfra();
-      this._cells.clear();
-      this._device = {};
-      for (const item of this.layout.device ?? []) {
-        this._device[item.id] = { id: item.id, type: item.type, pickByCell: item.pickByCell === true, layer: item.layer };
-      }
-      this._buildPlan();
-      this._buildInfra();
-      this._viewMoved = false;
-      this._setupControls();
-      this._jumpHome();
-      resolve();
-    }));
+    // Yield to layout without losing exceptions thrown by the deferred draw.
+    await new Promise<void>(resolve => setTimeout(resolve));
+    if (this._disposed || scope !== this._scope) return;
+    this._clearInfra();
+    this._cells.clear();
+    this._device = {};
+    for (const item of this.layout.device ?? []) {
+      this._device[item.id] = { id: item.id, type: item.type, pickByCell: item.pickByCell === true, layer: item.layer };
+    }
+    if (!this._three) return;
+    this._activeLayer = this._perspectiveLayer = -1;
+    this._shaft = '';
+    this._spread = false;
+    this._buildPlan();
+    this._buildInfra();
+    this._viewMoved = false;
+    this._setupControls();
+    this._jumpHome();
   }
 
   private _buildPlan(): void {
     this._plan?.dispose();
     this._plan = new MonitorPlan3D(this.layout, this._theme);
-    this._plan.onfloor = index => this.emit('floorclick', index);
+    if (this._equipment) this._plan.refreshEquipment(this._equipment);
+    this._three.scene.onBeforeRender = (_renderer, _scene, camera) => {
+      // Three updates matrixWorld before this hook and builds the frustum after it.
+      // Use the same inverse for event picking, CSS pins and renderer, including resize.
+      const projection = camera.projectionMatrix, p = projection.elements;
+      const k = verticalShift(camera.matrixWorld.elements[9]);
+      if (Math.abs(p[7] - k) > 1e-10) {
+        p[7] = k;
+        p[6] = -k * p[10];
+        camera.projectionMatrixInverse.copy(projection).invert();
+      }
+      this._plan.updateDensity(camera, this._host.clientHeight);
+    };
+    this._navigation?.dispose();
+    const lifts = (this.layout.device || []).filter((d: any) => d.type === 'elevator').map((d: any) => String(d.id));
+    this._navigation = this._plan.floors > 1 ? new PlanNavigation(this._host, this._plan.floors, this.layer, lifts,
+      (index, id) => this.focus(index, id),
+      index => this.emit('floorclick', index), this._language) : undefined;
+    this._navigation?.mode(this._perspectiveLayer, this._shaft);
+    this._nextBadges = 0;
     this._three.scene.add(this._plan.root);
   }
 
@@ -202,6 +263,12 @@ export class MonitorCanvas extends EventEmitter {
     }
     this._three.idleFps = this._plan.animated ? 30 : 10;
     this._plan.tick(performance.now());
+    this._plan.arrangePins(this._three.camera, clientWidth, clientHeight);
+    const now = performance.now();
+    if (this._navigation && this._activeLayer < 0 && now >= this._nextBadges) {
+      this._navigation.update(this._plan.badges(), this._plan.shaftLabel(this._shaft));
+      this._nextBadges = now + 250;
+    }
   }
 
   // ---------------------------------------------------------------- 构筑物（3d.json 的 infra）
@@ -330,7 +397,8 @@ export class MonitorCanvas extends EventEmitter {
       const { kind, layer = 0 } = mesh.userData;
       const replaced = kind === 'path' && tracks.some((ranges: any, i: number) => ranges?.length && (layer & (1 << i)));
       this._plan.placeInfra(mesh);
-      mesh.visible = !replaced && (this._activeLayer < 0 || ((1 << this._activeLayer) & layer) > 0);
+      const shown = this._activeLayer >= 0 ? this._activeLayer : this._perspectiveLayer;
+      mesh.visible = !this._shaft && !replaced && (shown < 0 || ((1 << shown) & layer) > 0);
     }
   }
 
@@ -341,14 +409,41 @@ export class MonitorCanvas extends EventEmitter {
     return this._plan?.wide ?? true;
   }
 
+  /** 只读：三维单层观察使用 1 基楼层号；总览、井道没有当前层。 */
+  public get perspectiveTier(): number | null {
+    return this._perspectiveLayer < 0 ? null : this._perspectiveLayer + 1;
+  }
+
   public get spread(): boolean {
     return this._spread;
   }
 
   /** 展开/叠放楼层 */
   public set spread(value: boolean) {
+    if (!this._plan || (value && this._plan.floors > 4)) return;
+    if (this._shaft || this._perspectiveLayer >= 0) this.focus(-1);
     this._spread = value;
-    this.panoramic();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { this._viewMoved = false; this._jumpHome(); }
+    else this.panoramic();
+  }
+
+  /** A local cutaway never toggles the 2D route or the operational scope. Track a shaft, not
+   * a guessed car trajectory: the camera stays fixed while real position feedback moves its deck. */
+  public focus(index: number, shaft = ''): void {
+    if (!this._plan || this._activeLayer >= 0 || !Number.isInteger(index) || index < -1 ||
+        index >= this._plan.floors || (shaft && this._device[shaft]?.type !== 'elevator')) return;
+    this._cameraTween?.stop();
+    this._viewMoved = false;
+    this._spread = false;
+    this._perspectiveLayer = shaft ? -1 : index;
+    this._shaft = shaft;
+    this._plan.solo(this._perspectiveLayer, shaft);
+    this._navigation?.mode(this._perspectiveLayer, shaft);
+    this._nextBadges = 0;
+    this._hideHoverTip();
+    if (this._tooltip) { this._three.scene.remove(this._tooltip); this._tooltip = null; }
+    this._jumpHome();
+    this._three.markActive(240);
   }
 
   /** 镜头和层间距平滑回到默认位置。过渡中随时可以拖动或滚轮打断，控制器不会被锁住 */
@@ -411,9 +506,10 @@ export class MonitorCanvas extends EventEmitter {
   /** 默认朝向与平面图一致；3d.json 的 view.panoramic 可覆盖 */
   private _angles(): { elevation: number, azimuth: number } {
     const rad = Math.PI / 180, config = this._view.panoramic;
+    const yaw = this._shaft ? 40 : this._perspectiveLayer >= 0 ? 8 : this._spread ? 16 : this._plan.floors > 4 ? 37 : 28;
     return {
       elevation: (config?.elevation ?? this._plan.elevationFor(this._spread, this._aspect)) * rad,
-      azimuth: (config?.azimuth ?? (this._plan.wide ? -94 : -4)) * rad
+      azimuth: (config?.azimuth ?? (this._plan.wide ? -90 - yaw : -yaw)) * rad
     };
   }
 
@@ -429,12 +525,13 @@ export class MonitorCanvas extends EventEmitter {
     const tanY = Math.tan(FOV * Math.PI / 360), tanX = tanY * width / height;
     const padding = Number(this._view.fitPadding ?? 24);
     // 左侧多留一点给楼层牌
-    const padX = Math.max(.5, 1 - 2 * (padding + 34) / width), padY = Math.max(.5, 1 - 2 * padding / height);
+    const padX = Math.max(.5, 1 - 2 * (padding + (this._navigation ? 48 : 34)) / width), padY = Math.max(.5, 1 - 2 * padding / height);
     const corners = this._plan.corners();
     const center = corners.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(corners.length);
+    const k = verticalShift(back.y);
     let distance = 1;
     for (let round = 0; round < 4; round++) {
-      const local = corners.map(p => p.clone().sub(center)).map(p => ({ x: p.dot(right), y: p.dot(up), z: p.dot(back) }));
+      const local = corners.map(p => p.clone().sub(center)).map(p => ({ x: p.dot(right), y: p.dot(up), z: p.dot(back) - k * p.dot(up) }));
       distance = Math.max(...local.map(p => p.z + Math.max(Math.abs(p.x) / tanX / padX, Math.abs(p.y) / tanY / padY)));
       const xs = local.map(p => p.x / (distance - p.z)), ys = local.map(p => p.y / (distance - p.z));
       center.addScaledVector(right, (Math.min(...xs) + Math.max(...xs)) / 2 * distance)
@@ -490,7 +587,8 @@ export class MonitorCanvas extends EventEmitter {
   /** 显示楼层，-1 为全部 */
   public visible(layer: number): void {
     this._activeLayer = layer;
-    this._plan?.solo(layer);
+    this._plan?.solo(layer >= 0 ? layer : this._perspectiveLayer, layer >= 0 ? '' : this._shaft);
+    if (layer < 0) this._navigation?.mode(this._perspectiveLayer, this._shaft);
     if (this._plan) {
       this._arrangeInfra();
     }
@@ -509,6 +607,27 @@ export class MonitorCanvas extends EventEmitter {
     return this._plan?.map(layer) ?? null;
   }
 
+  /** V1 is deliberately limited to the verified 4 × 3 test map. */
+  public supportsV1Equipment(): boolean {
+    const devices = (this.layout?.device || []).filter((d: any) => ['elevator', 'conveyor'].includes(d.type));
+    if (this.layer.length !== 3 || devices.length !== 16) return false;
+    for (let col = 1; col <= 4; col++) {
+      const lift = devices.find((d: any) => d.type === 'elevator' && String(d.id) === '1500' + col);
+      if (!lift || lift.layer !== 7 || lift.pos.l?.join(',') !== '5,15,25') return false;
+      for (let n = 1; n <= 3; n++) {
+        const line = devices.find((d: any) => d.type === 'conveyor' && String(d.id) === n + '200' + col);
+        if (!line || line.layer !== (1 << (n - 1)) || line.pos.x !== lift.pos.x) return false;
+      }
+    }
+    return true;
+  }
+
+  /** 仿真设备只读投影。空快照 = 无遥测；与业务状态、权限和货位库存隔离。 */
+  public refreshEquipment(snapshot: Readonly<Record<string, VisualEquipment>>): void {
+    this._equipment = snapshot;
+    this._plan?.refreshEquipment(snapshot);
+  }
+
   /** 刷新设备与货格状态 */
   public refresh(data: { [key: string]: any }, tween: boolean): void {
     this._three?.markActive(300);
@@ -516,11 +635,11 @@ export class MonitorCanvas extends EventEmitter {
       const device = this._device[key];
       if (device) {
         device.data = device.data ? Object.assign(device.data, data[key]) : data[key];
-        this._plan.refresh(key, device.data, data[key], tween);
+        this._plan?.refresh(key, device.data, data[key], tween);
       }
       else if (/^\d{2}-\d{2}-\d{2}$/.test(key)) {
         this._cells.set(key, data[key].loaded);
-        this._plan.refreshCell(key, data[key].loaded);
+        this._plan?.refreshCell(key, data[key].loaded);
       }
     }
   }
@@ -546,7 +665,7 @@ export class MonitorCanvas extends EventEmitter {
     }
     this._cells.forEach((loaded, id) => this._plan.refreshCell(id, loaded));
     this._plan.select(selected);
-    this._plan.solo(this._activeLayer);
+    this._plan.solo(this._activeLayer >= 0 ? this._activeLayer : this._perspectiveLayer, this._activeLayer >= 0 ? '' : this._shaft);
   }
 
   // ---------------------------------------------------------------- 点选与提示
@@ -612,7 +731,7 @@ export class MonitorCanvas extends EventEmitter {
   /** 搜索定位：在设备处标注编号并选中；找不到或车辆未定位时返回 false */
   public tooltip(id: string): boolean {
     this._hideHoverTip();
-    const anchor = this._device[id] && this._plan.anchor(id);
+    const anchor = this._device[id] && this._plan?.anchor(id);
     if (!anchor) {
       if (this._tooltip) {
         this._three.scene.remove(this._tooltip);

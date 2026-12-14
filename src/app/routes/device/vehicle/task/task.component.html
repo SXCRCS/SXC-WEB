@@ -1,7 +1,10 @@
-<crud-template #$crud [selectable]="false" [addable]="false" [editable]="false" [deletable]="false"
+<crud-template #$crud taskList="rmstask" [selectable]="false" [addable]="false" [editable]="false" [deletable]="false"
   [defination]="defination" [api]="api" [toolbar-buttons-template]="$add" [row-operation-template]="$operation" [row-class]="getFinalRowClass.bind(this)">
 
   <!-- yzc 分车状态胶囊：配置见 ts 的 statusMeta（全局样式 theme/status.scss） -->
+  <ng-template #$reference let-row>
+    <app-task-reference page="rmstask" [index]="row.relativeTaskNo" />
+  </ng-template>
   <ng-template #$state let-row>
     <span *ngIf="statusMeta(row) as meta" class="app-status" [ngClass]="'tone-' + meta.tone">
       <span class="app-status-dot" *ngIf="meta.running"></span>
@@ -76,6 +79,7 @@
 
   <!--手动创建按钮-->
   <ng-template #$add>
+    <span class="task-count" role="status" [title]="'routes.device.taskLists.scope' | translate">{{ 'routes.device.taskLists.matches' | translate }} <b>{{ $crud.matchedCount }}</b></span>
     <button nz-button nzType="primary" (click)="create()">
       <i nz-icon nzType="plus"></i>{{ 'routes.device.vehicle.task.create' | translate }}
     </button>

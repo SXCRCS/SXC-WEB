@@ -1,5 +1,6 @@
-import { Component, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { NzModalRef } from 'ng-zorro-antd/modal';
+import { DialogService } from '@app/core/services/dialog.service';
 import { HttpService } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { ToastService } from '@app/core/services/toast.service';
@@ -24,7 +25,9 @@ export class MonitorBinComponent implements OnInit {
     private _httpService: HttpService,
     private _i18nService: I18nService,
     private _toastService: ToastService,
-    private _modalRef: NzModalRef
+    private _modalRef: NzModalRef,
+    private _dialogs: DialogService,
+    private _cd: ChangeDetectorRef
   ) { }
 
   public get id(): string {
@@ -62,26 +65,26 @@ export class MonitorBinComponent implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
-    const res: any = await this._httpService.post('cells/barcode', { id: this.data.id }).catch(e => {
-      this._toastService.show(e.error?.errorMessage ?
-        `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})` :
-        this._i18nService.translate('shared.notification.unknown'));
-    });
-    if (res !== undefined) {
-      this._barcode = typeof res === 'string' ? res : (res.barcode ?? res.data?.barcode ?? '');
+    try {
+      const res: any = await this._httpService.post('cells/barcode', { id: this.data.id }).catch(() => undefined);
+      if (res === undefined) return; // 请求错误由拦截器提示
+      const obj = typeof res === 'string' && res.trimStart().startsWith('{') ? JSON.parse(res) : res;
+      const code = typeof obj === 'string' ? obj : obj?.barcode ?? obj?.data?.barcode;
+      if (typeof code !== 'string') throw new Error();
+      this._barcode = code;
+    } catch {
+      this._dialogs.actionAlert(this._i18nService.translate('shared.notification.barcodeReadFailed'));
+    } finally {
+      this._loading = false;
+      this._cd.markForCheck();
     }
-    this._loading = false;
   }
 
   public save = async (): Promise<void> => {
     if (!this.canSubmit) {
       return;
     }
-    const res = await this._httpService.put(`cells/${this.data.id}`, { loaded: this._loaded }).catch(e => {
-      this._toastService.show(e.error?.errorMessage ?
-        `${this._i18nService.translate(`server.${e.error.errorMessage}`)} (${e.error.errorMessage})` :
-        this._i18nService.translate('shared.notification.unknown'));
-    });
+    const res = await this._httpService.put(`cells/${this.data.id}`, { loaded: this._loaded }).catch(() => undefined);
     if (res !== undefined) {
       this._modalRef.close();
     }

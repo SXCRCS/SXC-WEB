@@ -61,6 +61,7 @@ export class InitialComponent {
     }) !== undefined;
     if (result) {
       await this._httpService.delete('sessions', { reason: 'Modify Password' });
+      localStorage.removeItem('token');
       this._loading = false;
       await this._dialogService.alert(this._i18nService.translate('layouts.auth.initial.success'));
       this._routerService.navigate('/auth/login');
