@@ -1,0 +1,226 @@
+# ==============================================================================
+# High-Tech Pop-Up Chain Lift & Transfer Unit (科技感嵌入式顶升移栽机)
+# Units: meters (Z-up in Sculta -> auto Y-up in GLB)
+# Designed to embed seamlessly inline with conveyor-line.sculta:
+#   - Matching Width: 1.42m (X) x 1.54m (Y)
+#   - Matching Main Roller Crown Top: Z = 0.850m EXACT (conveys along +-Y)
+#   - 3 Pop-Up Transverse Chain Transfer Beams: run along +-X through machined
+#     inter-roller slots, shown in raised active state (Chain Top = Z 0.908m,
+#     +58mm above rollers) for unmistakable visual clarity.
+#   - Movable lifting deck grouped cleanly under "transfer/lift_stage" so
+#     Three.js runtime can animate vertical stroke (-0.068m retracted..0.0m up).
+# ==============================================================================
+units("m")
+
+# --- 1. Heavy-Duty 4-Post Floor Support Frame & Anchors (Z = 0.000..0.640) ---
+# Exact leg profile, spacing & material match with conveyor-line.sculta
+_foot_plate = box(0.20, 0.24, 0.022) | bevel("vertical", 0.02, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.70, roughness=0.36)
+_foot_bolt  = cyl(0.012, 0.014, segs=6, axis=z) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20)
+_foot_pts   = [(-0.63, -0.58, 0.011), (0.63, -0.58, 0.011), (-0.63, 0.58, 0.011), (0.63, 0.58, 0.011)]
+foot_plates = inst(_foot_plate, at=_foot_pts, group="transfer/legs", name="foot_plate")
+
+_bolt_pts = [(-0.63, -0.66, 0.028), (-0.63, -0.50, 0.028), (0.63, -0.66, 0.028), (0.63, -0.50, 0.028),
+             (-0.63,  0.50, 0.028), (-0.63,  0.66, 0.028), (0.63,  0.50, 0.028), (0.63,  0.66, 0.028)]
+foot_bolts = inst(_foot_bolt, at=_bolt_pts, group="transfer/legs", name="anchor_bolt")
+
+# Sculpted tapered vertical stanchions + brushed-steel inner reinforcing spine
+_leg_col = loft([
+    (0.022, [(-0.070,-0.085),(0.070,-0.085),(0.070,0.085),(-0.070,0.085)]),
+    (0.640, [(-0.055,-0.065),(0.055,-0.065),(0.055,0.065),(-0.055,0.065)])
+]) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.78, roughness=0.28)
+_leg_rib = box(0.024, 0.095, 0.56) | mat("brushed_steel", color=(0.70, 0.78, 0.86), metallic=0.88, roughness=0.22)
+
+_leg_pts = [(-0.63, -0.58, 0.0), (0.63, -0.58, 0.0), (-0.63, 0.58, 0.0), (0.63, 0.58, 0.0)]
+_rib_pts = [(-0.57, -0.58, 0.34), (0.57, -0.58, 0.34), (-0.57, 0.58, 0.34), (0.57, 0.58, 0.34)]
+leg_cols = inst(_leg_col, at=_leg_pts, group="transfer/legs", name="stanchion")
+leg_ribs = inst(_leg_rib, at=_rib_pts, group="transfer/legs", name="leg_spine")
+
+# Perimeter H-frame lower tie beams + jacking base mounting rails (Z = 0.220)
+_tie_x = box(1.16, 0.072, 0.072) | bevel("vertical", 0.008, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.68, roughness=0.36)
+_tie_y = box(0.064, 1.08, 0.068) | bevel("vertical", 0.008, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.78, roughness=0.28)
+tie_beams_x = inst(_tie_x, at=[(0, -0.58, 0.22), (0, 0.58, 0.22)], group="transfer/legs", name="tie_beam_x")
+tie_beams_y = inst(_tie_y, at=[(-0.63, 0, 0.22), (0.63, 0, 0.22)], group="transfer/legs", name="tie_beam_y")
+
+# --- 2. Outer Modular Conveyor Side Frames with 3 Machined Transfer Gates (Z = 0.630..0.858) ---
+# Kept strictly <= Z 0.858 (no tall raised guide lip blocking +-X sideways pallet transfer!)
+_lower_ch = box(0.125, 1.48, 0.095) | bevel("vertical", 0.012, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.70, roughness=0.35)
+lower_channels = inst(_lower_ch, at=[(-0.635, 0, 0.678), (0.635, 0, 0.678)], group="transfer/frame", name="lower_channel")
+
+# Inner roller-bearing channel wall (below chain transfer beam clearance Z = 0.790)
+_inner_low = box(0.052, 1.44, 0.090) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.78, roughness=0.28)
+inner_lows = inst(_inner_low, at=[(-0.598, 0, 0.770), (0.598, 0, 0.770)], group="transfer/frame", name="inner_wall_low")
+
+# 4 Segmented roller-bay bearing blocks & pearl-white aero armor pods per side
+# Cleanly gapped at y = -0.370, 0.000, +0.370 (slot width 0.116m) for the 3 pop-up chain beams!
+_bay_navy_out = box(0.056, 0.236, 0.125) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.78, roughness=0.28)
+_bay_navy_in  = box(0.056, 0.230, 0.125) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.78, roughness=0.28)
+_aero_out     = box(0.088, 0.208, 0.124) | bevel("vertical", 0.016, segs=2) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_aero_in      = box(0.088, 0.218, 0.124) | bevel("vertical", 0.016, segs=2) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_cap_out      = box(0.132, 0.220, 0.018) | bevel("vertical", 0.006, segs=1) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20)
+_cap_in       = box(0.132, 0.224, 0.018) | bevel("vertical", 0.006, segs=1) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20)
+
+_pts_out = [(-0.598, -0.548, 0.788), (-0.598, 0.548, 0.788), (0.598, -0.548, 0.788), (0.598, 0.548, 0.788)]
+_pts_in  = [(-0.598, -0.185, 0.788), (-0.598, 0.185, 0.788), (0.598, -0.185, 0.788), (0.598, 0.185, 0.788)]
+_ap_out  = [(-0.662, -0.548, 0.788), (-0.662, 0.548, 0.788), (0.662, -0.548, 0.788), (0.662, 0.548, 0.788)]
+_ap_in   = [(-0.662, -0.185, 0.788), (-0.662, 0.185, 0.788), (0.662, -0.185, 0.788), (0.662, 0.185, 0.788)]
+_cp_out  = [(-0.640, -0.548, 0.858), (-0.640, 0.548, 0.858), (0.640, -0.548, 0.858), (0.640, 0.548, 0.858)]
+_cp_in   = [(-0.640, -0.185, 0.858), (-0.640, 0.185, 0.858), (0.640, -0.185, 0.858), (0.640, 0.185, 0.858)]
+
+bay_walls_out = inst(_bay_navy_out, at=_pts_out, group="transfer/frame", name="wall_out")
+bay_walls_in  = inst(_bay_navy_in,  at=_pts_in,  group="transfer/frame", name="wall_in")
+aero_pods_out = inst(_aero_out,     at=_ap_out,  group="transfer/frame", name="aero_out")
+aero_pods_in  = inst(_aero_in,      at=_ap_in,   group="transfer/frame", name="aero_in")
+top_caps_out  = inst(_cap_out,      at=_cp_out,  group="transfer/frame", name="cap_out")
+top_caps_in   = inst(_cap_in,       at=_cp_in,   group="transfer/frame", name="cap_in")
+
+# Front & Rear (+-Y) low-profile end tie beams under outer rollers (open middle for jacking stage!)
+_end_cross = box(1.16, 0.080, 0.070) | bevel("vertical", 0.01, segs=1) | mat("dark_chassis", color=(0.09, 0.12, 0.17), metallic=0.68, roughness=0.38)
+end_crosses = inst(_end_cross, at=[(0, -0.66, 0.678), (0, 0.66, 0.678)], group="transfer/frame", name="end_cross")
+
+# Corner Safety Bumpers (matching conveyor-line amber guards, flush below lifted chains at Z <= 0.865)
+_end_bump = box(0.148, 0.125, 0.195) | bevel("vertical", 0.018, segs=2) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.26, emissive=(0.25, 0.12, 0.0))
+_end_cap  = box(0.156, 0.038, 0.155) | bevel("vertical", 0.008, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.68, roughness=0.38)
+_eb_pts   = [(-0.635, -0.715, 0.755), (0.635, -0.715, 0.755), (-0.635, 0.715, 0.755), (0.635, 0.715, 0.755)]
+_ec_pts   = [(-0.635, -0.768, 0.755), (0.635, -0.768, 0.755), (-0.635, 0.768, 0.755), (0.635, 0.768, 0.755)]
+end_bumpers = inst(_end_bump, at=_eb_pts, group="transfer/safety", name="end_bumper")
+end_rubbers = inst(_end_cap,  at=_ec_pts, group="transfer/safety", name="rubber_guard")
+
+# --- 3. 8 Precision Powered Stainless Rollers (Crown Top = Z 0.850m EXACT) ---
+# Arranged in 4 paired bays around the 3 pop-up chain transfer slots (y = -0.37, 0.00, +0.37)
+_roller_body   = cyl(0.038, 1.06, segs=24, axis=x) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.92, roughness=0.18)
+_roller_collar = cyl(0.041, 0.036, segs=20, axis=x) | smooth(35) | mat("anodized_navy", color=(0.14, 0.25, 0.40), metallic=0.82, roughness=0.26)
+_roller_shaft  = cyl(0.014, 1.18, segs=14, axis=x) | smooth(35) | mat("dark_chassis", color=(0.12, 0.15, 0.20), metallic=0.85, roughness=0.28)
+_roller_groove = cyl(0.0395, 0.014, segs=20, axis=x) | smooth(35) | mat("rubber_dark", color=(0.07, 0.08, 0.10), metallic=0.10, roughness=0.75)
+
+_ry = [-0.635, -0.495, -0.240, -0.130, 0.130, 0.240, 0.495, 0.635]
+rollers        = inst(_roller_body,   at=[(0.0,    y, 0.812) for y in _ry], group="transfer/rollers", name="roller")
+roller_shafts  = inst(_roller_shaft,  at=[(0.0,    y, 0.812) for y in _ry], group="transfer/rollers", name="shaft")
+roller_caps_l  = inst(_roller_collar, at=[(-0.545, y, 0.812) for y in _ry], group="transfer/rollers", name="bearing_l")
+roller_caps_r  = inst(_roller_collar, at=[( 0.545, y, 0.812) for y in _ry], group="transfer/rollers", name="bearing_r")
+roller_rings_l = inst(_roller_groove, at=[(-0.460, y, 0.812) for y in _ry], group="transfer/rollers", name="band_l")
+roller_rings_r = inst(_roller_groove, at=[( 0.460, y, 0.812) for y in _ry], group="transfer/rollers", name="band_r")
+
+# --- 4. Under-Bed Heavy-Duty Pop-Up Jacking Mechanism (固定顶升底座、四导柱、剪叉臂与顶升伺服) ---
+# Lower structural jacking base cradle anchored to H-frame ties (Z = 0.20..0.28)
+jack_sub_l = box(0.11, 1.12, 0.082, at=(-0.42, 0, 0.24)) | bevel("vertical", 0.012, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28) | group("transfer/jack_mech")
+jack_sub_r = box(0.11, 1.12, 0.082, at=( 0.42, 0, 0.24)) | bevel("vertical", 0.012, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28) | group("transfer/jack_mech")
+jack_sub_c = box(0.94, 0.46, 0.068, at=( 0.00, 0, 0.235)) | bevel("vertical", 0.014, segs=1) | mat("dark_chassis", color=(0.09, 0.12, 0.17), metallic=0.72, roughness=0.36) | group("transfer/jack_mech")
+
+# 4 Precision Hardened Chrome Linear Guide Columns + Flanged Guide Bushings (四导柱精密直线导向)
+_guide_rod  = cyl(0.022, 0.46, segs=18, axis=z) | smooth(35) | mat("brushed_steel", color=(0.78, 0.85, 0.92), metallic=0.94, roughness=0.14)
+_guide_bush = cyl(0.038, 0.11, segs=20, axis=z) | smooth(35) | mat("anodized_navy", color=(0.14, 0.25, 0.40), metallic=0.82, roughness=0.26)
+_guide_ring = cyl(0.044, 0.022, segs=20, axis=z) | smooth(35) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.40, roughness=0.26, emissive=(0.22, 0.10, 0.0))
+
+_g_pts  = [(-0.42, -0.37, 0.47), (0.42, -0.37, 0.47), (-0.42, 0.37, 0.47), (0.42, 0.37, 0.47)]
+_gb_pts = [(-0.42, -0.37, 0.31), (0.42, -0.37, 0.31), (-0.42, 0.37, 0.31), (0.42, 0.37, 0.31)]
+_gr_pts = [(-0.42, -0.37, 0.37), (0.42, -0.37, 0.37), (-0.42, 0.37, 0.37), (0.42, 0.37, 0.37)]
+guide_rods  = inst(_guide_rod,  at=_g_pts,  group="transfer/jack_mech", name="guide_rod")
+guide_bushs = inst(_guide_bush, at=_gb_pts, group="transfer/jack_mech", name="guide_bushing")
+guide_rings = inst(_guide_ring, at=_gr_pts, group="transfer/jack_mech", name="guide_collar")
+
+# Twin Heavy-Duty X-Scissor Lift Linkage Arms + Top/Bottom Clevis Mounts (双X型剪叉顶升机构与上下铰接座)
+_sc_arm_a = box(0.70, 0.032, 0.056) | bevel("vertical", 0.008, segs=1) | rot(0,  33, 0) | mat("anodized_navy", color=(0.14, 0.26, 0.42), metallic=0.82, roughness=0.25)
+_sc_arm_b = box(0.70, 0.032, 0.056) | bevel("vertical", 0.008, segs=1) | rot(0, -33, 0) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20)
+_sc_pin   = cyl(0.022, 0.66, segs=16, axis=y) | smooth(35) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.42, roughness=0.24, emissive=(0.24, 0.12, 0.0))
+_sc_clev  = box(0.085, 0.105, 0.055) | bevel("vertical", 0.008, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.76, roughness=0.32)
+_sc_epin  = cyl(0.014, 0.120, segs=14, axis=y) | smooth(35) | mat("brushed_steel", color=(0.76, 0.84, 0.92), metallic=0.92, roughness=0.18)
+
+scissor_a   = inst(_sc_arm_a, at=[(0, -0.255, 0.455), (0, 0.255, 0.455)], group="transfer/jack_mech", name="scissor_a")
+scissor_b   = inst(_sc_arm_b, at=[(0, -0.215, 0.455), (0, 0.215, 0.455)], group="transfer/jack_mech", name="scissor_b")
+scissor_pin = inst(_sc_pin,   at=[(0, 0.0, 0.455)], group="transfer/jack_mech", name="scissor_pivot")
+_cl_pts     = [(-0.295, -0.235, 0.275), (0.295, -0.235, 0.275), (-0.295, 0.235, 0.275), (0.295, 0.235, 0.275),
+               (-0.295, -0.235, 0.635), (0.295, -0.235, 0.635), (-0.295, 0.235, 0.635), (0.295, 0.235, 0.635)]
+scissor_clv = inst(_sc_clev,  at=_cl_pts, group="transfer/jack_mech", name="scissor_clevis")
+scissor_epn = inst(_sc_epin,  at=_cl_pts, group="transfer/jack_mech", name="scissor_endpin")
+
+# Central Eccentric/Hydraulic Jacking Servo Motor + Finned Gearbox (Z = 0.28..0.44)
+jack_gbox  = box(0.24, 0.22, 0.18, at=(0.0, 0.0, 0.345)) | bevel("vertical", 0.018, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26) | group("transfer/jack_mech")
+jack_motor = cyl(0.068, 0.28, segs=22, axis=x, at=(-0.25, 0.0, 0.345)) | smooth(35) | mat("dark_chassis", color=(0.11, 0.15, 0.21), metallic=0.78, roughness=0.30) | group("transfer/jack_mech")
+jack_endb  = cyl(0.070, 0.030, segs=22, axis=x, at=(-0.40, 0.0, 0.345)) | smooth(35) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20) | group("transfer/jack_mech")
+jack_led   = cyl(0.073, 0.014, segs=22, axis=x, at=(-0.36, 0.0, 0.345)) | smooth(35) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.85, 1.0), roughness=0.14) | group("transfer/jack_mech")
+_j_fin     = cyl(0.078, 0.012, segs=20, axis=x) | smooth(35) | mat("brushed_steel", color=(0.68, 0.76, 0.84), metallic=0.88, roughness=0.22)
+jack_fins  = inst(_j_fin, at=[(-0.14 - i * 0.036, 0.0, 0.345) for i in range(6)], group="transfer/jack_mech", name="jack_fin")
+
+# Armored cable conduit sweeping from jacking motor to frame leg
+jack_cable = tube([(-0.40, 0.06, 0.31), (-0.50, 0.18, 0.26), (-0.58, 0.38, 0.24), (-0.61, 0.52, 0.25)], r=0.014) | smooth(35) | mat("dark_chassis", color=(0.09, 0.11, 0.15), metallic=0.60, roughness=0.42) | group("transfer/jack_mech")
+
+# --- 5. MOVABLE POP-UP 3-CHAIN TRANSFER STAGE (可整体升降组 transfer/lift_stage) ---
+# Shown raised: chain transfer surface at Z = 0.908m (+58mm above roller top Z = 0.850m)
+# Lifting carriage cross-frame supporting the 3 transverse chain beams (Z = 0.640..0.720)
+_lift_rail_y = box(0.088, 0.90, 0.064) | bevel("vertical", 0.010, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.34)
+lift_rails_y = inst(_lift_rail_y, at=[(-0.42, 0, 0.672), (0.42, 0, 0.672)], group="transfer/lift_stage", name="lift_frame_y")
+
+_lift_tie_x  = box(0.96, 0.062, 0.054) | bevel("vertical", 0.008, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+lift_ties_x  = inst(_lift_tie_x, at=[(0, -0.37, 0.678), (0, 0.0, 0.678), (0, 0.37, 0.678)], group="transfer/lift_stage", name="lift_cross_x")
+
+# Synchronized transverse chain drive shaft + transfer servo motor mounted cleanly to lifting stage (zero scissor interference)
+chain_shaft = cyl(0.018, 0.86, segs=14, axis=y, at=(0.24, 0.0, 0.665)) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.92, roughness=0.18) | group("transfer/lift_stage")
+_bevel_box  = box(0.078, 0.072, 0.072) | bevel("vertical", 0.008, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26)
+chain_gears = inst(_bevel_box, at=[(0.24, -0.37, 0.665), (0.24, 0.0, 0.665), (0.24, 0.37, 0.665)], group="transfer/lift_stage", name="bevel_gear")
+xfer_motor  = cyl(0.048, 0.22, segs=20, axis=x, at=(0.12, 0.0, 0.665)) | smooth(35) | mat("dark_chassis", color=(0.11, 0.15, 0.21), metallic=0.78, roughness=0.30) | group("transfer/lift_stage")
+xfer_m_led  = cyl(0.051, 0.012, segs=20, axis=x, at=(0.03, 0.0, 0.665)) | smooth(35) | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12) | group("transfer/lift_stage")
+
+# 3 Precision Parallel Pop-Up Chain Transfer Beams (at y = -0.370, 0.000, +0.370, X = -0.68..+0.68)
+_cy = [-0.370, 0.000, 0.370]
+
+# Structural aluminum-steel chain guide rail body (Z = 0.710..0.878)
+_ch_spine = box(1.32, 0.064, 0.068) | bevel("vertical", 0.008, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_ch_body  = box(1.36, 0.074, 0.100) | bevel("vertical", 0.010, segs=2) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.90, roughness=0.19)
+_ch_track = box(1.30, 0.044, 0.018) | mat("dark_chassis", color=(0.09, 0.12, 0.17), metallic=0.68, roughness=0.38)
+
+chain_spines = inst(_ch_spine, at=[(0, y, 0.744) for y in _cy], group="transfer/lift_stage", name="chain_spine")
+chain_bodies = inst(_ch_body,  at=[(0, y, 0.828) for y in _cy], group="transfer/lift_stage", name="chain_beam")
+chain_tracks = inst(_ch_track, at=[(0, y, 0.887) for y in _cy], group="transfer/lift_stage", name="chain_bed")
+
+# Segmented High-Grip Double-Pitch Transfer Chain Links on Top (Top = Z 0.908m EXACT!)
+_ch_link_a = box(0.048, 0.050, 0.014) | bevel("vertical", 0.004, segs=1) | mat("rubber_dark", color=(0.06, 0.07, 0.09), metallic=0.12, roughness=0.72)
+_ch_link_b = box(0.022, 0.056, 0.010) | mat("brushed_steel", color=(0.76, 0.84, 0.92), metallic=0.92, roughness=0.18)
+
+_link_a_pts = [(-0.60 + i * 0.080, -0.370, 0.901) for i in range(16)] + [(-0.60 + i * 0.080, 0.000, 0.901) for i in range(16)] + [(-0.60 + i * 0.080, 0.370, 0.901) for i in range(16)]
+_link_b_pts = [(-0.56 + i * 0.080, -0.370, 0.898) for i in range(15)] + [(-0.56 + i * 0.080, 0.000, 0.898) for i in range(15)] + [(-0.56 + i * 0.080, 0.370, 0.898) for i in range(15)]
+chain_pads  = inst(_ch_link_a, at=_link_a_pts, group="transfer/lift_stage", name="chain_pad")
+chain_pins  = inst(_ch_link_b, at=_link_b_pts, group="transfer/lift_stage", name="chain_pin")
+
+# Exposed Amber-Accented Toothed Chain Drive Sprockets at +-X ends of each beam (instant visual signature!)
+_sprocket_wheel = gear(12, module=0.0072, h=0.044, bore=0.018) | rot(90, 0, 0) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.45, roughness=0.24, emissive=(0.24, 0.12, 0.0))
+_sprocket_hub   = cyl(0.020, 0.082, segs=14, axis=y) | smooth(35) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.80, roughness=0.28)
+_sp_pts = [(-0.665, y, 0.842) for y in _cy] + [(0.665, y, 0.842) for y in _cy]
+chain_sprockets = inst(_sprocket_wheel, at=_sp_pts, group="transfer/lift_stage", name="sprocket")
+chain_shubs     = inst(_sprocket_hub,   at=_sp_pts, group="transfer/lift_stage", name="sprocket_hub")
+
+# Glowing Ice-Cyan Transfer Flow Strips along both sides of the lifted chain beams
+_beam_led = box(1.16, 0.010, 0.014) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12)
+_bl_pts   = [(0, y - 0.039, 0.858) for y in _cy] + [(0, y + 0.039, 0.858) for y in _cy]
+beam_leds = inst(_beam_led, at=_bl_pts, group="transfer/lift_stage", name="beam_led")
+
+# --- 6. Ice-Cyan Holographic Side Accent Strips & Dual-Axis Flow Chevrons ---
+# Outer side aero pod LEDs (matching conveyor-line side light rails!)
+_pod_led_o = box(0.012, 0.160, 0.014) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.86, 1.0), roughness=0.14)
+_pod_led_i = box(0.012, 0.165, 0.014) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.86, 1.0), roughness=0.14)
+pod_leds_o = inst(_pod_led_o, at=[(-0.710, -0.548, 0.788), (-0.710, 0.548, 0.788), (0.710, -0.548, 0.788), (0.710, 0.548, 0.788)], group="transfer/lighting", name="pod_led_o")
+pod_leds_i = inst(_pod_led_i, at=[(-0.710, -0.185, 0.788), (-0.710, 0.185, 0.788), (0.710, -0.185, 0.788), (0.710, 0.185, 0.788)], group="transfer/lighting", name="pod_led_i")
+
+# Directional Y-flow chevrons on outer aero pods (matching conveyor-line signature '>' blades)
+_ychev_hi = box(0.014, 0.068, 0.015) | rot(-32, 0, 0) | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12)
+_ychev_lo = box(0.014, 0.068, 0.015) | rot( 32, 0, 0) | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12)
+ychev_hi  = inst(_ychev_hi, at=[(-0.715, -0.185, 0.806), (-0.715, 0.185, 0.806), (0.715, -0.185, 0.806), (0.715, 0.185, 0.806)], group="transfer/lighting", name="ychev_hi")
+ychev_lo  = inst(_ychev_lo, at=[(-0.715, -0.185, 0.770), (-0.715, 0.185, 0.770), (0.715, -0.185, 0.770), (0.715, 0.185, 0.770)], group="transfer/lighting", name="ychev_lo")
+
+# Vertical glowing lift-status accent blades on the 4 corner stanchions
+_leg_led = box(0.014, 0.022, 0.36) | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12)
+leg_leds = inst(_leg_led, at=[(-0.692, -0.58, 0.42), (0.692, -0.58, 0.42), (-0.692, 0.58, 0.42), (0.692, 0.58, 0.42)], group="transfer/lighting", name="leg_led")
+
+# Optical pallet-in-position corner photoelectric sensors (flush on outer caps)
+_sensor_housing = box(0.032, 0.032, 0.024) | bevel("vertical", 0.005, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.34)
+_sensor_lens    = cyl(0.008, 0.008, segs=12, axis=z) | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.92, 1.0), roughness=0.10)
+_sen_pts = [(-0.61, -0.55, 0.876), (0.61, -0.55, 0.876), (-0.61, 0.55, 0.876), (0.61, 0.55, 0.876)]
+_sl_pts  = [(-0.61, -0.55, 0.890), (0.61, -0.55, 0.890), (-0.61, 0.55, 0.890), (0.61, 0.55, 0.890)]
+sensors      = inst(_sensor_housing, at=_sen_pts, group="transfer/sensors", name="photo_sensor")
+sensor_lenses = inst(_sensor_lens,   at=_sl_pts,  group="transfer/sensors", name="sensor_lens")
+
+# --- 7. Compact Under-Skirt Edge-IoT Control Pod (suspended cleanly from -Y end_cross beam) ---
+hmi_arm   = box(0.058, 0.055, 0.140, at=(0.34, -0.66, 0.595)) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.34) | group("transfer/hmi")
+hmi_body  = box(0.24, 0.068, 0.165, at=(0.34, -0.71, 0.50)) | bevel("vertical", 0.014, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.26) | group("transfer/hmi")
+hmi_glass = box(0.185, 0.010, 0.105, at=(0.34, -0.746, 0.51)) | mat("tinted_glass", color=(0.04, 0.10, 0.18), metallic=0.20, roughness=0.06, alpha=0.88) | group("transfer/hmi")
+hmi_led   = box(0.135, 0.008, 0.014, at=(0.34, -0.752, 0.535)) | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12) | group("transfer/hmi")
+hmi_estop = cyl(0.019, 0.026, segs=18, axis=z, at=(0.41, -0.71, 0.596)) | smooth(35) | mat("accent_amber", color=(1.0, 0.30, 0.14), metallic=0.25, roughness=0.28, emissive=(0.35, 0.05, 0.02)) | group("transfer/hmi")

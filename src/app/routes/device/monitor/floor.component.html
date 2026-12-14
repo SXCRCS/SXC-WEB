@@ -1,6 +1,6 @@
 <div #surface class="surface" tabindex="0" role="group"
      [attr.aria-label]="'routes.device.monitor.floor.plan' | translate" aria-keyshortcuts="+ - 0 ArrowLeft ArrowRight ArrowUp ArrowDown"
-     (keydown)="keyboard($event)" [class.picking]="pickMode" (wheel)="wheel($event)"
+     (keydown)="keyboard($event)" [class.picking]="pickMode" [class.simple]="!rich" (wheel)="wheel($event)"
      (pointerdown)="down($event)" (pointerup)="up($event)"
      (pointercancel)="up($event)" (lostpointercapture)="up($event)" (pointerleave)="up($event)">
   <svg #plan class="plan" [attr.viewBox]="projection.viewBox" [attr.data-lod]="detail"
@@ -45,6 +45,48 @@
         <circle cx="10.2" cy="20" r="1.05" fill="var(--shuttle-led, #18f5ff)"/>
         <circle cx="29.8" cy="20" r="1.05" fill="var(--shuttle-led, #18f5ff)"/>
       </g>
+      <linearGradient id="deck-shade" x2=".35" y2="1">
+        <stop stop-color="#fff" stop-opacity=".34"/><stop offset=".42" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".26"/>
+      </linearGradient>
+      <linearGradient id="lift-steel" x2="0" y2="1">
+        <stop stop-color="#f4f7fa"/><stop offset=".5" stop-color="#c3cdd8"/><stop offset="1" stop-color="#8b9aab"/>
+      </linearGradient>
+      <linearGradient id="panel-shade" x2="0" y2="1">
+        <stop stop-color="#3a4654"/><stop offset=".5" stop-color="#222b36"/><stop offset="1" stop-color="#171e27"/>
+      </linearGradient>
+      <linearGradient id="roller-steel">
+        <stop stop-color="#8b9db1"/><stop offset=".36" stop-color="#f3f6fa"/><stop offset=".62" stop-color="#cfd9e4"/><stop offset="1" stop-color="#8496ab"/>
+      </linearGradient>
+      <linearGradient id="fork-steel">
+        <stop stop-color="#96a8bc"/><stop offset=".32" stop-color="#f7fafe"/><stop offset=".62" stop-color="#d5e0ec"/><stop offset="1" stop-color="#8498ae"/>
+      </linearGradient>
+      <linearGradient id="canopy-white" x2="0" y2="1">
+        <stop stop-color="#ffffff"/><stop offset=".55" stop-color="#ecf3fb"/><stop offset="1" stop-color="#ccd9e8"/>
+      </linearGradient>
+      <pattern id="roller-bed" width="6.4" height="40" patternUnits="userSpaceOnUse">
+        <rect x=".6" width="5.2" height="40" rx=".5" fill="url(#roller-steel)"/>
+      </pattern>
+      <pattern id="deck-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="2.2" height="5" fill="var(--map-car-dark)" opacity=".38"/>
+      </pattern>
+      <!-- 简洁画法的四向车：投影、四边轮组、切角车身、内嵌甲板、双顶升梁、螺栓与散热缝；中部仪表带见 .plate。前后左右同形，不分车头 -->
+      <g id="shuttle-simple">
+        <path d="M8 2h24q1.8 0 3.07 1.27l1.65 1.65q1.27 1.27 1.27 3.07v24q0 1.8 -1.27 3.07l-1.65 1.65q-1.27 1.27 -3.07 1.27h-24q-1.8 0 -3.07 -1.27l-1.65 -1.65q-1.27 -1.27 -1.27 -3.07v-24q0 -1.8 1.27 -3.07l1.65 -1.65q1.27 -1.27 3.07 -1.27Z" transform="translate(0 1.3)" fill="#0b1a2c" opacity=".2"/>
+        <g fill="#39444f"><rect x="8" y="0.9" width="5.6" height="3" rx=".9"/><rect x="26.4" y="0.9" width="5.6" height="3" rx=".9"/><rect x="8" y="36.1" width="5.6" height="3" rx=".9"/><rect x="26.4" y="36.1" width="5.6" height="3" rx=".9"/><rect x="0.9" y="7.2" width="3" height="5" rx=".9"/><rect x="0.9" y="27.8" width="3" height="5" rx=".9"/><rect x="36.1" y="7.2" width="3" height="5" rx=".9"/><rect x="36.1" y="27.8" width="3" height="5" rx=".9"/></g>
+        <path d="M9.4 1.7h2.8M27.8 1.7h2.8M9.4 38.3h2.8M27.8 38.3h2.8M1.7 8.6v2.2M1.7 29.2v2.2M38.3 8.6v2.2M38.3 29.2v2.2" fill="none" stroke="#aab6c2" stroke-width=".6" stroke-linecap="round"/>
+        <path class="hull" d="M8 2h24q1.8 0 3.07 1.27l1.65 1.65q1.27 1.27 1.27 3.07v24q0 1.8 -1.27 3.07l-1.65 1.65q-1.27 1.27 -3.07 1.27h-24q-1.8 0 -3.07 -1.27l-1.65 -1.65q-1.27 -1.27 -1.27 -3.07v-24q0 -1.8 1.27 -3.07l1.65 -1.65q1.27 -1.27 3.07 -1.27Z"/>
+        <path d="M8 2h24q1.8 0 3.07 1.27l1.65 1.65q1.27 1.27 1.27 3.07v24q0 1.8 -1.27 3.07l-1.65 1.65q-1.27 1.27 -3.07 1.27h-24q-1.8 0 -3.07 -1.27l-1.65 -1.65q-1.27 -1.27 -1.27 -3.07v-24q0 -1.8 1.27 -3.07l1.65 -1.65q1.27 -1.27 3.07 -1.27Z" fill="url(#deck-shade)"/>
+        <path d="M8.8 4h22.4q1.4 0 2.39 0.99l1.42 1.42q0.99 0.99 0.99 2.39v22.4q0 1.4 -.99 2.39l-1.42 1.42q-.99 0.99 -2.39 0.99h-22.4q-1.4 0 -2.39 -.99l-1.42 -1.42q-.99 -.99 -.99 -2.39v-22.4q0 -1.4 0.99 -2.39l1.42 -1.42q0.99 -.99 2.39 -.99Z" fill="#000" fill-opacity=".07" stroke="#fff" stroke-width=".55" stroke-opacity=".5"/>
+        <path d="M17 2.9h6M17 37.1h6" fill="none" stroke="#e9fbff" stroke-width="1" stroke-linecap="round" opacity=".9"/>
+        <g fill="#eef3f8" stroke="#0b1a2c" stroke-opacity=".35" stroke-width=".35"><circle cx="6.9" cy="6.9" r=".75"/><circle cx="6.9" cy="33.1" r=".75"/><circle cx="33.1" cy="6.9" r=".75"/><circle cx="33.1" cy="33.1" r=".75"/></g>
+        <g stroke="#0b1a2c" stroke-opacity=".4" stroke-width=".4">
+          <rect x="9.4" y="5.5" width="21.2" height="4" rx="1.1" fill="url(#lift-steel)"/>
+          <rect x="9.4" y="30.5" width="21.2" height="4" rx="1.1" fill="url(#lift-steel)"/>
+        </g>
+        <path d="M15 6.6v1.8M17 6.6v1.8M19 6.6v1.8M21 6.6v1.8M23 6.6v1.8M25 6.6v1.8M15 31.6v1.8M17 31.6v1.8M19 31.6v1.8M21 31.6v1.8M23 31.6v1.8M25 31.6v1.8" fill="none" stroke="#5b6979" stroke-width=".6"/>
+        <path d="M11.6 7.5h.01M28.4 7.5h.01M11.6 32.5h.01M28.4 32.5h.01" fill="none" stroke="#4c5968" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M6.6 11.3h4.4M29 11.3h4.4M6.6 28.7h4.4M29 28.7h4.4" fill="none" stroke="#0b1a2c" stroke-width=".7" stroke-linecap="round" opacity=".4"/>
+      </g>
       <pattern id="rollers" width="6.5" height="6.5" patternUnits="userSpaceOnUse">
         <rect width="4.6" height="6.5" fill="url(#steel)"/>
         <rect x="4.6" width="1.9" height="6.5" fill="var(--map-conveyor-slot)" opacity=".65"/>
@@ -64,19 +106,27 @@
     } @else {
       <g class="axes">
         @for (column of window.columns; track column.index) {
-          <text [attr.x]="column.index * 40 + 20" y="-12">{{ column.label }}</text>
+          <text [attr.x]="column.index * 40 + 20" [attr.y]="map.labels.bottom ? map.height + 14 : -12">{{ column.label }}</text>
         }
         @for (bay of window.bays; track bay.index) {
-          <text x="-15" [attr.y]="bay.index * 40 + 20">{{ bay.label }}</text>
+          <text [attr.x]="map.labels.right ? map.width + 15 : -15" [attr.y]="bay.index * 40 + 20">{{ bay.label }}</text>
         }
       </g>
       @for (cell of window.cells; track cell.id) {
         <g class="cell" [class.track]="cell.track" [class.origin]="start === cell.id"
            [attr.transform]="'translate('+cell.x+' '+cell.y+')'" (click)="cellClick(cell,$event)">
           <title>{{ cell.id }} · {{ ('routes.device.monitor.floor.' + (cell.charging ? 'charger' : cell.track ? 'rail' : 'shelf')) | translate }}{{ loaded.has(cell.id) ? ' · ' + ('routes.device.monitor.floor.cellCargo' | translate) : '' }}</title>
-          <rect class="base" x="1.6" y="1.6" width="36.8" height="36.8" [attr.rx]="cell.track ? 1.8 : 2.2" />
+          @if (rich) {
+            <rect class="base" x="1.6" y="1.6" width="36.8" height="36.8" [attr.rx]="cell.track ? 1.8 : 2.2" />
+          } @else {
+            <!-- 简洁画法：底板无缝拼接，托盘沿货架方向收窄，避免四格交汇处拼成十字 -->
+            @let aisle = cell.track || cell.charging;
+            <rect class="slab" [class.aisle]="aisle" width="40.3" height="40.3"/>
+            <rect class="base" [class.aisle]="aisle" [attr.x]="!aisle && map.original ? 5.5 : 1.6" [attr.y]="!aisle && !map.original ? 5.5 : 1.6"
+                  [attr.width]="!aisle && map.original ? 29 : 36.8" [attr.height]="!aisle && !map.original ? 29 : 36.8" rx="2"/>
+          }
           @if (cell.charging) {
-            @if (cell.rails) {
+            @if (rich && cell.rails) {
               <path class="rail-casing" [attr.d]="cell.rails"/>
               <path class="rail-crown" [attr.d]="cell.rails"/>
             }
@@ -84,19 +134,39 @@
             <rect class="charger-inner" x="8.6" y="8.6" width="22.8" height="22.8" rx="1.6" />
             <path d="M21.6 9.8L13.5 21.4H19.4L18 30.2L26.8 18.2H21Z" fill="#fff"/>
           } @else if (cell.track) {
-            @if (cell.rails) {
-              <path class="rail-casing" [attr.d]="cell.rails"/>
-              <path class="rail-crown" [attr.d]="cell.rails"/>
+            @if (rich) {
+              @if (cell.rails) {
+                <path class="rail-casing" [attr.d]="cell.rails"/>
+                <path class="rail-crown" [attr.d]="cell.rails"/>
+              }
+              <circle cx="20" cy="20" r="4.0" class="node-ring" />
+              <circle cx="20" cy="20" r="2.0" class="node" />
+            } @else if (cell.lane) {
+              <path class="lane-ties" [attr.d]="cell.ties"/>
+              <path class="rail-casing" [attr.d]="cell.lane"/>
+              <path class="rail-crown" [attr.d]="cell.lane"/>
+              <circle cx="20" cy="20" r="3.2" class="node-ring" />
+              <circle cx="20" cy="20" r="1.4" class="node" />
+            } @else {
+              <path class="turntable" d="M10.2 4h19.6q2 0 3.41 1.41l1.37 1.37q1.41 1.41 1.41 3.41v19.6q0 2 -1.41 3.41l-1.37 1.37q-1.41 1.41 -3.41 1.41h-19.6q-2 0 -3.41 -1.41l-1.37 -1.37q-1.41 -1.41 -1.41 -3.41v-19.6q0 -2 1.41 -3.41l1.37 -1.37q1.41 -1.41 3.41 -1.41Z"/>
+              <circle cx="20" cy="20" r="5" class="node-ring hub" />
+              <circle cx="20" cy="20" r="2.4" class="node hub" />
             }
-            <circle cx="20" cy="20" r="4.0" class="node-ring" />
-            <circle cx="20" cy="20" r="2.0" class="node" />
           } @else {
-            <!-- 镂空承重子轨框 + 四角精密限位块 + 货位区块外角立柱（与 3D 方案 B 1:1 统一） -->
-            <rect class="shelf-cradle" x="4.0" y="4.0" width="32.0" height="32.0" rx="1.6" />
-            <rect class="shelf-well" x="6.8" y="6.8" width="26.4" height="26.4" rx="1.2" />
-            <path class="shelf-lugs" d="M3.2 3.2h3.4v3.4h-3.4Z M33.4 3.2h3.4v3.4h-3.4Z M3.2 33.4h3.4v3.4h-3.4Z M33.4 33.4h3.4v3.4h-3.4Z"/>
-            @if (cell.posts) {
-              <path class="shelf-posts" [attr.d]="cell.posts"/>
+            @if (rich) {
+              <!-- 镂空承重子轨框 + 四角精密限位块 + 货位区块外角立柱（与 3D 方案 B 1:1 统一） -->
+              <rect class="shelf-cradle" x="4.0" y="4.0" width="32.0" height="32.0" rx="1.6" />
+              <rect class="shelf-well" x="6.8" y="6.8" width="26.4" height="26.4" rx="1.2" />
+              <path class="shelf-lugs" d="M3.2 3.2h3.4v3.4h-3.4Z M33.4 3.2h3.4v3.4h-3.4Z M3.2 33.4h3.4v3.4h-3.4Z M33.4 33.4h3.4v3.4h-3.4Z"/>
+              @if (cell.posts) {
+                <path class="shelf-posts" [attr.d]="cell.posts"/>
+              }
+            } @else {
+              <path class="shelf-slats" [attr.d]="map.original ? 'M10 7V33M30 7V33' : 'M7 10H33M7 30H33'"/>
+              <path class="shelf-beams" [attr.d]="map.original ? 'M2.6 0V40M37.4 0V40' : 'M0 2.6H40M0 37.4H40'"/>
+              @if (cell.ends) {
+                <path class="shelf-ends" [attr.d]="cell.ends"/>
+              }
             }
             @if (loaded.has(cell.id)) {
               <rect x="7" y="7" width="26" height="26" rx="2.4" class="goods"/>
@@ -104,10 +174,56 @@
             }
           }
           @if (detail === 'near' && !cell.charging) {
-            <text class="cell-code" [class.on-goods]="!cell.track && loaded.has(cell.id)" x="20" [attr.y]="cell.track ? 30.2 : loaded.has(cell.id) ? 25.5 : 20.6">{{cell.id.slice(3)}}</text>
+            <text class="cell-code" [class.on-goods]="!cell.track && loaded.has(cell.id)" x="20" [attr.y]="cell.track ? (rich ? 30.2 : 28.6) : loaded.has(cell.id) ? 25.5 : 20.6">{{cell.id.slice(3)}}</text>
           }
         </g>
       }
+    }
+    @for (track of map.railTracks; track track.id) {
+      <g class="rgv-track" [attr.transform]="'translate('+track.x+' '+track.y+')'" aria-hidden="true">
+        @let tLen = track.along;
+        @let tWid = track.across;
+        @let ry = railOffset(tWid);
+        @let ry2 = tWid - ry;
+        <g [attr.transform]="track.turn">
+          <!-- 嵌入式微凹轨道廊道与中心导引槽（去除厚重色块边框，与地面网格自然融合） -->
+          <rect class="rgv-corridor" x="1" y="2.4" [attr.width]="tLen - 2" [attr.height]="tWid - 4.8" rx="3"/>
+          <rect class="rgv-channel" x="6" [attr.y]="ry + 3.2" [attr.width]="tLen - 12" [attr.height]="tWid - ry * 2 - 6.4" rx="1.6"/>
+          @if (detail !== 'far') {
+            <line class="rgv-guide" x1="12" [attr.y1]="tWid / 2" [attr.x2]="tLen - 12" [attr.y2]="tWid / 2"/>
+            <!-- 精工紧固钢枕与轨道压板扣件 -->
+            <path class="rgv-sleepers" [attr.d]="railTies(tLen, tWid)"/>
+            <path class="rgv-clips" [attr.d]="railClips(tLen, tWid)"/>
+          }
+          @if (rich && detail !== 'far') {
+            <!-- 贴近内侧的安全滑触供电槽（低存在感精致工艺） -->
+            <line class="rgv-busbar-base" x1="8" [attr.y1]="ry - 5.6" [attr.x2]="tLen - 8" [attr.y2]="ry - 5.6"/>
+            <line class="rgv-busbar-core" x1="8" [attr.y1]="ry - 5.6" [attr.x2]="tLen - 8" [attr.y2]="ry - 5.6"/>
+          }
+          <!-- 三层精工工字钢轨（阴影底缘 + 暗钢轨腰 + 拉丝高亮轨顶） -->
+          <path class="rgv-rail-flange" [attr.d]="'M4 '+ry+'H'+(tLen-4)+' M4 '+ry2+'H'+(tLen-4)"/>
+          <path class="rgv-rail-web" [attr.d]="'M4 '+ry+'H'+(tLen-4)+' M4 '+ry2+'H'+(tLen-4)"/>
+          <path class="rgv-rail-crown" [attr.d]="'M4 '+ry+'H'+(tLen-4)+' M4 '+ry2+'H'+(tLen-4)"/>
+          <!-- 轨端精密液压止挡（精确对齐双钢轨中心，不横跨多余空白） -->
+          @if (rich) {
+            <g class="rgv-endstop">
+              <rect x="1.2" [attr.y]="ry - 4.2" width="4.4" [attr.height]="tWid - ry * 2 + 8.4" rx="1.2" class="rgv-stop-beam"/>
+              <rect [attr.x]="tLen - 5.6" [attr.y]="ry - 4.2" width="4.4" [attr.height]="tWid - ry * 2 + 8.4" rx="1.2" class="rgv-stop-beam"/>
+              <rect x="4.6" [attr.y]="ry - 2.3" width="3.4" height="4.6" rx=".9" class="rgv-stop-pad"/>
+              <rect x="4.6" [attr.y]="ry2 - 2.3" width="3.4" height="4.6" rx=".9" class="rgv-stop-pad"/>
+              <rect [attr.x]="tLen - 8" [attr.y]="ry - 2.3" width="3.4" height="4.6" rx=".9" class="rgv-stop-pad"/>
+              <rect [attr.x]="tLen - 8" [attr.y]="ry2 - 2.3" width="3.4" height="4.6" rx=".9" class="rgv-stop-pad"/>
+              <line x1="8" [attr.y1]="ry" x2="10.2" [attr.y2]="ry" class="rgv-stop-piston"/>
+              <line x1="8" [attr.y1]="ry2" x2="10.2" [attr.y2]="ry2" class="rgv-stop-piston"/>
+              <line [attr.x1]="tLen - 8" [attr.y1]="ry" [attr.x2]="tLen - 10.2" [attr.y2]="ry" class="rgv-stop-piston"/>
+              <line [attr.x1]="tLen - 8" [attr.y1]="ry2" [attr.x2]="tLen - 10.2" [attr.y2]="ry2" class="rgv-stop-piston"/>
+            </g>
+          } @else {
+            <path class="rgv-track-stop" [attr.d]="'M3 '+(ry-3.5)+'V'+(ry2+3.5)+' M'+(tLen-3)+' '+(ry-3.5)+'V'+(ry2+3.5)"/>
+            <path class="rgv-track-stop-tip" [attr.d]="'M4.6 '+ry+'H7.8 M4.6 '+ry2+'H7.8 M'+(tLen-7.8)+' '+ry+'H'+(tLen-4.6)+' M'+(tLen-7.8)+' '+ry2+'H'+(tLen-4.6)"/>
+          }
+        </g>
+      </g>
     }
     @for (unit of map.equipment; track unit.id) {
       <g class="unit" [class.selected]="unit.id === selected" [class.pass]="pickMode && unit.pickByCell"
@@ -115,7 +231,97 @@
          [attr.aria-label]="unit.id" [attr.tabindex]="pickMode && unit.pickByCell ? -1 : 0"
          (keydown.enter)="deviceClick(unit)" (click)="deviceClick(unit,$event)">
         <title>{{ ('routes.device.types.'+unit.kind+'.name') | translate }} {{ unit.id }} · {{ ('routes.device.monitor.states.'+(unit.data?.data?.enabled === false ? 'disabled' : unit.data?.data?.state || 'offline')) | translate }}</title>
-        @if (detail === 'far') {
+        @let lamp = 'var(--state-'+(unit.data?.data?.enabled === false ? 'disabled' : unit.data?.data?.state || 'offline')+', var(--state-offline))';
+        @let status = unitState(unit);
+        @let isAlarm = status === 'error' && +unit.data?.data?.error > 0;
+        @if (!rich) {
+          <!-- 简洁画法：机身只表示设备种类，边缘一圈只表示状态。运行时流光沿边缘走，故障时边缘闪烁，离线、停用整体变暗 -->
+          @let uLen = unit.along;
+          @let uWid = unit.across;
+          <g [class]="'device ' + status" [class.alarm]="isAlarm"
+             [style.--tone]="unit.kind === 'elevator' ? 'var(--map-lift)' : 'var(--map-conveyor)'"
+             [style.--edge]="'var(--state-' + status + ', var(--state-offline))'">
+            @if (unit.kind === 'elevator') {
+              @let hull = chamfer(2, 2, unit.width-4, unit.height-4, 4);
+              <path [attr.d]="hull" transform="translate(0 1.2)" fill="#0b1a2c" opacity=".18"/>
+              <path class="device-hull" [attr.d]="hull"/>
+              <path [attr.d]="hull" fill="url(#deck-shade)"/>
+              <path class="edge-glow" [attr.d]="chamfer(3, 3, unit.width-6, unit.height-6, 3.6)"/>
+              <path class="edge" [attr.d]="chamfer(3, 3, unit.width-6, unit.height-6, 3.6)"/>
+              <path class="edge-gloss" [attr.d]="chamfer(3, 3, unit.width-6, unit.height-6, 3.6)"/>
+              @if (status === 'running') { <path class="edge-flow" pathLength="100" [attr.d]="chamfer(3, 3, unit.width-6, unit.height-6, 3.6)"/> }
+              <rect x="7.4" y="7.4" [attr.width]="unit.width-14.8" [attr.height]="unit.height-14.8" rx="2" fill="url(#panel-shade)" stroke="#0b1a2c" stroke-opacity=".45" stroke-width=".6"/>
+              <rect x="8.6" y="8.6" width="2.4" [attr.height]="unit.height-17.2" rx=".8" fill="url(#roller-steel)"/>
+              <rect [attr.x]="unit.width-11" y="8.6" width="2.4" [attr.height]="unit.height-17.2" rx=".8" fill="url(#roller-steel)"/>
+              <path class="device-seam" [attr.d]="'M12.6 '+unit.height/2+'H'+(unit.width-12.6)"/>
+              <path class="device-arrow" [attr.transform]="'translate('+unit.width/2+' '+unit.height/2+')'" d="M-4.6 -3.4L0 -8L4.6 -3.4M-4.6 3.4L0 8L4.6 3.4"/>
+            } @else {
+              <g [attr.transform]="unit.turn">
+                @let frame = chamfer(1.6, 2.6, uLen-3.2, uWid-5.2, 2.2, 1);
+                <path [attr.d]="frame" transform="translate(0 1.2)" fill="#0b1a2c" opacity=".18"/>
+                <path class="device-hull" [attr.d]="frame"/>
+                <path [attr.d]="frame" fill="url(#deck-shade)"/>
+                <path class="edge-glow" [attr.d]="chamfer(2.7, 3.7, uLen-5.4, uWid-7.4, 2, 1)"/>
+                <path class="edge" [attr.d]="chamfer(2.7, 3.7, uLen-5.4, uWid-7.4, 2, 1)"/>
+                <path class="edge-gloss" [attr.d]="chamfer(2.7, 3.7, uLen-5.4, uWid-7.4, 2, 1)"/>
+                @if (status === 'running') { <path class="edge-flow" pathLength="100" [attr.d]="chamfer(2.7, 3.7, uLen-5.4, uWid-7.4, 2, 1)"/> }
+                <rect class="device-bed" x="6" y="8.8" [attr.width]="uLen-12" [attr.height]="uWid-17.6" rx="1"/>
+                @if (detail !== 'far') {
+                  <rect x="6" y="9.3" [attr.width]="uLen-12" [attr.height]="uWid-18.6" rx="1" fill="url(#roller-bed)"/>
+                  <path class="device-bolts" [attr.d]="'M8 7h.01M'+(uLen-8)+' 7h.01M8 '+(uWid-7)+'h.01M'+(uLen-8)+' '+(uWid-7)+'h.01M'+uLen/2+' 7h.01M'+uLen/2+' '+(uWid-7)+'h.01'"/>
+                }
+                @if (unit.model === 'transfer') {
+                  <!-- 嵌入式顶升移栽机：3 排精细金属链条轨 + 端头链轮帽 + 光学换向中枢 -->
+                  @for (rx of [0.22, 0.50, 0.78]; track rx) {
+                    <rect [attr.x]="uLen * rx - 1.65" y="7.4" width="3.3" [attr.height]="uWid - 14.8" rx=".7" class="transfer-chain-bar"/>
+                    <line [attr.x1]="uLen * rx" y1="9.4" [attr.x2]="uLen * rx" [attr.y2]="uWid - 9.4" class="transfer-chain-link"/>
+                    <rect [attr.x]="uLen * rx - 1.5" y="7.1" width="3.0" height="2.0" rx=".5" class="transfer-sprocket"/>
+                    <rect [attr.x]="uLen * rx - 1.5" [attr.y]="uWid - 9.1" width="3.0" height="2.0" rx=".5" class="transfer-sprocket"/>
+                  }
+                  @if (!unit.data?.data?.loaded) {
+                    <g class="conveyor-arrow-unit transfer-unit">
+                      <path class="transfer-hub" [attr.d]="chamfer(uLen/2 - 8.2, uWid/2 - 8.2, 16.4, 16.4, 3, 1)"/>
+                      <g [attr.transform]="'translate(' + uLen/2 + ' ' + uWid/2 + ')'">
+                        <path class="arrow-rail" d="M-5.6 0H3.2 M0 -3.2V3.2"/>
+                        <path class="transfer-core" d="M0 -1.5L1.5 0L0 1.5L-1.5 0Z"/>
+                        <path class="chev chev-main" style="--i:0;--n:3" d="M2.2 -2.4L4.2 -2.4L6.6 0L4.2 2.4L2.2 2.4L4.1 0Z"/>
+                        <path class="chev chev-cross" style="--i:1;--n:3" d="M-2.2 -2.8L-2.2 -4.5L0 -6.6L2.2 -4.5L2.2 -2.8L0 -4.5Z"/>
+                        <path class="chev chev-cross" style="--i:2;--n:3" d="M-2.2 2.8L-2.2 4.5L0 6.6L2.2 4.5L2.2 2.8L0 4.5Z"/>
+                        @if (status === 'disabled') { <path class="arrow-slash" d="M-5.2 -5.2L5.2 5.2"/> }
+                      </g>
+                    </g>
+                  }
+                } @else {
+                  @let arrow = conveyorArrows(uLen);
+                  @if (!unit.data?.data?.loaded) {
+                    <g class="conveyor-arrow-unit">
+                      <line class="arrow-rail" [attr.x1]="uLen/2 - arrow.railSpan/2" [attr.y1]="uWid/2"
+                            [attr.x2]="uLen/2 + arrow.railSpan/2" [attr.y2]="uWid/2"/>
+                      <g class="conveyor-chevrons" [attr.transform]="'translate(' + uLen/2 + ' ' + uWid/2 + ')'">
+                        @for (cx of arrow.positions; track cx; let i = $index) {
+                          <g [attr.transform]="'translate(' + cx + ' 0)'">
+                            <path class="chev" [style.--i]="i" [style.--n]="arrow.positions.length" [attr.d]="arrow.compact ? chevronSm : chevronMd"/>
+                          </g>
+                        }
+                      </g>
+                      @if (status === 'disabled') {
+                        <path class="arrow-slash" [attr.d]="'M'+(uLen/2-4.5)+' '+(uWid/2-3.6)+'L'+(uLen/2+4.5)+' '+(uWid/2+3.6)"/>
+                      }
+                    </g>
+                  } @else if (arrow.loadedEnds) {
+                    <g class="conveyor-arrow-unit end-caps">
+                      @for (ex of arrow.loadedEnds; track ex; let i = $index) {
+                        <g [attr.transform]="'translate(' + (uLen/2 + ex) + ' ' + uWid/2 + ')'">
+                          <path class="chev" [style.--i]="i * 2" [style.--n]="4" [attr.d]="chevronSm"/>
+                        </g>
+                      }
+                    </g>
+                  }
+                }
+              </g>
+            }
+          </g>
+        } @else if (detail === 'far') {
           <rect x="1.5" y="1.5" [attr.width]="unit.width-3" [attr.height]="unit.height-3" rx="2.8"
                 [attr.fill]="unit.kind === 'elevator' ? '#1c3354' : frame(unit)"
                 [attr.stroke]="unit.kind === 'elevator' ? 'var(--map-lift)' : frame(unit, true)" stroke-width="1.4"/>
@@ -127,8 +333,16 @@
             <path [attr.d]="'M'+(unit.width/2-9)+' '+(unit.height/2-3)+'L'+(unit.width/2)+' '+(unit.height/2-11)+'L'+(unit.width/2+9)+' '+(unit.height/2-3)+' M'+(unit.width/2-9)+' '+(unit.height/2+3)+'L'+(unit.width/2)+' '+(unit.height/2+11)+'L'+(unit.width/2+9)+' '+(unit.height/2+3)"
                   fill="none" stroke="var(--map-lift-mark)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
           } @else {
-            <rect x="5" y="6" [attr.width]="unit.width-10" [attr.height]="unit.height-12" rx="1.4" fill="var(--map-conveyor-slot)" opacity=".65"/>
-            <line x1="8" [attr.y1]="unit.height/2" [attr.x2]="unit.width-8" [attr.y2]="unit.height/2" stroke="#18f5ff" stroke-width="2.2" stroke-linecap="round"/>
+            @let fLen = unit.along;
+            @let fWid = unit.across;
+            <g [class]="'device rich-device ' + status" [class.alarm]="isAlarm" [attr.transform]="unit.turn"
+               [style.--edge]="'var(--state-' + status + ', var(--state-offline))'">
+              <rect x="5" y="6" [attr.width]="fLen-10" [attr.height]="fWid-12" rx="1.4" fill="var(--map-conveyor-slot)" opacity=".72"/>
+              <line class="far-arrow-line" x1="9" [attr.y1]="fWid/2" [attr.x2]="fLen-11" [attr.y2]="fWid/2"/>
+              <g [attr.transform]="'translate(' + (fLen-10) + ' ' + fWid/2 + ')'">
+                <path class="chev" [style.--i]="0" [style.--n]="1" [attr.d]="chevronSm"/>
+              </g>
+            </g>
           }
         } @else if (unit.kind === 'elevator') {
           <!-- 提升机 2D 科技俯视：自适应宽高，阳极蓝白顶冠、四角琥珀护帽、冰蓝光条、双直线导轨、滚筒轿厢底纹与双向指引箭头 -->
@@ -146,21 +360,68 @@
           <path [attr.d]="'M'+(unit.width/2-6.5)+' '+(unit.height/2-3)+'L'+(unit.width/2)+' '+(unit.height/2-9.5)+'L'+(unit.width/2+6.5)+' '+(unit.height/2-3)+' M'+(unit.width/2-6.5)+' '+(unit.height/2+3)+'L'+(unit.width/2)+' '+(unit.height/2+9.5)+'L'+(unit.width/2+6.5)+' '+(unit.height/2+3)"
                 fill="none" stroke="var(--map-lift-mark)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
         } @else {
-          <!-- 输送线 2D 科技俯视：主题蓝+珠光白装甲侧梁、四角琥珀防撞护角、精工滚筒床、双侧冰蓝光轨与流向箭头 -->
-          @let cLen = map.original ? unit.height : unit.width;
-          @let cWid = map.original ? unit.width : unit.height;
-          <g [attr.transform]="map.original ? 'translate('+unit.width+' 0) rotate(90)' : null">
+          <!-- 输送线 2D 科技俯视：主题蓝+珠光白装甲侧梁、四角琥珀防撞护角、精工滚筒床、动态状态光轨与导流箭头 -->
+          @let cLen = unit.along;
+          @let cWid = unit.across;
+          <g [class]="'device rich-device ' + status" [class.alarm]="isAlarm" [attr.transform]="unit.turn"
+             [style.--edge]="'var(--state-' + status + ', var(--state-offline))'">
             <rect x="1.2" y="1.6" [attr.width]="cLen-2.4" [attr.height]="cWid-3.2" rx="2.6" [attr.fill]="frame(unit)" [attr.stroke]="frame(unit, true)" stroke-width="1.2"/>
             <rect x="6.5" y="2.6" [attr.width]="cLen-13" height="3.2" rx="1" fill="#eef5fc" opacity=".95"/>
             <rect x="6.5" [attr.y]="cWid-5.8" [attr.width]="cLen-13" height="3.2" rx="1" fill="#eef5fc" opacity=".95"/>
             <rect x="3.5" y="6.8" [attr.width]="cLen-7" [attr.height]="cWid-13.6" fill="var(--map-conveyor-slot)"/>
             <rect x="4.8" y="8.0" [attr.width]="cLen-9.6" [attr.height]="cWid-16.0" fill="url(#rollers)" rx="1.5"/>
-            <!-- 两侧冰蓝发光导轨 -->
-            <line x1="9" y1="4.2" [attr.x2]="cLen-9" y2="4.2" stroke="#00d8ff" stroke-width="1.4" stroke-linecap="round"/>
-            <line x1="9" [attr.y1]="cWid-4.2" [attr.x2]="cLen-9" [attr.y2]="cWid-4.2" stroke="#00d8ff" stroke-width="1.4" stroke-linecap="round"/>
-            <!-- 滚筒床居中科技流向微箭 -->
-            <path [attr.d]="'M'+(cLen/2-9)+' '+(cWid/2-4)+'L'+(cLen/2-4)+' '+(cWid/2)+'L'+(cLen/2-9)+' '+(cWid/2+4)+' M'+(cLen/2+1)+' '+(cWid/2-4)+'L'+(cLen/2+6)+' '+(cWid/2)+'L'+(cLen/2+1)+' '+(cWid/2+4)"
-                  fill="none" stroke="#18f5ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".88"/>
+            <!-- 两侧动态状态光轨 -->
+            <line class="rich-rail-led" x1="9" y1="4.2" [attr.x2]="cLen-9" y2="4.2"/>
+            <line class="rich-rail-led" x1="9" [attr.y1]="cWid-4.2" [attr.x2]="cLen-9" [attr.y2]="cWid-4.2"/>
+            <!-- 滚筒床居中导流箭头 / 顶升移栽三排链条轨与光学换向中枢 -->
+            @if (unit.model === 'transfer') {
+              @for (rx of [0.22, 0.50, 0.78]; track rx) {
+                <rect [attr.x]="cLen * rx - 1.85" y="6.3" width="3.7" [attr.height]="cWid - 12.6" rx=".75" class="transfer-chain-bar rich"/>
+                <line [attr.x1]="cLen * rx" y1="9.0" [attr.x2]="cLen * rx" [attr.y2]="cWid - 9.0" class="transfer-chain-link rich"/>
+                <!-- 内嵌端头琥珀链轮帽（不压盖珠光白装甲侧梁） -->
+                <rect [attr.x]="cLen * rx - 1.7" y="6.2" width="3.4" height="2.3" rx=".55" class="transfer-sprocket"/>
+                <rect [attr.x]="cLen * rx - 1.7" [attr.y]="cWid - 8.5" width="3.4" height="2.3" rx=".55" class="transfer-sprocket"/>
+              }
+              @if (!unit.data?.data?.loaded) {
+                <g class="conveyor-arrow-unit transfer-unit">
+                  <path class="transfer-hub" [attr.d]="chamfer(cLen/2 - 8.2, cWid/2 - 8.2, 16.4, 16.4, 3, 1)"/>
+                  <g [attr.transform]="'translate(' + cLen/2 + ' ' + cWid/2 + ')'">
+                    <path class="arrow-rail" d="M-5.6 0H3.2 M0 -3.2V3.2"/>
+                    <path class="transfer-core" d="M0 -1.5L1.5 0L0 1.5L-1.5 0Z"/>
+                    <path class="chev chev-main" style="--i:0;--n:3" d="M2.2 -2.4L4.2 -2.4L6.6 0L4.2 2.4L2.2 2.4L4.1 0Z"/>
+                    <path class="chev chev-cross" style="--i:1;--n:3" d="M-2.2 -2.8L-2.2 -4.5L0 -6.6L2.2 -4.5L2.2 -2.8L0 -4.5Z"/>
+                    <path class="chev chev-cross" style="--i:2;--n:3" d="M-2.2 2.8L-2.2 4.5L0 6.6L2.2 4.5L2.2 2.8L0 4.5Z"/>
+                    @if (status === 'disabled') { <path class="arrow-slash" d="M-5.2 -5.2L5.2 5.2"/> }
+                  </g>
+                </g>
+              }
+            } @else {
+              @let arrow = conveyorArrows(cLen);
+              @if (!unit.data?.data?.loaded) {
+                <g class="conveyor-arrow-unit">
+                  <line class="arrow-rail" [attr.x1]="cLen/2 - arrow.railSpan/2" [attr.y1]="cWid/2"
+                        [attr.x2]="cLen/2 + arrow.railSpan/2" [attr.y2]="cWid/2"/>
+                  <g class="conveyor-chevrons" [attr.transform]="'translate(' + cLen/2 + ' ' + cWid/2 + ')'">
+                    @for (cx of arrow.positions; track cx; let i = $index) {
+                      <g [attr.transform]="'translate(' + cx + ' 0)'">
+                        <path class="chev" [style.--i]="i" [style.--n]="arrow.positions.length" [attr.d]="arrow.compact ? chevronSm : chevronMd"/>
+                      </g>
+                    }
+                  </g>
+                  @if (status === 'disabled') {
+                    <path class="arrow-slash" [attr.d]="'M'+(cLen/2-4.5)+' '+(cWid/2-3.6)+'L'+(cLen/2+4.5)+' '+(cWid/2+3.6)"/>
+                  }
+                </g>
+              } @else if (arrow.loadedEnds) {
+                <g class="conveyor-arrow-unit end-caps">
+                  @for (ex of arrow.loadedEnds; track ex; let i = $index) {
+                    <g [attr.transform]="'translate(' + (cLen/2 + ex) + ' ' + cWid/2 + ')'">
+                      <path class="chev" [style.--i]="i * 2" [style.--n]="4" [attr.d]="chevronSm"/>
+                    </g>
+                  }
+                </g>
+              }
+            }
             <!-- 四角琥珀防撞块 -->
             <rect x="1.6" y="1.8" width="5.2" height="4.8" rx="1" fill="#ffad1f"/>
             <rect [attr.x]="cLen-6.8" y="1.8" width="5.2" height="4.8" rx="1" fill="#ffad1f"/>
@@ -169,11 +430,179 @@
           </g>
         }
         @if (unit.data?.data?.loaded) {
-          <rect [attr.x]="unit.width/2-10" [attr.y]="unit.height/2-10" width="20" height="20" rx="3" class="goods"/>
+          @if (rich) {
+            <rect [attr.x]="unit.width/2-10" [attr.y]="unit.height/2-10" width="20" height="20" rx="3" class="goods"/>
+          } @else {
+            <g [attr.transform]="'translate('+(unit.width/2-20)+' '+(unit.height/2-20)+')'">
+              <rect x="7" y="7" width="26" height="26" rx="2.4" class="goods"/>
+              <path d="M8 14.5H32 M17.5 7.6V14.5H22.5V7.6" fill="none" stroke="var(--map-goods-tape)" opacity=".92" stroke-width="1.55"/>
+            </g>
+          }
         }
-        <rect class="unit-border" x="1" y="1" [attr.width]="unit.width-2" [attr.height]="unit.height-2" rx="5"/>
-        <circle [attr.cx]="unit.width-5" cy="5" r="4.5" stroke="var(--surface)" stroke-width="1.5"
-           [attr.fill]="'var(--state-'+(unit.data?.data?.enabled === false ? 'disabled' : unit.data?.data?.state || 'offline')+', var(--state-offline))'"/>
+        @if (rich) {
+          <rect class="unit-border" x="1" y="1" [attr.width]="unit.width-2" [attr.height]="unit.height-2" rx="5"/>
+        } @else {
+          <path class="unit-border" [attr.d]="corners(unit.width, unit.height)"/>
+        }
+        @if (rich) {
+          <circle [attr.cx]="unit.width-5" cy="5" r="4.5" stroke="var(--surface)" stroke-width="1.5" [attr.fill]="lamp"/>
+        }
+      </g>
+    }
+    @for (rcar of map.railCars; track rcar.id) {
+      @let rState = railCarState(rcar);
+      @let rLamp = 'var(--state-' + rState + ', var(--state-offline))';
+      @let rLen = rcar.along;
+      @let rWid = rcar.across;
+      @let ry = railOffset(rWid);
+      @let fx1 = 11.8;
+      @let fx2 = rLen - 19.8;
+      @let bayMid = (fx1 + fx2) / 2;
+      @let tagPos = railCarTagCenter(rcar);
+      <g class="unit rail-car" [class.selected]="rcar.id === selected" [class.pass]="pickMode"
+         [attr.transform]="'translate('+rcar.x+' '+rcar.y+')'" role="button"
+         [attr.aria-label]="rcar.id" [attr.tabindex]="pickMode ? -1 : 0"
+         (keydown.enter)="railCarClick(rcar)" (click)="railCarClick(rcar,$event)">
+        <title>{{ 'routes.device.types.railCar.name' | translate }} {{ rcar.id }} · {{ ('routes.device.monitor.states.' + rState) | translate }}</title>
+        @if (!rich) {
+          <!-- 简洁画法：切角金属底盘 + 悬挑双削尖合金叉臂 + 后置控制柜 + 状态流光环（与四向车、输送线同一工业语汇） -->
+          <g [class]="'device ' + rState" [class.alarm]="rState === 'error' && +rcar.data?.data?.error > 0"
+             [style.--tone]="'var(--map-conveyor)'" [style.--edge]="rLamp">
+            <g [attr.transform]="rcar.turn">
+              @let hull = chamfer(2.0, 5.4, rLen - 4.0, rWid - 10.8, 3.6, 1.2);
+              @let ring = chamfer(3.1, 6.5, rLen - 6.2, rWid - 13.0, 3.0, 1.0);
+              <path [attr.d]="hull" transform="translate(0 1.4)" fill="#0b1a2c" opacity=".18"/>
+              <!-- 精确对准双钢轨的四组钢轮 -->
+              <g class="rcar-wheels-simple">
+                <rect x="6.5" [attr.y]="ry - 2.0" width="7.2" height="4.0" rx=".9"/>
+                <rect [attr.x]="rLen - 13.7" [attr.y]="ry - 2.0" width="7.2" height="4.0" rx=".9"/>
+                <rect x="6.5" [attr.y]="rWid - ry - 2.0" width="7.2" height="4.0" rx=".9"/>
+                <rect [attr.x]="rLen - 13.7" [attr.y]="rWid - ry - 2.0" width="7.2" height="4.0" rx=".9"/>
+              </g>
+              <path class="device-hull" [attr.d]="hull"/>
+              <path [attr.d]="hull" fill="url(#deck-shade)"/>
+              <path class="edge-glow" [attr.d]="ring"/>
+              <path class="edge" [attr.d]="ring"/>
+              <path class="edge-gloss" [attr.d]="ring"/>
+              @if (rState === 'running') { <path class="edge-flow" pathLength="100" [attr.d]="ring"/> }
+              <!-- 浅钢色下沉货叉工作舱（不发黑）与双向取放提示微箭 -->
+              <rect x="7.0" y="9.6" [attr.width]="rLen - 23.0" [attr.height]="rWid - 19.2" rx="1.8" class="rcar-deck-simple"/>
+              <line [attr.x1]="bayMid" y1="11.2" [attr.x2]="bayMid" [attr.y2]="rWid - 11.2" class="rcar-shaft-simple"/>
+              <path class="rcar-dir-simple" [attr.d]="'M'+(bayMid - 3.6)+' 14.0L'+bayMid+' 10.6L'+(bayMid + 3.6)+' 14.0 M'+(bayMid - 3.6)+' '+(rWid - 14.0)+'L'+bayMid+' '+(rWid - 10.6)+'L'+(bayMid + 3.6)+' '+(rWid - 14.0)"/>
+              <!-- 后置精工控制电柜 -->
+              <rect [attr.x]="rLen - 14.4" y="9.6" width="9.2" [attr.height]="rWid - 19.2" rx="1.6" fill="url(#panel-shade)" stroke="#0b1a2c" stroke-opacity=".42" stroke-width=".55"/>
+              <line [attr.x1]="rLen - 13.2" y1="11.4" [attr.x2]="rLen - 13.2" [attr.y2]="rWid - 11.4" stroke="#ffffff" stroke-width=".55" opacity=".32"/>
+              <path [attr.d]="'M'+(rLen - 8.4)+' '+(rWid/2 - 5.4)+'v3.0 M'+(rLen - 8.4)+' '+(rWid/2 + 2.4)+'v3.0'" stroke="#9db2c8" stroke-width=".9" stroke-linecap="round" opacity=".75"/>
+              <circle [attr.cx]="rLen - 10.8" cy="12.8" r="1.35" [attr.fill]="rLamp" stroke="#ffffff" stroke-width=".45"/>
+              <circle [attr.cx]="rLen - 10.8" [attr.cy]="rWid - 12.8" r="1.05" fill="#ff5a2f"/>
+              <!-- 悬挑出车身两侧的双向三级伸缩合金双叉齿（两端倒角削尖，层次清晰） -->
+              @for (fx of [fx1, fx2]; track fx) {
+                <path [attr.d]="forkTinePath(fx, rWid, 2.65, 0.3)" transform="translate(0 .7)" fill="#0b1a2c" opacity=".16"/>
+                <path [attr.d]="forkTinePath(fx, rWid, 2.65, 0.3)" fill="url(#fork-steel)" stroke="#44576d" stroke-width=".6"/>
+                <line [attr.x1]="fx" y1="6.0" [attr.x2]="fx" [attr.y2]="rWid - 6.0" stroke="#ffffff" stroke-width=".85" opacity=".68"/>
+                <rect [attr.x]="fx - 1.15" y="13.4" width="2.3" height="6.8" rx=".7" class="rcar-fork-pad"/>
+                <rect [attr.x]="fx - 1.15" [attr.y]="rWid - 20.2" width="2.3" height="6.8" rx=".7" class="rcar-fork-pad"/>
+                <rect [attr.x]="fx - 2.35" y="3.5" width="4.7" height="2.0" rx=".5" fill="#f3a622"/>
+                <rect [attr.x]="fx - 2.35" [attr.y]="rWid - 5.5" width="4.7" height="2.0" rx=".5" fill="#f3a622"/>
+              }
+            </g>
+          </g>
+        } @else if (detail === 'far') {
+          <rect x="1.5" y="1.5" [attr.width]="rcar.width - 3" [attr.height]="rcar.height - 3" rx="3"
+                [attr.fill]="railCarFrame(rcar)" [attr.stroke]="railCarFrame(rcar, true)" stroke-width="1.4"/>
+        } @else {
+          <!-- 详尽画法：与 Sculta 单叉 RGV 1:1 对应的精工科技俯视（切角装甲 + 珠光白后置顶罩 + 悬挑双削尖合金叉臂） -->
+          <g [class]="'device rich-device ' + rState" [class.alarm]="rState === 'error' && +rcar.data?.data?.error > 0"
+             [attr.transform]="rcar.turn" [style.--edge]="rLamp">
+            @let hull = chamfer(1.8, 5.2, rLen - 3.6, rWid - 10.4, 3.8, 1.1);
+            <path [attr.d]="hull" transform="translate(0 1.6)" fill="#09182c" opacity=".22"/>
+            <!-- 4 组双缘钢轮精确落轨 -->
+            <g class="rcar-wheels-rich">
+              <rect x="6.5" [attr.y]="ry - 2.3" width="7.6" height="4.6" rx="1"/>
+              <rect [attr.x]="rLen - 14.1" [attr.y]="ry - 2.3" width="7.6" height="4.6" rx="1"/>
+              <rect x="6.5" [attr.y]="rWid - ry - 2.3" width="7.6" height="4.6" rx="1"/>
+              <rect [attr.x]="rLen - 14.1" [attr.y]="rWid - ry - 2.3" width="7.6" height="4.6" rx="1"/>
+            </g>
+            <!-- 切角低重心轨道车壳体（叠加金属立体光影） -->
+            <path [attr.d]="hull" [attr.fill]="railCarFrame(rcar)" [attr.stroke]="railCarFrame(rcar, true)" stroke-width="1.15"/>
+            <path [attr.d]="hull" fill="url(#deck-shade)" opacity=".75"/>
+            <!-- 珠光白侧装甲裙板 + 动态状态光轨 -->
+            <rect x="7.8" y="6.1" [attr.width]="rLen - 15.6" height="2.6" rx=".9" fill="#eff6fd" opacity=".96"/>
+            <rect x="7.8" [attr.y]="rWid - 8.7" [attr.width]="rLen - 15.6" height="2.6" rx=".9" fill="#eff6fd" opacity=".96"/>
+            <line class="rich-rail-led" x1="10" y1="7.4" [attr.x2]="rLen - 10" y2="7.4"/>
+            <line class="rich-rail-led" x1="10" [attr.y1]="rWid - 7.4" [attr.x2]="rLen - 10" [attr.y2]="rWid - 7.4"/>
+            <!-- 四角切角琥珀防撞护角 + 前后齐平激光避障雷达缝 -->
+            <path class="rcar-corner-guard"
+                  [attr.d]="'M2.5 9.6L6.2 5.9 M'+(rLen-6.2)+' 5.9L'+(rLen-2.5)+' 9.6 M'+(rLen-2.5)+' '+(rWid-9.6)+'L'+(rLen-6.2)+' '+(rWid-5.9)+' M6.2 '+(rWid-5.9)+'L2.5 '+(rWid-9.6)"/>
+            <rect x="2.2" [attr.y]="rWid/2 - 5.8" width="1.9" height="11.6" rx=".8" fill="#102238"/>
+            <line x1="3.1" [attr.y1]="rWid/2 - 4.2" x2="3.1" [attr.y2]="rWid/2 + 4.2" stroke="#18f5ff" stroke-width=".95" stroke-linecap="round"/>
+            <rect [attr.x]="rLen - 4.1" [attr.y]="rWid/2 - 5.8" width="1.9" height="11.6" rx=".8" fill="#102238"/>
+            <line [attr.x1]="rLen - 3.1" [attr.y1]="rWid/2 - 4.2" [attr.x2]="rLen - 3.1" [attr.y2]="rWid/2 + 4.2" stroke="#18f5ff" stroke-width=".95" stroke-linecap="round"/>
+            <!-- 居中微升降货叉舱 + 同步驱动轴 + 双向取放导引微箭 -->
+            <rect x="6.8" y="9.6" [attr.width]="rLen - 23.0" [attr.height]="rWid - 19.2" rx="1.8" fill="url(#panel-shade)" stroke="#7fa7d4" stroke-opacity=".42" stroke-width=".65"/>
+            <line [attr.x1]="bayMid" y1="11.0" [attr.x2]="bayMid" [attr.y2]="rWid - 11.0" stroke="#9ec0e6" stroke-width="1.4" opacity=".68"/>
+            <rect [attr.x]="bayMid - 2.3" [attr.y]="rWid/2 - 4.8" width="4.6" height="9.6" rx="1" fill="#1d3555" stroke="#85aed8" stroke-width=".55"/>
+            <path class="rcar-dir-rich" [attr.d]="'M'+(bayMid - 3.6)+' 14.2L'+bayMid+' 10.7L'+(bayMid + 3.6)+' 14.2 M'+(bayMid - 3.6)+' '+(rWid - 14.2)+'L'+bayMid+' '+(rWid - 10.7)+'L'+(bayMid + 3.6)+' '+(rWid - 14.2)"/>
+            <!-- 后置 Sculta 珠光白弧面电控顶罩（+X 端） -->
+            <rect [attr.x]="rLen - 15.0" y="9.6" width="10.4" [attr.height]="rWid - 19.2" rx="1.8" fill="#162b47" stroke="#8fb3d9" stroke-width=".55"/>
+            <rect [attr.x]="rLen - 14.0" y="10.6" width="8.4" [attr.height]="rWid - 21.2" rx="1.3" fill="url(#canopy-white)"/>
+            <line [attr.x1]="rLen - 14.5" y1="11.4" [attr.x2]="rLen - 14.5" [attr.y2]="rWid - 11.4" stroke="#18f5ff" stroke-width="1.05" stroke-linecap="round"/>
+            <!-- 微型 HMI 屏与状态航灯、急停钮 -->
+            <rect [attr.x]="rLen - 12.2" [attr.y]="rWid/2 - 4.8" width="4.8" height="9.6" rx=".9" fill="#11243d" stroke="#5379a3" stroke-width=".45"/>
+            <line [attr.x1]="rLen - 10.8" [attr.y1]="rWid/2 - 2.8" [attr.x2]="rLen - 10.8" [attr.y2]="rWid/2 + 2.8" stroke="#18f5ff" stroke-width=".85" stroke-linecap="round" opacity=".82"/>
+            <circle [attr.cx]="rLen - 9.8" cy="13.2" r="1.5" [attr.fill]="rLamp" stroke="#102238" stroke-width=".55"/>
+            <circle [attr.cx]="rLen - 9.8" [attr.cy]="rWid - 13.2" r="1.15" fill="#ff5a2f" stroke="#102238" stroke-width=".45"/>
+            <!-- 两根悬挑式三级伸缩削尖合金货叉齿（明显探出车身两侧，呈现精工拉丝钢质感） -->
+            @for (fx of [fx1, fx2]; track fx) {
+              <path [attr.d]="forkTinePath(fx, rWid, 2.85, 0.2)" transform="translate(0 .8)" fill="#09182c" opacity=".24"/>
+              <path [attr.d]="forkTinePath(fx, rWid, 2.85, 0.2)" fill="url(#fork-steel)" stroke="#163050" stroke-width=".7"/>
+              <!-- 内嵌导轨滑槽与拉丝高光 -->
+              <rect [attr.x]="fx - 0.85" y="6.8" width="1.7" [attr.height]="rWid - 13.6" rx=".65" fill="#233c59" opacity=".68"/>
+              <line [attr.x1]="fx - 1.5" y1="6.0" [attr.x2]="fx - 1.5" [attr.y2]="rWid - 6.0" stroke="#ffffff" stroke-width=".65" opacity=".72"/>
+              <!-- 托盘防滑接触垫 -->
+              <rect [attr.x]="fx - 1.45" y="13.6" width="2.9" height="6.8" rx=".7" fill="#1b304b" stroke="#6c8eb5" stroke-width=".35"/>
+              <rect [attr.x]="fx - 1.45" [attr.y]="rWid - 20.4" width="2.9" height="6.8" rx=".7" fill="#1b304b" stroke="#6c8eb5" stroke-width=".35"/>
+              <!-- 叉尖琥珀安全环 + 微型光学测距点 -->
+              <rect [attr.x]="fx - 2.45" y="3.4" width="4.9" height="2.2" rx=".5" fill="#ffad1f"/>
+              <rect [attr.x]="fx - 2.45" [attr.y]="rWid - 5.6" width="4.9" height="2.2" rx=".5" fill="#ffad1f"/>
+              <circle [attr.cx]="fx" cy="1.8" r=".8" fill="#18f5ff"/>
+              <circle [attr.cx]="fx" [attr.cy]="rWid - 1.8" r=".8" fill="#18f5ff"/>
+            }
+          </g>
+        }
+        @if (rcar.data?.data?.loaded) {
+          <g [attr.transform]="'translate('+(tagPos.x - 11.5)+' '+(tagPos.y - 11.5)+')'">
+            <rect x="0" y="0" width="23" height="23" rx="2.4" class="goods"/>
+            <rect x="0" y="0" width="23" height="23" rx="2.4" fill="url(#deck-shade)" opacity=".35"/>
+            <path d="M1 6.8H22 M9.2 0.6V6.8H13.8V0.6" fill="none" stroke="var(--map-goods-tape, #f0d7b8)" opacity=".92" stroke-width="1.35"/>
+          </g>
+        }
+        <!-- 正立高对比车号牌（精准嵌于双叉臂之间中空舱，详尽白底黑字 / 简洁深钢白字，与四向车严格同款） -->
+        @if (detail !== 'far') {
+          @if (rich) {
+            <g class="rail-car-plate rich" [class.loaded]="rcar.data?.data?.loaded"
+               [attr.transform]="'translate('+tagPos.x+' '+tagPos.y+')'">
+              <rect x="-15.5" y="-6.2" width="31" height="12.4" rx="2.4" class="plate-bg"/>
+              <circle cx="-12.6" cy="0" r="1.05" [attr.fill]="rLamp"/>
+              <circle cx="12.6" cy="0" r="1.05" [attr.fill]="rLamp"/>
+              <text x="0" y="0.65" class="plate-text" [attr.font-size]="font(rcar.id, 9.8)">{{ rcar.id }}</text>
+            </g>
+          } @else {
+            <g class="rail-car-plate simple"
+               [attr.transform]="'translate('+tagPos.x+' '+tagPos.y+')'">
+              <rect x="-15.5" y="-6.2" width="31" height="12.4" rx="2.2" fill="url(#panel-shade)" stroke="#0b1a2c" stroke-opacity=".5" stroke-width=".55"/>
+              <path d="M-13.5 -5.4H13.5" fill="none" stroke="#ffffff" stroke-width=".45" stroke-linecap="round" opacity=".32"/>
+              <line x1="-13.4" y1="-2.4" x2="-13.4" y2="2.4" [attr.stroke]="rLamp" stroke-width="1.3" stroke-linecap="round"/>
+              <line x1="13.4" y1="-2.4" x2="13.4" y2="2.4" [attr.stroke]="rLamp" stroke-width="1.3" stroke-linecap="round"/>
+              <text x="0" y="0.65" class="plate-text on-box" [attr.font-size]="font(rcar.id, 9.8)">{{ rcar.id }}</text>
+            </g>
+          }
+        }
+        @if (rich) {
+          <rect class="unit-border" x="1" y="1" [attr.width]="rcar.width-2" [attr.height]="rcar.height-2" rx="5"/>
+        } @else {
+          <path class="unit-border" [attr.d]="corners(rcar.width, rcar.height)"/>
+        }
       </g>
     }
     @for (route of routes; track route.id) {
@@ -198,7 +627,11 @@
          [style.transform]="'translate('+car.x+'px,'+car.y+'px)'" [style.color]="'var(--state-'+car.state+', var(--state-offline))'" [attr.tabindex]="pickMode ? -1 : 0" role="button"
          [attr.aria-label]="car.id+' '+car.cell+' · '+cargoText" (click)="carClick(car.id)" (keydown.enter)="carClick(car.id,true)">
         <title>{{car.id}} · {{car.cell}} · {{ ('routes.device.monitor.states.'+car.state) | translate }} · {{cargoText}}</title>
-        <rect class="ring" x="1" y="1" width="38" height="38" rx="4.5"/>
+        @if (rich) {
+          <rect class="ring" x="1" y="1" width="38" height="38" rx="4.5"/>
+        } @else {
+          <path class="ring" [attr.d]="corners(40, 40)"/>
+        }
         @if (detail === 'far') {
           <rect class="beacon" x="4" y="4" width="32" height="32" rx="4.5" fill="currentColor" />
           @if (car.loaded) {
@@ -212,16 +645,28 @@
         } @else {
           @if (detail === 'near' && !['offline', 'disabled'].includes(car.state)) { <rect class="glow" x="0.5" y="0.5" width="39" height="39" rx="5.5"/> }
           @if ((detail === 'near' && car.state === 'running') || car.state === 'error') { <rect class="pulse" x="2" y="2" width="36" height="36" rx="4.5"/> }
-          <use href="#shuttle"/>
-          @if (car.state === 'disabled') {
+          <use [attr.href]="rich ? '#shuttle' : '#shuttle-simple'"/>
+          @if (!rich) {
+            @if (car.state === 'disabled') {
+              <path d="M8 2h24q1.8 0 3.07 1.27l1.65 1.65q1.27 1.27 1.27 3.07v24q0 1.8 -1.27 3.07l-1.65 1.65q-1.27 1.27 -3.07 1.27h-24q-1.8 0 -3.07 -1.27l-1.65 -1.65q-1.27 -1.27 -1.27 -3.07v-24q0 -1.8 1.27 -3.07l1.65 -1.65q1.27 -1.27 3.07 -1.27Z" fill="url(#deck-hatch)"/>
+            }
+            @if (car.loaded) {
+              <rect x="6.6" y="6.6" width="26.8" height="26.8" class="goods"/>
+              <rect x="6.6" y="6.6" width="26.8" height="26.8" rx="1.6" fill="url(#deck-shade)" opacity=".55"/>
+              <path d="M7.4 10.8H32.6M17.5 7.2V10.8H22.5V7.2" fill="none" stroke="var(--map-goods-tape)" opacity=".92" stroke-width="1.2"/>
+            }
+            <rect x="3.9" y="13" width="32.2" height="14" rx="2.2" fill="url(#panel-shade)" stroke="#0b1a2c" stroke-opacity=".5" stroke-width=".5"/>
+            <path d="M6 13.8H34" fill="none" stroke="#fff" stroke-width=".5" stroke-linecap="round" opacity=".35"/>
+            <path class="lamp" d="M5.7 17.4v5.2M34.3 17.4v5.2"/>
+          } @else if (car.state === 'disabled') {
             <path d="M4.2 12h1.9v16H4.2ZM33.9 12h1.9v16H33.9ZM12 4.2h16v1.9H12ZM12 33.9h16v1.9H12Z" fill="var(--map-car-dark)" opacity=".65"/>
           }
-          @if (car.loaded) {
+          @if (rich && car.loaded) {
             <rect x="8.5" y="8.5" width="23" height="23" rx="2.4" class="goods"/>
             <path d="M9.5 12.2H30.5M17.8 8.8V12.2H22.2V8.8" fill="none" stroke="var(--map-goods-tape, #f0d7b8)" opacity=".92" stroke-width="1.25"/>
             <rect x="9.4" y="14.6" width="21.2" height="10.8" rx="2" fill="var(--map-car-dark)"/>
           }
-          <text x="20" y="20.6" [class.on-box]="car.loaded" [attr.font-size]="font(car.id, car.loaded ? 10 : 12.6)">{{car.id}}</text>
+          <text x="20" y="20.6" [class.on-box]="!rich || car.loaded" [attr.font-size]="font(car.id, !rich ? 12.6 : car.loaded ? 10 : 12.6)">{{car.id}}</text>
         }
       </g>
     }
@@ -311,6 +756,12 @@
       <span class="route-status" role="status">{{ ('routes.device.monitor.floor.' + routeState) | translate }}</span>
     }
     <span class="dock-sep" aria-hidden="true"></span>
+    <div class="route-switch">
+      <button type="button" class="rich-switch" [attr.aria-pressed]="rich" (click)="toggleRich()"
+              [attr.title]="('routes.device.monitor.floor.' + (rich ? 'richOff' : 'richOn')) | translate">
+        {{ 'routes.device.monitor.floor.rich' | translate }}
+      </button>
+    </div>
     <div class="zoom-bar">
       <button type="button" (click)="scale(.8)" [disabled]="zoom <= projection.minZoom" [attr.aria-label]="'routes.device.monitor.floor.out' | translate">−</button>
       <button type="button" (click)="reset()" [attr.title]="'routes.device.monitor.floor.fit' | translate">{{ 'routes.device.monitor.floor.reset' | translate }} · {{ zoom | percent }}</button>

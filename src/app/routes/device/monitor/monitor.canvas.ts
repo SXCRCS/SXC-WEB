@@ -420,7 +420,7 @@ export class MonitorCanvas extends EventEmitter {
 
   /** 展开/叠放楼层 */
   public set spread(value: boolean) {
-    if (!this._plan || (value && this._plan.floors > 4)) return;
+    if (!this._plan) return;
     if (this._shaft || this._perspectiveLayer >= 0) this.focus(-1);
     this._spread = value;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { this._viewMoved = false; this._jumpHome(); }

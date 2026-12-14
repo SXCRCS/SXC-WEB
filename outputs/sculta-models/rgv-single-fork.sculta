@@ -1,0 +1,304 @@
+# ==============================================================================
+# High-Tech Single-Fork Rail Guided Vehicle (11001 RGV 单叉轨道车)
+# Units: meters (Z-up in Sculta -> auto Y-up in GLB)
+# Visual Style: 1:1 unified industrial sci-fi language with conveyor-line.sculta
+#   - Rail Travel Axis: +-Y (twin hardened steel floor rails, gauge 1.16m)
+#   - Bidirectional 3-Stage Telescopic Fork Axis: +-X (perpendicular to rails)
+#   - Floor Datum: Z = 0.000m | Rail Top: Z = 0.090m | Fork Load Top: Z = 0.850m EXACT
+#   - Layout: Open telescopic fork bay at -Y (foreground in ISO & Front views),
+#     compact aerospace control console & tri-color beacon at +Y (rear), keeping
+#     both +-X fork-outreach flanks 100% unobstructed for bidirectional picking.
+#   - Showcase state: 3-stage telescopic fork extended toward +X (+0.42m mid, +0.88m top).
+# ==============================================================================
+units("m")
+
+# ==============================================================================
+# 1. TWIN-RAIL FLOOR TRACK, POWER BUSBAR & HYDRAULIC END-STOPS (rgv/track)
+# ==============================================================================
+# Transverse anchored steel sleeper tie-plates (Z = 0.000..0.018)
+_sleeper = box(1.52, 0.14, 0.018) | bevel("vertical", 0.012, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.36)
+_s_bolt  = cyl(0.012, 0.014, segs=6, axis=z) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20)
+_sy      = [-1.62, -1.08, -0.54, 0.00, 0.54, 1.08, 1.62]
+track_sleepers = inst(_sleeper, at=[(0.0, y, 0.009) for y in _sy], group="rgv/track", name="sleeper")
+track_bolts_l  = inst(_s_bolt,  at=[(-0.69, y, 0.023) for y in _sy], group="rgv/track", name="bolt_l")
+track_bolts_r  = inst(_s_bolt,  at=[( 0.69, y, 0.023) for y in _sy], group="rgv/track", name="bolt_r")
+
+# Continuous twin hardened steel running rails (X = +-0.58m, Rail Running Top = Z 0.090m EXACT)
+_rail_base  = box(0.140, 3.68, 0.022) | bevel("vertical", 0.008, segs=1) | mat("dark_chassis", color=(0.09, 0.12, 0.17), metallic=0.70, roughness=0.38)
+_rail_web   = box(0.056, 3.66, 0.044) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_rail_crown = box(0.072, 3.66, 0.024) | bevel("vertical", 0.006, segs=1) | mat("brushed_steel", color=(0.76, 0.84, 0.92), metallic=0.92, roughness=0.17)
+_rail_led   = box(0.010, 3.44, 0.010) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.84, 1.0), roughness=0.14)
+
+track_bases  = inst(_rail_base,  at=[(-0.58, 0, 0.011), (0.58, 0, 0.011)], group="rgv/track", name="rail_base")
+track_webs   = inst(_rail_web,   at=[(-0.58, 0, 0.044), (0.58, 0, 0.044)], group="rgv/track", name="rail_web")
+track_crowns = inst(_rail_crown, at=[(-0.58, 0, 0.078), (0.58, 0, 0.078)], group="rgv/track", name="rail_crown")
+track_leds   = inst(_rail_led,   at=[(-0.652, 0, 0.022), (0.652, 0, 0.022)], group="rgv/track", name="rail_led")
+
+# Machined rail clamping clips along sleepers
+_clip = box(0.032, 0.068, 0.026) | mat("brushed_steel", color=(0.70, 0.78, 0.86), metallic=0.88, roughness=0.22)
+clips_lo = inst(_clip, at=[(-0.635, y, 0.030) for y in _sy], group="rgv/track", name="clip_lo")
+clips_li = inst(_clip, at=[(-0.525, y, 0.030) for y in _sy], group="rgv/track", name="clip_li")
+clips_ri = inst(_clip, at=[( 0.525, y, 0.030) for y in _sy], group="rgv/track", name="clip_ri")
+clips_ro = inst(_clip, at=[( 0.635, y, 0.030) for y in _sy], group="rgv/track", name="clip_ro")
+
+# Side Sliding-Contact Power Busbar Rail (-X outer flank, X = -0.82m) + Optical Barcode Strip (+X)
+_bus_arm  = box(0.18, 0.042, 0.028) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_bus_post = box(0.034, 0.042, 0.19) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+bus_arms  = inst(_bus_arm,  at=[(-0.74, y, 0.028) for y in _sy], group="rgv/track", name="bus_arm")
+bus_posts = inst(_bus_post, at=[(-0.82, y, 0.115) for y in _sy], group="rgv/track", name="bus_post")
+
+bus_shroud = box(0.048, 3.46, 0.110, at=(-0.82, 0, 0.185)) | bevel("vertical", 0.008, segs=1) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.26, emissive=(0.22, 0.10, 0.0)) | group("rgv/track")
+bus_slot   = box(0.016, 3.44, 0.088, at=(-0.792, 0, 0.185)) | mat("dark_chassis", color=(0.08, 0.10, 0.14), metallic=0.65, roughness=0.40) | group("rgv/track")
+_cond_bar  = box(0.008, 3.42, 0.012) | mat("brushed_steel", color=(0.82, 0.74, 0.56), metallic=0.92, roughness=0.20)
+bus_conds  = inst(_cond_bar, at=[(-0.784, 0, 0.158), (-0.784, 0, 0.185), (-0.784, 0, 0.212)], group="rgv/track", name="conductor")
+
+# Optical barcode positioning rail along +X outer side
+barcode_rail = box(0.022, 3.46, 0.056, at=(0.735, 0, 0.056)) | mat("pearl_shell", color=(0.90, 0.94, 0.98), metallic=0.25, roughness=0.24) | group("rgv/track")
+barcode_band = box(0.008, 3.42, 0.026, at=(0.722, 0, 0.060)) | mat("dark_chassis", color=(0.08, 0.10, 0.14), metallic=0.50, roughness=0.45) | group("rgv/track")
+
+# Heavy-Duty Hydraulic Track End-Stop Buffers at Y = +-1.75m
+_stop_col  = loft([
+    (0.022, [(-0.068,-0.072),(0.068,-0.072),(0.068,0.072),(-0.068,0.072)]),
+    (0.320, [(-0.055,-0.052),(0.055,-0.052),(0.055,0.052),(-0.055,0.052)])
+]) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_stop_head = box(0.138, 0.110, 0.095) | bevel("vertical", 0.014, segs=2) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.25, 0.12, 0.0))
+_stop_pad  = cyl(0.036, 0.075, segs=18, axis=y) | smooth(35) | mat("rubber_dark", color=(0.06, 0.07, 0.09), metallic=0.10, roughness=0.78)
+_stop_tie  = box(1.24, 0.055, 0.065) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.35)
+
+stop_cols  = inst(_stop_col,  at=[(-0.58, -1.75, 0.0), (0.58, -1.75, 0.0), (-0.58, 1.75, 0.0), (0.58, 1.75, 0.0)], group="rgv/track", name="stop_col")
+stop_heads = inst(_stop_head, at=[(-0.58, -1.75, 0.33), (0.58, -1.75, 0.33), (-0.58, 1.75, 0.33), (0.58, 1.75, 0.33)], group="rgv/track", name="stop_head")
+stop_pads  = inst(_stop_pad,  at=[(-0.58, -1.66, 0.31), (0.58, -1.66, 0.31), (-0.58, 1.66, 0.31), (0.58, 1.66, 0.31)], group="rgv/track", name="stop_buffer")
+stop_ties  = inst(_stop_tie,  at=[(0.0, -1.75, 0.18), (0.0, 1.75, 0.18)], group="rgv/track", name="stop_tie")
+
+# ==============================================================================
+# 2. RGV BOGIE, DOUBLE-FLANGED STEEL RAIL WHEELS & ARMORED CHASSIS (rgv/chassis)
+# ==============================================================================
+# 4 Double-Flanged Forged Steel Rail Wheels (r = 0.100m, center Z = 0.190m -> rests at Z = 0.090m EXACT!)
+_w_tread  = cyl(0.100, 0.068, segs=28, axis=x) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.92, roughness=0.18)
+_w_flange = cyl(0.120, 0.014, segs=28, axis=x) | smooth(35) | mat("dark_chassis", color=(0.11, 0.14, 0.20), metallic=0.84, roughness=0.26)
+_w_hub    = cyl(0.056, 0.128, segs=22, axis=x) | smooth(35) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26)
+_w_led    = cyl(0.032, 0.138, segs=18, axis=x) | smooth(35) | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12)
+
+_w_pts   = [(-0.58, -0.62, 0.190), (0.58, -0.62, 0.190), (-0.58, 0.74, 0.190), (0.58, 0.74, 0.190)]
+_wf_pts  = [(-0.624, -0.62, 0.190), (-0.536, -0.62, 0.190), (0.536, -0.62, 0.190), (0.624, -0.62, 0.190),
+            (-0.624,  0.74, 0.190), (-0.536,  0.74, 0.190), (0.536,  0.74, 0.190), (0.624,  0.74, 0.190)]
+rgv_wheels  = inst(_w_tread,  at=_w_pts,  group="rgv/chassis", name="wheel_tread")
+rgv_flanges = inst(_w_flange, at=_wf_pts, group="rgv/chassis", name="wheel_flange")
+rgv_whubs   = inst(_w_hub,    at=_w_pts,  group="rgv/chassis", name="wheel_hub")
+rgv_wleds   = inst(_w_led,    at=_w_pts,  group="rgv/lighting", name="wheel_led")
+
+# Drive axles & rear traction bevel servo drive tucked inside bogie (+Y driven axle)
+_axle = cyl(0.026, 1.26, segs=18, axis=x) | smooth(35) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.85, roughness=0.28)
+rgv_axles = inst(_axle, at=[(0, -0.62, 0.190), (0, 0.74, 0.190)], group="rgv/chassis", name="axle")
+
+trac_gbox  = box(0.22, 0.22, 0.19, at=(-0.16, 0.74, 0.205)) | bevel("vertical", 0.018, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26) | group("rgv/chassis")
+trac_motor = cyl(0.072, 0.34, segs=22, axis=x, at=(0.12, 0.74, 0.205)) | smooth(35) | mat("dark_chassis", color=(0.11, 0.15, 0.21), metallic=0.78, roughness=0.30) | group("rgv/chassis")
+trac_led   = cyl(0.076, 0.014, segs=22, axis=x, at=(0.25, 0.74, 0.205)) | smooth(35) | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12) | group("rgv/lighting")
+
+# Spring-loaded carbon-brush power collector arm engaging the -X sliding busbar
+coll_mount = box(0.06, 0.12, 0.14, at=(-0.64, 0.32, 0.26)) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.74, roughness=0.34) | group("rgv/chassis")
+coll_arm   = box(0.14, 0.045, 0.036, at=(-0.71, 0.32, 0.185)) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.90, roughness=0.20) | group("rgv/chassis")
+coll_shoe  = box(0.032, 0.14, 0.072, at=(-0.775, 0.32, 0.185)) | bevel("vertical", 0.006, segs=1) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.26, emissive=(0.22, 0.10, 0.0)) | group("rgv/chassis")
+
+# Armored Low-Slung Bogie Chassis Frame (Z = 0.28..0.46, Y = -0.90..+1.10)
+bogie_core = box(1.06, 1.88, 0.145, at=(0, 0.10, 0.365)) | bevel("vertical", 0.025, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.35) | group("rgv/chassis")
+bogie_deck = box(1.36, 1.92, 0.034, at=(0, 0.10, 0.450)) | bevel("vertical", 0.024, segs=2) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20) | group("rgv/chassis")
+
+# Side longitudinal bogie box beams
+_side_beam = box(0.14, 1.94, 0.115) | bevel("vertical", 0.016, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+side_beams = inst(_side_beam, at=[(-0.59, 0.10, 0.385), (0.59, 0.10, 0.385)], group="rgv/chassis", name="side_beam")
+
+# Sculpted fore/aft axle-bearing pedestals flanking each wheel (keeps glowing cyan wheel hubs cleanly exposed!)
+_w_ped = box(0.056, 0.068, 0.165) | bevel("vertical", 0.008, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.76, roughness=0.32)
+_wp_pts = [(-0.635, -0.76, 0.265), (-0.635, -0.48, 0.265), (0.635, -0.76, 0.265), (0.635, -0.48, 0.265),
+           (-0.635,  0.60, 0.265), (-0.635,  0.88, 0.265), (0.635,  0.60, 0.265), (0.635,  0.88, 0.265)]
+w_peds = inst(_w_ped, at=_wp_pts, group="rgv/chassis", name="bearing_ped")
+
+# Segmented Pearl-White Aerospace Outer Side Armor Shrouds (matching conveyor-line!)
+_rgv_aero = box(0.072, 0.56, 0.135) | bevel("vertical", 0.016, segs=2) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_ra_pts   = [(-0.702, -0.52, 0.385), (-0.702, 0.10, 0.385), (-0.702, 0.72, 0.385),
+             ( 0.702, -0.52, 0.385), ( 0.702, 0.10, 0.385), ( 0.702, 0.72, 0.385)]
+rgv_aeros = inst(_rgv_aero, at=_ra_pts, group="rgv/chassis", name="aero_skirt")
+
+# Recessed dark groove + glowing ice-cyan LED side rails + bidirectional travel chevrons (< >)
+_rgv_groove = box(0.016, 1.72, 0.026) | mat("dark_chassis", color=(0.08, 0.10, 0.14), metallic=0.65, roughness=0.38)
+_rgv_led    = box(0.012, 1.68, 0.014) | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12)
+rgv_grooves = inst(_rgv_groove, at=[(-0.736, 0.10, 0.385), (0.736, 0.10, 0.385)], group="rgv/lighting", name="led_groove")
+rgv_leds    = inst(_rgv_led,    at=[(-0.742, 0.10, 0.385), (0.742, 0.10, 0.385)], group="rgv/lighting", name="led_strip")
+
+# Bidirectional rail travel chevrons on outer side skirts (< toward -Y, > toward +Y)
+_ch_p_hi = box(0.014, 0.072, 0.015) | rot(-32, 0, 0) | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12)
+_ch_p_lo = box(0.014, 0.072, 0.015) | rot( 32, 0, 0) | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12)
+_ch_m_hi = box(0.014, 0.072, 0.015) | rot( 32, 0, 0) | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12)
+_ch_m_lo = box(0.014, 0.072, 0.015) | rot(-32, 0, 0) | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12)
+
+chev_p_hi = inst(_ch_p_hi, at=[(-0.746,  0.72, 0.404), (0.746,  0.72, 0.404)], group="rgv/lighting", name="chev_p_hi")
+chev_p_lo = inst(_ch_p_lo, at=[(-0.746,  0.72, 0.366), (0.746,  0.72, 0.366)], group="rgv/lighting", name="chev_p_lo")
+chev_m_hi = inst(_ch_m_hi, at=[(-0.746, -0.52, 0.404), (0.746, -0.52, 0.404)], group="rgv/lighting", name="chev_m_hi")
+chev_m_lo = inst(_ch_m_lo, at=[(-0.746, -0.52, 0.366), (0.746, -0.52, 0.366)], group="rgv/lighting", name="chev_m_lo")
+
+# Front (-Y = -0.89m) & Rear (+Y = +1.09m) Safety Bumpers & Solid-State Obstacle LiDARs
+_end_cowl  = box(1.36, 0.11, 0.155) | bevel("vertical", 0.018, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_end_bump  = box(0.175, 0.115, 0.145) | bevel("vertical", 0.018, segs=2) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.26, 0.12, 0.0))
+_end_rub   = box(0.145, 0.042, 0.105) | bevel("vertical", 0.008, segs=1) | mat("rubber_dark", color=(0.06, 0.07, 0.09), metallic=0.10, roughness=0.78)
+_lidar_box = box(0.38, 0.068, 0.105) | bevel("vertical", 0.014, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.75, roughness=0.30)
+_lidar_vis = box(0.30, 0.016, 0.064) | mat("tinted_glass", color=(0.04, 0.10, 0.18), metallic=0.20, roughness=0.06, alpha=0.88)
+_lidar_ray = box(0.24, 0.010, 0.014) | mat("led_cyan", color=(0.10, 0.96, 1.0), emissive=(0.10, 0.92, 1.0), roughness=0.10)
+
+end_cowls  = inst(_end_cowl,  at=[(0, -0.86, 0.355), (0, 1.06, 0.355)], group="rgv/chassis", name="end_cowl")
+end_bumps  = inst(_end_bump,  at=[(-0.58, -0.89, 0.335), (0.58, -0.89, 0.335), (-0.58, 1.09, 0.335), (0.58, 1.09, 0.335)], group="rgv/chassis", name="end_bumper")
+end_rubs   = inst(_end_rub,   at=[(-0.58, -0.948, 0.320), (0.58, -0.948, 0.320), (-0.58, 1.148, 0.320), (0.58, 1.148, 0.320)], group="rgv/chassis", name="end_rubber")
+lidar_boxs = inst(_lidar_box, at=[(0, -0.915, 0.345), (0, 1.115, 0.345)], group="rgv/chassis", name="lidar_hood")
+lidar_viss = inst(_lidar_vis, at=[(0, -0.948, 0.345), (0, 1.148, 0.345)], group="rgv/chassis", name="lidar_visor")
+lidar_rays = inst(_lidar_ray, at=[(0, -0.956, 0.345), (0, 1.156, 0.345)], group="rgv/lighting", name="lidar_beam")
+
+# ==============================================================================
+# 3. SHORT-STROKE PALLET MICRO-LIFT PEDESTAL (rgv/lift_table, Y center = -0.16)
+# ==============================================================================
+# Open +-X bay (Y = -0.76..+0.44) in hero foreground so bidirectional fork passes unobstructed!
+lift_base_pl = box(1.16, 1.06, 0.055, at=(0, -0.16, 0.494)) | bevel("vertical", 0.016, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28) | group("rgv/lift_table")
+
+# 4 Corner chrome precision linear lift guide columns + amber guide collars
+_lg_rod  = cyl(0.024, 0.165, segs=18, axis=z) | smooth(35) | mat("brushed_steel", color=(0.78, 0.85, 0.92), metallic=0.94, roughness=0.14)
+_lg_ring = cyl(0.042, 0.028, segs=20, axis=z) | smooth(35) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.40, roughness=0.26, emissive=(0.22, 0.10, 0.0))
+_lg_pts  = [(-0.48, -0.58, 0.565), (0.48, -0.58, 0.565), (-0.48, 0.26, 0.565), (0.48, 0.26, 0.565)]
+_lr_pts  = [(-0.48, -0.58, 0.535), (0.48, -0.58, 0.535), (-0.48, 0.26, 0.535), (0.48, 0.26, 0.535)]
+lift_rods  = inst(_lg_rod,  at=_lg_pts, group="rgv/lift_table", name="lift_rod")
+lift_rings = inst(_lg_ring, at=_lr_pts, group="rgv/lift_table", name="lift_collar")
+
+# Central cam-lift actuator housing & micro-lift servo drive
+lift_core  = box(0.46, 0.44, 0.125, at=(0, -0.16, 0.560)) | bevel("vertical", 0.018, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.76, roughness=0.32) | group("rgv/lift_table")
+lift_servo = cyl(0.052, 0.24, segs=20, axis=y, at=(0.30, -0.16, 0.560)) | smooth(35) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26) | group("rgv/lift_table")
+
+# Armored cable conduit sweeping from rear cabinet into micro-lift pedestal
+cab_conduit = tube([(0.16, 0.62, 0.54), (0.16, 0.44, 0.49), (0.14, 0.18, 0.49), (0.12, 0.06, 0.55)], r=0.016) | smooth(35) | mat("dark_chassis", color=(0.09, 0.11, 0.15), metallic=0.60, roughness=0.42) | group("rgv/lift_table")
+
+# Upper heavy-duty fork bolster plate (Z = 0.618..0.664)
+fork_bolster = box(1.26, 1.12, 0.046, at=(0, -0.16, 0.641)) | bevel("vertical", 0.018, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.74, roughness=0.34) | group("rgv/lift_table")
+bolster_trim = box(1.20, 1.06, 0.012, at=(0, -0.16, 0.666)) | bevel("vertical", 0.014, segs=1) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.90, roughness=0.20) | group("rgv/lift_table")
+
+# 4 Corner amber pallet-docking alignment stops on bolster
+_p_guide = box(0.11, 0.044, 0.036) | bevel("vertical", 0.008, segs=1) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.26, emissive=(0.24, 0.12, 0.0))
+bolster_guides = inst(_p_guide, at=[(-0.52, -0.68, 0.686), (0.52, -0.68, 0.686), (-0.52, 0.36, 0.686), (0.52, 0.36, 0.686)], group="rgv/lift_table", name="pallet_guide")
+
+# ==============================================================================
+# 4. BIDIRECTIONAL 3-STAGE TELESCOPIC PALLET FORK (单工位三级伸缩货叉, Top=0.850m)
+# ==============================================================================
+# Twin synchronized fork arms centered at Y = -0.46m and Y = +0.14m (0.60m standard pallet fork span)
+_fy = [-0.46, 0.14]
+
+# --- 4a. Central Synchronized Fork-Extension Servo Drive & Pinions (rgv/fork_base) ---
+fdrive_box   = box(0.26, 0.24, 0.092, at=(-0.18, -0.16, 0.716)) | bevel("vertical", 0.016, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26) | group("rgv/fork_base")
+fdrive_motor = cyl(0.048, 0.26, segs=20, axis=x, at=(-0.42, -0.16, 0.716)) | smooth(35) | mat("dark_chassis", color=(0.11, 0.15, 0.21), metallic=0.78, roughness=0.30) | group("rgv/fork_base")
+fdrive_led   = cyl(0.051, 0.012, segs=20, axis=x, at=(-0.52, -0.16, 0.716)) | smooth(35) | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12) | group("rgv/lighting")
+fdrive_shaft = cyl(0.020, 0.76, segs=16, axis=y, at=(0.04, -0.16, 0.716)) | smooth(35) | mat("brushed_steel", color=(0.76, 0.84, 0.92), metallic=0.92, roughness=0.18) | group("rgv/fork_base")
+fdrive_coupl = box(0.18, 0.16, 0.084, at=(0.04, -0.16, 0.716)) | bevel("vertical", 0.012, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.76, roughness=0.32) | group("rgv/fork_base")
+
+# Visible machined involute drive pinions meshing with middle fork racks!
+_pinion = gear(10, module=0.0062, h=0.026, bore=0.016) | rot(90, 0, 0) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.45, roughness=0.24, emissive=(0.24, 0.12, 0.0))
+fork_pinions = inst(_pinion, at=[(0.04, -0.34, 0.722), (0.04, 0.02, 0.722)], group="rgv/fork_base", name="fork_pinion")
+
+# Center drag-chain energy guide channel between the two fork arms
+drag_tray = box(1.14, 0.075, 0.032, at=(0.02, -0.16, 0.684)) | bevel("vertical", 0.006, segs=1) | mat("dark_chassis", color=(0.09, 0.12, 0.17), metallic=0.68, roughness=0.38) | group("rgv/fork_base")
+
+# --- 4b. Stage 1: Lower Fixed Base Fork Guide Beams (rgv/fork_base, Z = 0.672..0.728) ---
+_fb_beam  = box(1.24, 0.176, 0.056) | bevel("vertical", 0.010, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26)
+_fb_rail  = box(1.20, 0.146, 0.014) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.92, roughness=0.18)
+_fb_roll  = cyl(0.016, 0.194, segs=14, axis=y) | smooth(35) | mat("brushed_steel", color=(0.78, 0.86, 0.94), metallic=0.94, roughness=0.16)
+
+fork_base_beams = inst(_fb_beam, at=[(0, y, 0.700) for y in _fy], group="rgv/fork_base", name="lower_fork")
+fork_base_rails = inst(_fb_rail, at=[(0, y, 0.730) for y in _fy], group="rgv/fork_base", name="lower_track")
+_fbr_pts = [(-0.54, y, 0.712) for y in _fy] + [(-0.18, y, 0.712) for y in _fy] + [(0.18, y, 0.712) for y in _fy] + [(0.54, y, 0.712) for y in _fy]
+fork_base_rolls = inst(_fb_roll, at=_fbr_pts, group="rgv/fork_base", name="guide_roller")
+
+# --- 4c. Stage 2: Middle Telescoping Fork Stage (rgv/fork_mid, extended +0.42m toward +X) ---
+_dx_mid = 0.42
+_fm_beam  = box(1.22, 0.154, 0.054) | bevel("vertical", 0.010, segs=2) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.92, roughness=0.18)
+_fm_rack  = box(1.16, 0.164, 0.022) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.78, roughness=0.30)
+_fm_led   = box(1.06, 0.166, 0.009) | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12)
+_fm_cap   = box(0.055, 0.158, 0.056) | bevel("vertical", 0.008, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26)
+_fm_roll  = cyl(0.015, 0.172, segs=14, axis=y) | smooth(35) | mat("brushed_steel", color=(0.80, 0.88, 0.95), metallic=0.94, roughness=0.15)
+
+fork_mid_beams = inst(_fm_beam, at=[(_dx_mid, y, 0.762) for y in _fy], group="rgv/fork_mid", name="mid_fork")
+fork_mid_racks = inst(_fm_rack, at=[(_dx_mid, y, 0.752) for y in _fy], group="rgv/fork_mid", name="mid_rack")
+fork_mid_leds  = inst(_fm_led,  at=[(_dx_mid, y, 0.774) for y in _fy], group="rgv/fork_mid", name="mid_led")
+fork_mid_caps  = inst(_fm_cap,  at=[(_dx_mid - 0.59, y, 0.762) for y in _fy] + [(_dx_mid + 0.59, y, 0.762) for y in _fy], group="rgv/fork_mid", name="mid_cap")
+_fmr_pts = [(_dx_mid - 0.42, y, 0.764) for y in _fy] + [(_dx_mid, y, 0.764) for y in _fy] + [(_dx_mid + 0.42, y, 0.764) for y in _fy]
+fork_mid_rolls = inst(_fm_roll, at=_fmr_pts, group="rgv/fork_mid", name="mid_roller")
+
+# --- 4d. Stage 3: Upper Cantilevered Telescoping Pallet Tines (rgv/fork_top, extended +0.88m, Top = Z 0.850m EXACT!) ---
+# Open dual-tine design (zero center cross-bar blocking pallet bottom pockets!)
+_dx_top = 0.88
+_ft_main  = box(1.10, 0.136, 0.050) | bevel("vertical", 0.010, segs=2) | mat("brushed_steel", color=(0.76, 0.84, 0.92), metallic=0.92, roughness=0.17)
+# Sculpted beveled entry chisel tips at +-X ends for smooth bidirectional pallet pocket insertion
+_ft_nose_r = loft([
+    (0.790, [(-0.070,-0.066),(0.090,-0.052),(0.090,0.052),(-0.070,0.066)]),
+    (0.838, [(-0.070,-0.060),(0.032,-0.048),(0.032,0.048),(-0.070,0.060)])
+]) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.30, roughness=0.20)
+_ft_nose_l = loft([
+    (0.790, [(-0.090,-0.052),(0.070,-0.066),(0.070,0.066),(-0.090,0.052)]),
+    (0.838, [(-0.032,-0.048),(0.070,-0.060),(0.070,0.060),(-0.032,0.048)])
+]) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.30, roughness=0.20)
+_ft_amber = box(0.075, 0.140, 0.052) | bevel("vertical", 0.008, segs=1) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.38, roughness=0.24, emissive=(0.26, 0.12, 0.0))
+# Flush dark polyurethane anti-slip load grip pads (Z = 0.840..0.850 -> TOP = Z 0.850m EXACT!)
+_ft_pad   = box(0.155, 0.104, 0.010) | bevel("vertical", 0.008, segs=1) | mat("rubber_dark", color=(0.06, 0.07, 0.09), metallic=0.10, roughness=0.80)
+_ft_led   = box(0.016, 0.076, 0.012) | mat("led_cyan", color=(0.10, 0.96, 1.0), emissive=(0.10, 0.92, 1.0), roughness=0.10)
+
+fork_top_mains  = inst(_ft_main,   at=[(_dx_top, y, 0.815) for y in _fy], group="rgv/fork_top", name="top_fork")
+fork_top_nosesr = inst(_ft_nose_r, at=[(_dx_top + 0.56, y, 0.0) for y in _fy], group="rgv/fork_top", name="fork_nose_r")
+fork_top_nosesl = inst(_ft_nose_l, at=[(_dx_top - 0.56, y, 0.0) for y in _fy], group="rgv/fork_top", name="fork_nose_l")
+fork_top_ambers = inst(_ft_amber,  at=[(_dx_top - 0.47, y, 0.815) for y in _fy] + [(_dx_top + 0.47, y, 0.815) for y in _fy], group="rgv/fork_top", name="fork_amber")
+_pad_pts = [(_dx_top - 0.36 + i * 0.18, -0.46, 0.845) for i in range(5)] + [(_dx_top - 0.36 + i * 0.18, 0.14, 0.845) for i in range(5)]
+fork_top_pads   = inst(_ft_pad,    at=_pad_pts, group="rgv/fork_top", name="load_pad")
+fork_top_leds   = inst(_ft_led,    at=[(_dx_top - 0.635, y, 0.804) for y in _fy] + [(_dx_top + 0.635, y, 0.804) for y in _fy], group="rgv/fork_top", name="fork_tip_led")
+
+# ==============================================================================
+# 5. REAR INTEGRATED AEROSPACE CONTROL CONSOLE & BEACON MAST (rgv/cabinet, +Y end)
+# ==============================================================================
+# Sleek compact rear console strictly at Y = +0.60..+1.04 (Z = 0.46..1.18m), leaving +-X 100% open!
+cab_plinth = box(1.24, 0.44, 0.045, at=(0, 0.82, 0.488)) | bevel("vertical", 0.018, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.36) | group("rgv/cabinet")
+cab_core   = box(1.18, 0.40, 0.620, at=(0, 0.82, 0.820)) | bevel("vertical", 0.022, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28) | group("rgv/cabinet")
+
+# Sculpted pearl-white side aero shoulders & beveled trapezoidal aerospace crown
+_cab_wing = box(0.068, 0.42, 0.580) | bevel("vertical", 0.016, segs=2) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+cab_wings = inst(_cab_wing, at=[(-0.605, 0.82, 0.825), (0.605, 0.82, 0.825)], group="rgv/cabinet", name="cab_wing")
+
+cab_crown = loft([
+    (1.125, [(-0.625,-0.215),(0.625,-0.215),(0.625,0.215),(-0.625,0.215)]),
+    (1.185, [(-0.565,-0.170),(0.565,-0.170),(0.565,0.170),(-0.565,0.170)])
+]) | move(0, 0.82, 0) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20) | group("rgv/cabinet")
+
+# Flush full-perimeter glowing ice-cyan state halo cleanly seated on cabinet collar (zero overhang!)
+cab_halo_fb = inst(box(1.06, 0.016, 0.022) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12),
+                   at=[(0, 0.608, 1.135), (0, 1.032, 1.135)], group="rgv/lighting", name="cab_halo_fb")
+cab_halo_lr = inst(box(0.016, 0.34, 0.022) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12),
+                   at=[(-0.625, 0.82, 1.135), (0.625, 0.82, 1.135)], group="rgv/lighting", name="cab_halo_lr")
+
+# Front-facing (-Y inner console face, visible in ISO & Front!) Smoked-Glass HMI Touchscreen + Louvers
+cab_hmi_fr = box(0.36, 0.022, 0.22, at=(-0.20, 0.614, 0.96)) | bevel("vertical", 0.010, segs=1) | mat("dark_chassis", color=(0.09, 0.12, 0.17), metallic=0.72, roughness=0.34) | group("rgv/cabinet")
+cab_hmi_gl = box(0.31, 0.012, 0.17, at=(-0.20, 0.604, 0.96)) | mat("tinted_glass", color=(0.04, 0.10, 0.18), metallic=0.20, roughness=0.06, alpha=0.88) | group("rgv/cabinet")
+cab_hmi_l1 = box(0.22, 0.008, 0.015, at=(-0.20, 0.597, 0.995)) | mat("led_cyan", color=(0.08, 0.96, 1.0), emissive=(0.08, 0.92, 1.0), roughness=0.10) | group("rgv/lighting")
+cab_hmi_l2 = box(0.14, 0.008, 0.011, at=(-0.24, 0.597, 0.960)) | mat("led_cyan", color=(0.08, 0.96, 1.0), emissive=(0.08, 0.92, 1.0), roughness=0.10) | group("rgv/lighting")
+
+# Side operator mini-status glass & louvers on +X aero flank
+cab_shmi_g = box(0.012, 0.24, 0.15, at=(0.642, 0.82, 0.93)) | mat("tinted_glass", color=(0.04, 0.10, 0.18), metallic=0.20, roughness=0.06, alpha=0.88) | group("rgv/cabinet")
+cab_shmi_l = box(0.008, 0.16, 0.014, at=(0.648, 0.82, 0.96)) | mat("led_cyan", color=(0.08, 0.96, 1.0), emissive=(0.08, 0.92, 1.0), roughness=0.10) | group("rgv/lighting")
+
+_vent_slat = box(0.36, 0.014, 0.015) | mat("dark_chassis", color=(0.08, 0.10, 0.14), metallic=0.68, roughness=0.40)
+cab_vents  = inst(_vent_slat, at=[(0.26, 0.616, 0.72 + i * 0.034) for i in range(5)] + [(0.26, 1.024, 0.72 + i * 0.034) for i in range(5)], group="rgv/cabinet", name="vent_slat")
+
+# Mushroom E-Stop button on +X crown shoulder
+cab_estop_b = cyl(0.026, 0.018, segs=16, axis=z, at=(0.45, 0.82, 1.194)) | mat("accent_amber", color=(1.0, 0.72, 0.12), metallic=0.30, roughness=0.30) | group("rgv/cabinet")
+cab_estop_m = cyl(0.022, 0.026, segs=18, axis=z, at=(0.45, 0.82, 1.216)) | smooth(35) | mat("accent_amber", color=(1.0, 0.28, 0.12), metallic=0.25, roughness=0.26, emissive=(0.38, 0.05, 0.02)) | group("rgv/cabinet")
+
+# Slim Brushed-Steel Tri-Color Status Beacon Mast (-X shoulder, Z = 1.18..1.52)
+mast_stem = cyl(0.018, 0.18, segs=16, axis=z, at=(-0.45, 0.82, 1.27)) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.90, roughness=0.20) | group("rgv/cabinet")
+mast_base = cyl(0.036, 0.032, segs=18, axis=z, at=(-0.45, 0.82, 1.365)) | smooth(35) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.76, roughness=0.32) | group("rgv/cabinet")
+mast_cyan = cyl(0.034, 0.068, segs=18, axis=z, at=(-0.45, 0.82, 1.415)) | smooth(35) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.92, 1.0), roughness=0.10) | group("rgv/lighting")
+mast_amb  = cyl(0.034, 0.048, segs=18, axis=z, at=(-0.45, 0.82, 1.473)) | smooth(35) | mat("accent_amber", color=(1.0, 0.70, 0.14), metallic=0.25, roughness=0.20, emissive=(0.35, 0.18, 0.0)) | group("rgv/cabinet")
+mast_cap  = cyl(0.035, 0.020, segs=18, axis=z, at=(-0.45, 0.82, 1.507)) | smooth(35) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.76, roughness=0.32) | group("rgv/cabinet")
+
+# Industrial Optical Laser Distance / Wireless Telemetry Pod (top center-right)
+comm_stem = cyl(0.016, 0.09, segs=14, axis=z, at=(0.22, 0.82, 1.225)) | smooth(35) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20) | group("rgv/cabinet")
+comm_pod  = box(0.16, 0.12, 0.075, at=(0.22, 0.82, 1.295)) | bevel("vertical", 0.016, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26) | group("rgv/cabinet")
+comm_lens = box(0.10, 0.014, 0.036, at=(0.22, 0.755, 1.295)) | mat("led_cyan", color=(0.10, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12) | group("rgv/lighting")

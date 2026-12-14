@@ -12,13 +12,14 @@ export function planDetail(cssPitch: number, last?: PlanDetail): PlanDetail {
   return 'medium';
 }
 
-// 保持原有轴标留白。SVG 采用 xMidYMid meet，CSS 缩放围绕 SVG 自身中心。
-export function planProjection(map: PlanSize, size: PlanSize) {
-  const width = map.width + 40, height = map.height + 39;
+// 保持原有轴标留白，轴标换到对侧时留白跟着换。SVG 采用 xMidYMid meet，CSS 缩放围绕 SVG 自身中心。
+export function planProjection({ view, labels }: Pick<FloorMap, 'view' | 'labels'>, size: PlanSize) {
+  const width = view.width + 40, height = view.height + 39;
+  const x = view.x - (labels.right ? 10 : 30), y = view.y - (labels.bottom ? 10 : 29);
   const scale = Math.min(size.width / width, size.height / height);
   return {
-    viewBox: '-30 -29 ' + width + ' ' + height,
-    cx: width / 2 - 30, cy: height / 2 - 29, scale,
+    viewBox: [x, y, width, height].join(' '),
+    cx: x + width / 2, cy: y + height / 2, scale,
     minZoom: Math.min(1, Math.max(.15, 14 / (pitch * scale))),
     maxZoom: Math.max(5, 72 / (pitch * scale))
   };

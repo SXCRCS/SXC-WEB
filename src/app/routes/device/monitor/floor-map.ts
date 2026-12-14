@@ -8,22 +8,63 @@ export interface FloorCell extends GridPoint {
   rails?: string;
   /** 货位区块外角纤细立柱 SVG 路径（仅外角格存在） */
   posts?: string;
+  /** 简洁画法：只沿巷道方向的双轨与枕木；巷道交汇处两者为空，改画转向盘 */
+  lane?: string;
+  ties?: string;
+  /** 简洁画法：每段货架两端的立柱 */
+  ends?: string;
 }
 export interface FloorEquipment extends GridPoint {
   id: string;
   kind: 'conveyor' | 'elevator';
+  model?: 'transfer';
   width: number;
   height: number;
   pickByCell: boolean;
+  /** 输送线沿输送方向的长度、横向宽度，以及把“向右”的画法转到实际方向的变换；方向与透视图一致 */
+  along: number;
+  across: number;
+  turn: string | null;
+  data: any;
+}
+export interface FloorRailTrack extends GridPoint {
+  id: string;
+  width: number;
+  height: number;
+  along: number;
+  across: number;
+  turn: string | null;
+}
+export interface FloorRailCar extends GridPoint {
+  id: string;
+  width: number;
+  height: number;
+  along: number;
+  across: number;
+  turn: string | null;
+  axis: 'x' | 'y';
+  railFrom: number;
+  railTo: number;
+  step: number;
+  bays: number;
+  original: boolean;
+  sizeAlong: number;
   data: any;
 }
 export interface FloorMap {
   tier: number;
   original: boolean;
+  /** 库区（货格与轨道）尺寸，各层相同；格位坐标从 0,0 开始 */
   width: number;
   height: number;
+  /** 本层取景范围：库区加上本层库外设备，库外部分的坐标可以为负 */
+  view: { x: number, y: number, width: number, height: number };
+  /** 行列编号默认在上、左；被库外设备占住时换到对侧 */
+  labels: { bottom: boolean, right: boolean };
   cells: Map<string, FloorCell>;
   equipment: FloorEquipment[];
+  railTracks: FloorRailTrack[];
+  railCars: FloorRailCar[];
 }
 export interface FloorVehicle extends GridPoint {
   id: string;
@@ -37,6 +78,7 @@ export function carFont(id: string, max = 14): number {
   return Math.min(max, Math.floor(10 * 20.5 / (.55 * id.length)) / 10);
 }
 const pad = (n: number) => String(n).padStart(2, '0');
+const snap = (n: number) => Math.round(n * 100) / 100;
 // 监控展示车辆上报的状态。enabled 只控制操作按钮，不能把在线空闲车显示为停用。
 export function vehicleDisplayState(data: { state?: string } | null | undefined): string {
   return data?.state?.trim().toLowerCase() || 'offline';
@@ -46,12 +88,42 @@ export function cellId(tier: number, bay: number, row: number): string {
   return [tier, bay, row].map(pad).join('-');
 }
 
+/** 输送线/轨道画法默认朝右；pos.d 为 x（列增大）或 y（排增大），带负号则反向 */
+function turnOf(unit: { width: number, height: number }, axis: string, original: boolean): string | null {
+  const { width: w, height: h } = unit;
+  const angle = ((axis.endsWith('x') ? (original ? 0 : 270) : (original ? 90 : 0)) + (axis.startsWith('-') ? 180 : 0)) % 360;
+  return angle === 0 ? null : angle === 90 ? `translate(${w} 0) rotate(90)` :
+    angle === 180 ? `translate(${w} ${h}) rotate(180)` : `translate(0 ${h}) rotate(-90)`;
+}
+
+/** 根据实时轨道坐标把单叉轨道车滑动到对应屏幕位置（限制在轨道起止范围内） */
+export function railCarPosition(car: FloorRailCar, worldPos: number): GridPoint {
+  const min = Math.min(car.railFrom, car.railTo);
+  const max = Math.max(car.railFrom, car.railTo) - car.sizeAlong;
+  const clamped = Math.max(min, Math.min(max, worldPos));
+  const u = clamped / car.step;
+  const span = car.along / pitch;
+  if (car.axis === 'x') {
+    const bay = car.original ? u : u + span - 1;
+    return {
+      x: car.original ? snap((bay - 1) * pitch) : car.x,
+      y: car.original ? car.y : snap((car.bays - bay) * pitch)
+    };
+  }
+  return {
+    x: car.original ? car.x : snap((u - 1) * pitch),
+    y: car.original ? snap((u - 1) * pitch) : car.y
+  };
+}
+
 // 现场格码一直是层-列-排。只在投影到屏幕时逆时针旋转，排向右，列向上。
 export function buildFloor(layout: any, index: number, device: (id: string) => any, original = false): FloorMap | null {
   const tier = index + 1;
-  const step = layout?.axis?.step || 11;
+  const step = layout?.axis?.step || 11, gap = step - (layout?.axis?.cell || 10);
   const cells = new Map<string, FloorCell>();
   const equipment: FloorEquipment[] = [];
+  const railTracks: FloorRailTrack[] = [];
+  const railCars: FloorRailCar[] = [];
   let rows = 0, bays = 0;
   // 使用全库的共同外框，楼层间仅更换内容，不改变格距或设备锚点。
   for (const ranges of [...(layout.stock || []), ...(layout.track || [])]) {
@@ -80,21 +152,83 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
   const onLayer = (item: any) => ((item.layer ?? 0) & (1 << index)) !== 0;
   for (const item of layout.device || []) {
     if (!['conveyor', 'elevator'].includes(item.type)) continue;
-    const bay = Math.round(item.pos.x / step), row = Math.round(item.pos.y / step);
-    const w = Math.max(1, Math.round(item.size.y / step));
-    const h = Math.max(1, Math.round(item.size.x / step));
-    if (bay < 1 || row < 1) continue;
-    rows = Math.max(rows, row + w - 1);
-    bays = Math.max(bays, bay + h - 1);
-    if (!onLayer(item)) continue;
-    for (let x = row; x < row + w; x++) {
-      for (let y = bay; y < bay + h; y++) put(y, x, true);
+    let bay = Math.round(item.pos.x / step), row = Math.round(item.pos.y / step);
+    let w = Math.max(1, Math.round(item.size.y / step));
+    let h = Math.max(1, Math.round(item.size.x / step));
+    if (bay >= 1 && row >= 1) {
+      rows = Math.max(rows, row + w - 1);
+      bays = Math.max(bays, bay + h - 1);
+      if (!onLayer(item)) continue;
+      for (let x = row; x < row + w; x++) {
+        for (let y = bay; y < bay + h; y++) put(y, x, true);
+      }
+    } else {
+      // 库外设备没有格码，也不一定对齐格子：按实际位置和长度画，不取整
+      if (!onLayer(item)) continue;
+      bay = item.pos.x / step;
+      row = item.pos.y / step;
+      w = (item.size.y + gap) / step;
+      h = (item.size.x + gap) / step;
     }
-    equipment.push({
-      id: String(item.id), kind: item.type, pickByCell: !!item.pickByCell,
+    const unit: FloorEquipment = {
+      id: String(item.id), kind: item.type,
+      model: item.model === 'transfer' ? 'transfer' : undefined,
+      pickByCell: !!item.pickByCell,
       x: row, y: original ? bay : bay + h - 1,
-      width: (original ? h : w) * pitch, height: (original ? w : h) * pitch, data: device(item.id)
-    });
+      width: snap((original ? h : w) * pitch), height: snap((original ? w : h) * pitch),
+      along: 0, across: 0, turn: null, data: device(item.id)
+    };
+    const axis = String(item.pos.d || (item.size.x > item.size.y ? 'x' : 'y'));
+    const level = axis.endsWith('x') === original;
+    unit.along = level ? unit.width : unit.height;
+    unit.across = level ? unit.height : unit.width;
+    unit.turn = turnOf(unit, axis, original);
+    equipment.push(unit);
+  }
+  // 单叉轨道车（type: "railCar"，独立于四向车 rgv，避免与四向车列表与指令冲突）
+  for (const item of layout.device || []) {
+    if (item.type !== 'railCar' || !item.rail || !onLayer(item)) continue;
+    const from = Number(item.rail.from), to = Number(item.rail.to);
+    if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) continue;
+    const axisRaw = String(item.pos?.d || 'x');
+    const axis: 'x' | 'y' = axisRaw.replace('-', '') === 'y' ? 'y' : 'x';
+    const sx = Number(item.size?.x) || (step - gap), sy = Number(item.size?.y) || (step - gap);
+    const level = (axis === 'x') === original;
+    // 1. 轨道双轨区间
+    const tBay = (axis === 'x' ? from : Number(item.pos?.x ?? 0)) / step;
+    const tRow = (axis === 'y' ? from : Number(item.pos?.y ?? 0)) / step;
+    const tW = ((axis === 'y' ? to - from : sy) + gap) / step;
+    const tH = ((axis === 'x' ? to - from : sx) + gap) / step;
+    const track: FloorRailTrack = {
+      id: `${item.id}-rail`,
+      x: tRow, y: original ? tBay : tBay + tH - 1,
+      width: snap((original ? tH : tW) * pitch), height: snap((original ? tW : tH) * pitch),
+      along: 0, across: 0, turn: null
+    };
+    track.along = level ? track.width : track.height;
+    track.across = level ? track.height : track.width;
+    track.turn = turnOf(track, axisRaw, original);
+    railTracks.push(track);
+    // 2. 轨上单叉 RGV（沿轨长度与轨宽协调，保持后置电柜 + 居中双叉的清晰比例）
+    const carLenWorld = Math.min(to - from, Math.max((axis === 'x' ? sx : sy) * 1.48, (axis === 'x' ? sy : sx) * 1.02));
+    const carCenter = Number(axis === 'x' ? item.pos?.x : item.pos?.y) + (axis === 'x' ? sx : sy) / 2;
+    const carOrigin = Math.max(from, Math.min(to - carLenWorld, carCenter - carLenWorld / 2));
+    const cBay = (axis === 'x' ? carOrigin : Number(item.pos?.x ?? 0)) / step;
+    const cRow = (axis === 'y' ? carOrigin : Number(item.pos?.y ?? 0)) / step;
+    const cW = ((axis === 'y' ? carLenWorld : sy) + gap) / step;
+    const cH = ((axis === 'x' ? carLenWorld : sx) + gap) / step;
+    const car: FloorRailCar = {
+      id: String(item.id),
+      x: cRow, y: original ? cBay : cBay + cH - 1,
+      width: snap((original ? cH : cW) * pitch), height: snap((original ? cW : cH) * pitch),
+      along: 0, across: 0, turn: null,
+      axis, railFrom: from, railTo: to, step, bays, original, sizeAlong: carLenWorld,
+      data: device(item.id)
+    };
+    car.along = level ? car.width : car.height;
+    car.across = level ? car.height : car.width;
+    car.turn = turnOf(car, axisRaw, original);
+    railCars.push(car);
   }
   // 充电位优先读显式 charging 配置（与 stock/track 同序：[排, 列] 或 [起排, 起列, 止排, 止列]）
   for (const range of layout?.charging?.[index] || []) {
@@ -113,15 +247,29 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
     const cell = cells.get(id);
     if (cell) cell.charging = true;
   }
-  for (const point of [...cells.values(), ...equipment]) {
+  for (const point of [...cells.values(), ...equipment, ...railTracks, ...railCars]) {
     const { x: row, y: bay } = point;
-    point.x = ((original ? bay : row) - 1) * pitch;
-    point.y = (original ? row - 1 : bays - bay) * pitch;
+    point.x = snap(((original ? bay : row) - 1) * pitch);
+    point.y = snap((original ? row - 1 : bays - bay) * pitch);
   }
+  // 取景只按本层设备外扩：没有库外设备的楼层仍以库区铺满，格子不会跟着缩小
+  const width = (original ? bays : rows) * pitch, height = (original ? rows : bays) * pitch;
+  const extras = [...equipment, ...railTracks, ...railCars];
+  const x0 = Math.min(0, ...extras.map(u => u.x)), y0 = Math.min(0, ...extras.map(u => u.y));
+  const view = {
+    x: x0, y: y0,
+    width: Math.max(width, ...extras.map(u => u.x + u.width)) - x0,
+    height: Math.max(height, ...extras.map(u => u.y + u.height)) - y0
+  };
+  const labels = {
+    bottom: extras.some(u => u.y < 0 && u.x < width && u.x + u.width > 0),
+    right: extras.some(u => u.x < 0 && u.y < height && u.y + u.height > 0)
+  };
   // 与 3D 方案 B 统一：按屏幕邻格连通性预计算 2D 连续双母轨与货位区块外角立柱路径
   const byScreen = new Map<string, FloorCell>();
   for (const cell of cells.values()) byScreen.set(`${cell.x}:${cell.y}`, cell);
   const isShelf = (c?: FloorCell) => !!c && !c.track && !c.charging;
+  const isLane = (c?: FloorCell) => !!c && (c.track || c.charging);
   for (const cell of cells.values()) {
     const L = byScreen.get(`${cell.x - pitch}:${cell.y}`);
     const R = byScreen.get(`${cell.x + pitch}:${cell.y}`);
@@ -139,6 +287,11 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
         segs.push(`M5.6 ${y0}V${y1}`, `M34.4 ${y0}V${y1}`);
       }
       cell.rails = segs.join(' ');
+      const along = isLane(L) || isLane(R), across = isLane(U) || isLane(D);
+      if (!along || !across) {
+        cell.lane = across ? 'M7 0V40M33 0V40' : 'M0 7H40M0 33H40';
+        cell.ties = across ? 'M9 6H31M9 34H31' : 'M6 9V31M34 9V31';
+      }
     } else {
       const p: string[] = [];
       if (!isShelf(L) && !isShelf(U)) p.push('M1.2 1.2h3.4v3.4h-3.4Z');
@@ -146,9 +299,14 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
       if (!isShelf(L) && !isShelf(D)) p.push('M1.2 35.4h3.4v3.4h-3.4Z');
       if (!isShelf(R) && !isShelf(D)) p.push('M35.4 35.4h3.4v3.4h-3.4Z');
       if (p.length) cell.posts = p.join(' ');
+      // 货架沿“排”方向延伸：横版为左右，原始竖版为上下
+      const ends: string[] = [];
+      if (!isShelf(original ? U : L)) ends.push(original ? 'M1 0h38v2.4h-38Z' : 'M0 1h2.4v38h-2.4Z');
+      if (!isShelf(original ? D : R)) ends.push(original ? 'M1 37.6h38v2.4h-38Z' : 'M37.6 1h2.4v38h-2.4Z');
+      if (ends.length) cell.ends = ends.join('');
     }
   }
-  return { tier, original, width: (original ? bays : rows) * pitch, height: (original ? rows : bays) * pitch, cells, equipment };
+  return { tier, original, width, height, view, labels, cells, equipment, railTracks, railCars };
 }
 
 export interface KernelRouteStep {

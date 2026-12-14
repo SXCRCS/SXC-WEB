@@ -35,7 +35,8 @@
       <label
         nz-radio-button
         *ngFor="let item of layer?.items; let index = index"
-        [nzValue]="index">{{ levelLabel(item, index) }}</label>
+        [attr.title]="levelLabel(item, index)"
+        [nzValue]="index">{{ layer.items.length > 4 ? (index + 1) + 'F' : levelLabel(item, index) }}</label>
     </nz-radio-group>
 
     <div class="toolbar-right">
@@ -165,7 +166,7 @@
           <app-monitor-map-key />
         </div>
         <div class="dock-island dock-controls">
-          @if (layer?.items?.length > 1 && layer?.items?.length <= 4) {
+          @if (layer?.items?.length > 1) {
             <div class="spread-switch" role="group">
               <button type="button" [class.active]="spread" [attr.aria-pressed]="spread" (click)="setSpread(true)">{{ 'routes.device.monitor.floor.spread' | translate }}</button>
               <button type="button" [class.active]="!spread" [attr.aria-pressed]="!spread" (click)="setSpread(false)">{{ 'routes.device.monitor.floor.stack' | translate }}</button>

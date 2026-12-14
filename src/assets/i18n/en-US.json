@@ -506,6 +506,9 @@
         "jacking": {
           "name": "Jacking"
         },
+        "railCar": {
+          "name": "Single-Fork Rail Car"
+        },
         "elevator": {
           "name": "Elevator",
           "instructions": {
@@ -902,7 +905,13 @@
           "2f": "2nd layer",
           "3f": "3rd layer",
           "4f": "4th layer",
-          "5f": "5th layer"
+          "5f": "5th layer",
+          "6f": "6th layer",
+          "7f": "7th layer",
+          "8f": "8th layer",
+          "9f": "9th layer",
+          "10f": "10th layer",
+          "11f": "11th layer"
         },
         "states": {
           "locked": "Idle",
@@ -994,6 +1003,9 @@
           "routes": "Route display",
           "single": "Selected vehicle",
           "allRoutes": "All routes on floor",
+          "rich": "Detailed",
+          "richOn": "Switch to detailed drawing",
+          "richOff": "Switch to simple drawing",
           "trafficMissing": "The server does not support floor traffic yet",
           "block": {
             "key": "Arrow points to blocker",

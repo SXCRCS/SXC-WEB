@@ -5,7 +5,7 @@ import type { VisualEquipment } from './equipment-telemetry';
 import { EquipmentMotion } from './equipment-motion';
 import { MachineModels, TRANSFER_TOP } from './machine-model';
 import { loadScultaCar, ScultaCarParts } from './sculta-car';
-import { loadScultaConveyor, loadScultaLift, ScultaConveyorParts, ScultaLiftParts } from './sculta-machines';
+import { loadScultaConveyor, loadScultaForkRgv, loadScultaLift, loadScultaTransfer, ScultaConveyorParts, ScultaForkRgvParts, ScultaLiftParts } from './sculta-machines';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Easing, Tween } from '@tweenjs/tween.js';
 import { FloorCell, FloorMap, FloorRoute, buildFloor, carFont, cellId, pitch, vehicleDisplayState } from './floor-map';
@@ -240,6 +240,8 @@ export class MonitorPlan3D {
   private _goods: { mesh: InstancedMesh, loaded: Set<string> }[] = [];
   private _goodsDirty = new Set<number>();
   private _frame: Rect;
+  /** 各层底板：库区 + 本层设备，库外输送线只撑大它所在的楼层 */
+  private _plates: Rect[] = [];
   private _gap = 10;
   private _elevations: number[];
   private _compact = 10;
@@ -258,6 +260,8 @@ export class MonitorPlan3D {
   private _cars = new Map<string, CarShape>();
   private _scultaCars = new Map<string, Promise<ScultaCarParts>>();
   private _scultaConveyors = new Map<string, Promise<ScultaConveyorParts>>();
+  private _scultaTransfers = new Map<string, Promise<ScultaConveyorParts>>();
+  private _scultaForkRgvs = new Map<string, Promise<ScultaForkRgvParts>>();
   private _scultaLifts = new Map<string, Promise<ScultaLiftParts>>();
   private _obsoleteGeoms = new Set<BufferGeometry>();
   private _disposed = false;
@@ -295,7 +299,7 @@ export class MonitorPlan3D {
 
   /** 画面需要容纳的包围点 */
   public corners(gap = this._gap): Vector3[] {
-    const focus = this._units[this._shaft], f = focus ? this._rect(focus.item) : this._frame;
+    const focus = this._units[this._shaft], f = focus ? this._rect(focus.item) : this._plates[this._solo] ?? this._frame;
     const from = this._solo < 0 ? 0 : this._solo, to = this._solo < 0 ? this._floors.length - 1 : this._solo;
     const top = this._y(to, gap) + (this._has('elevator') ? .75 * this._step + 1 : 6);
     const list: Vector3[] = [];
@@ -309,10 +313,12 @@ export class MonitorPlan3D {
 
   /** 展开只改变展示比例；不再把整张图的纵深换算成无限增长的井道。 */
   public gapFor(open: boolean, elevation: number, aspect: number): number {
-    if (!open || this._floors.length < 2 || this._floors.length > 4) return this._compact;
-    const depth = this._wide ? this._frame.w : this._frame.d;
+    if (!open || this._floors.length < 2) return this._compact;
+    const [depth, length] = this._wide ? [this._frame.w, this._frame.d] : [this._frame.d, this._frame.w];
     const clearance = depth * Math.tan(elevation) + .95 * this._step;
-    const limit = Math.min(2.25 * this._step, this._compact * (aspect < 1 ? 2.25 : 2.1));
+    let limit = Math.min(2.25 * this._step, this._compact * (aspect < 1 ? 2.25 : 2.1));
+    // 楼层多时总高不超过画面，免得镜头退得太远；但至少拉开到原始层高的 1.5 倍
+    if (this._floors.length > 4) limit = Math.min(limit, Math.max(1.5 * this._compact, length / aspect / (this._floors.length - 1)));
     return Math.max(this._compact, Math.min(limit, clearance));
   }
 
@@ -360,21 +366,29 @@ export class MonitorPlan3D {
     if (count > 1) this._compact = (this._elevations[count - 1] - this._elevations[0]) / (count - 1);
     this._maps = Array.from({ length: count }, (_, i) => buildFloor(layout, i, () => null, true));
 
-    // 各层共用一个外框，上下对齐
+    // 各层共用库区外框，上下对齐；rack 只含货格和轨道，不含设备占用的格子
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     const grow = (x: number, z: number, w: number, d: number) => {
       x0 = Math.min(x0, x); x1 = Math.max(x1, x + w); z0 = Math.min(z0, z); z1 = Math.max(z1, z + d);
     };
-    for (const map of this._maps) {
+    const rack = { x0, x1, z0, z1 };
+    this._maps.forEach((map, i) => {
+      const covered = this._footprints(i);
       map?.cells.forEach(cell => {
-        const p = this._center(cell);
-        grow(p.x - this._cell / 2, p.z - this._cell / 2, this._cell, this._cell);
+        const { x, z } = this._center(cell), half = this._cell / 2;
+        grow(x - half, z - half, this._cell, this._cell);
+        if (covered.some(r => Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2)) return;
+        rack.x0 = Math.min(rack.x0, x - half); rack.x1 = Math.max(rack.x1, x + half);
+        rack.z0 = Math.min(rack.z0, z - half); rack.z1 = Math.max(rack.z1, z + half);
       });
-    }
+    });
     const bays = x1 - x0, rows = z1 - z0;
     this._wide = rows >= bays;
     for (const item of layout.device || []) {
-      if (item.type !== 'rgv') {
+      if (item.type === 'railCar' && item.rail) {
+        const r = this._railRect(item);
+        if (r) grow(r.x - r.w / 2, r.z - r.d / 2, r.w, r.d);
+      } else if (item.type !== 'rgv') {
         grow(item.pos.x, item.pos.y, item.size.x, item.size.y);
       }
     }
@@ -393,8 +407,20 @@ export class MonitorPlan3D {
     const pad = .5 * this._step, rule = 1.1 * this._step;
     const near = this._up.clone().multiplyScalar(-1), left = this._right.clone().multiplyScalar(-1);
     const ext = (axis: 'x' | 'z', sign: number) => pad + (near[axis] === sign || left[axis] === sign ? rule : 0);
-    x0 -= ext('x', -1); x1 += ext('x', 1); z0 -= ext('z', -1); z1 += ext('z', 1);
-    this._frame = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 };
+    const frame = (a0: number, a1: number, b0: number, b1: number): Rect => {
+      a0 -= ext('x', -1); a1 += ext('x', 1); b0 -= ext('z', -1); b1 += ext('z', 1);
+      return { x: (a0 + a1) / 2, z: (b0 + b1) / 2, w: a1 - a0, d: b1 - b0 };
+    };
+    this._frame = frame(x0, x1, z0, z1);
+    this._plates = Array.from({ length: count }, (_, i) => {
+      const own = (layout.device || [])
+        .filter((item: any) => item.type !== 'rgv' && (!item.layer || (item.layer & (1 << i)) !== 0))
+        .map((item: any) => item.type === 'railCar' && item.rail ? this._railRect(item) : this._rect(item))
+        .filter(Boolean);
+      const a0 = Math.min(rack.x0, ...own.map((r: Rect) => r.x - r.w / 2)), a1 = Math.max(rack.x1, ...own.map((r: Rect) => r.x + r.w / 2));
+      const b0 = Math.min(rack.z0, ...own.map((r: Rect) => r.z - r.d / 2)), b1 = Math.max(rack.z1, ...own.map((r: Rect) => r.z + r.d / 2));
+      return Number.isFinite(a0) ? frame(a0, a1, b0, b1) : this._frame;
+    });
 
     for (let i = 0; i < count; i++) {
       const floor = new Group();
@@ -405,8 +431,9 @@ export class MonitorPlan3D {
     for (const item of layout.device || []) {
       const id = String(item.id);
       const unit = item.type === 'rgv' ? this._buildCar(id, item) :
-        item.type === 'elevator' ? this._buildLift(id, item) :
-          item.type === 'conveyor' ? this._buildConveyor(id, item) : this._buildBlock(id, item);
+        item.type === 'railCar' ? this._buildForkRgv(id, item) :
+          item.type === 'elevator' ? this._buildLift(id, item) :
+            item.type === 'conveyor' ? this._buildConveyor(id, item) : this._buildBlock(id, item);
       if (unit) {
         this._units[id] = unit;
         if (unit.motion) this._machines.push(unit);
@@ -456,7 +483,7 @@ export class MonitorPlan3D {
   private _halo(w: number, d: number): MeshBasicMaterial {
     const [cw, ch] = this._right.x !== 0 ? [1.16 * w, d + .16 * w] : [d + .16 * w, 1.16 * w];
     const k = 10 / Math.max(cw, ch), m = .08 * w * k * 40;
-    return this._decal('halo', cw * k, ch * k, g => {
+    return this._decal(`halo${w}x${d}`, cw * k, ch * k, g => {
       g.shadowColor = this._theme.map['plate-rim'];
       g.shadowBlur = .75 * m * 1.6;
       g.globalAlpha = this._dark ? .55 : .38;
@@ -498,7 +525,7 @@ export class MonitorPlan3D {
   private _buildFloor(index: number, floor: Group): void {
     const c = this._theme.map, map = this._maps[index], solid = new Solid(this._light, this._dark ? .62 : .82);
     const up: Point = [this._up.x, this._up.z];
-    const f = this._frame, size = .92 * this._step;
+    const f = this._plates[index], size = .92 * this._step;
     // 半透明玻璃底板 + 发光描边 + 外侧柔光
     const line = rounded(f, 5, 5), inside = rounded({ ...f, w: f.w - 1.1, d: f.d - 1.1 }, 4.5, 5);
     const wells: Point[][] = (this._layout.device || [])
@@ -692,7 +719,7 @@ export class MonitorPlan3D {
       const at = new Vector3();
       const axis = isRow ? 'z' : 'x', other = isRow ? 'x' : 'z';
       at[axis] = mid;
-      const f = this._frame, half = other === 'x' ? f.w / 2 : f.d / 2;
+      const f = this._plates[index], half = other === 'x' ? f.w / 2 : f.d / 2;
       const side = alongRight ? -(this._up[other]) : -(this._right[other]);
       at[other] = f[other] + side * (half - .62 * this._step);
       const material = this._decal(`ruler${n}${alongRight}${isRow}`, alongRight ? n : 1, alongRight ? 1 : n, g => {
@@ -909,10 +936,12 @@ export class MonitorPlan3D {
     this._lod.add(group, [[bed, preview.middle, preview.far], [light, kit.indicator, kit.indicator],
       [stripes, null, null]], () => id === this.selected || unit.state === 'error');
     const scultaKey = `${w}x${d}`;
-    if (!this._scultaConveyors.has(scultaKey)) {
-      this._scultaConveyors.set(scultaKey, loadScultaConveyor(w, d, this._light, this._dark));
+    const isTransfer = item.model === 'transfer';
+    const cache = isTransfer ? this._scultaTransfers : this._scultaConveyors;
+    if (!cache.has(scultaKey)) {
+      cache.set(scultaKey, (isTransfer ? loadScultaTransfer : loadScultaConveyor)(w, d, this._light, this._dark));
     }
-    this._scultaConveyors.get(scultaKey).then(sculta => {
+    cache.get(scultaKey).then(sculta => {
       if (this._disposed) {
         sculta.bed.dispose();
         sculta.indicator.dispose();
@@ -923,6 +952,123 @@ export class MonitorPlan3D {
       bed.geometry = sculta.bed;
       light.geometry = sculta.indicator;
       unit.radius = sculta.radius;
+      unit.paint();
+      this._onAssetReady?.();
+    }).catch(() => { /* Keep procedural fallback if GLB is unavailable */ });
+    return unit;
+  }
+
+  /** 单叉有轨 RGV 的轨道包围矩形 */
+  private _railRect(item: any): Rect | null {
+    const from = Number(item.rail?.from), to = Number(item.rail?.to);
+    if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return null;
+    const alongX = String(item.pos?.d || 'x').replace('-', '') === 'x';
+    const sx = Number(item.size?.x) || this._cell, sy = Number(item.size?.y) || this._cell;
+    return alongX
+      ? { x: (from + to) / 2, z: Number(item.pos?.y ?? 0) + sy / 2, w: to - from, d: sy }
+      : { x: Number(item.pos?.x ?? 0) + sx / 2, z: (from + to) / 2, w: sx, d: to - from };
+  }
+
+  /** 单叉有轨 RGV：轨道仿照四向车双母轨用轻量几何直出，车体异步升级为 Sculta 单叉 RGV 模型 */
+  private _buildForkRgv(id: string, item: any): Unit {
+    const index = this._floors.findIndex((_, i) => (item.layer & (1 << i)) !== 0);
+    if (index < 0) return null;
+    const c = this._theme.map;
+    const railRect = this._railRect(item);
+    const axis = String(item.pos?.d || 'x');
+    const alongX = axis.replace('-', '') === 'x';
+    const sx = Number(item.size?.x) || this._cell, sy = Number(item.size?.y) || this._cell;
+    const across = (alongX ? sy : sx) - .3;
+    const carLen = Math.min(railRect ? (alongX ? railRect.w : railRect.d) : across * 1.35, Math.max((alongX ? sx : sy) * 1.55, across * 1.16));
+
+    // 1. 仿照四向车双轨风格的轻量地面双钢轨 + 枕木 + 两端琥珀止挡器（零额外 GLB）
+    if (railRect) {
+      const solid = new Solid(this._light, this._dark ? .62 : .82);
+      const len = alongX ? railRect.w : railRect.d;
+      const half = len / 2, gauge = across * .403;
+      const darkSteel = new Color(c['track-rim']).lerp(new Color(c['car-dark']), .68).getStyle();
+      const brightRail = new Color(c['track-rim']).lerp(new Color('#ffffff'), .52).getStyle();
+      const sleeperCol = new Color(c['car-dark']).lerp(new Color(c['track']), .22).getStyle();
+      const rect = (a: number, b: number, la: number, lb: number) =>
+        rounded({ x: alongX ? railRect.x + a : railRect.x + b, z: alongX ? railRect.z + b : railRect.z + a, w: alongX ? la : lb, d: alongX ? lb : la }, .08, 1);
+      // 轨床与等距枕木
+      for (let t = -half + 2.5; t <= half - 2.5; t += 5.5) {
+        solid.prism(rect(t, 0, .95, across * .92), PLATE_TOP, PLATE_TOP + .14, sleeperCol);
+      }
+      // 双钢轨（暗轨座 + 亮金属轨冠）
+      for (const s of [-1, 1]) {
+        solid.prism(rect(0, s * gauge, len - .6, .72), PLATE_TOP, PLATE_TOP + .24, darkSteel);
+        solid.prism(rect(0, s * gauge, len - .6, .42), PLATE_TOP + .24, PLATE_TOP + .38, brightRail);
+      }
+      // 左侧安全滑触线（琥珀色细轨）
+      solid.prism(rect(0, -across * .49, len - 2.4, .28), PLATE_TOP + .16, PLATE_TOP + .62, '#ffad1f');
+      // 两端液压防撞止挡器
+      for (const end of [-1, 1]) {
+        const at = end * (half - .55);
+        solid.prism(rect(at, 0, .6, across * .84), PLATE_TOP + .18, PLATE_TOP + .46, darkSteel);
+        for (const s of [-1, 1]) {
+          solid.prism(rect(at, s * gauge, .9, .9), PLATE_TOP, PLATE_TOP + .92, darkSteel);
+          solid.prism(rect(at, s * gauge, 1.0, 1.0), PLATE_TOP + .92, PLATE_TOP + 1.25, '#ffad1f');
+        }
+      }
+      this._floors[index].add(new Mesh(solid.build(), this._solid));
+    }
+
+    // 2. 轨上单叉 RGV 车体（立即可见于轨道上，异步替换为 Sculta 单叉套件）
+    const rect = this._rect(item);
+    const group = new Group();
+    group.position.set(rect.x, 0, rect.z);
+    const model = new Group();
+    model.rotation.y = (alongX ? Math.PI / 2 : 0) + (axis.startsWith('-') ? Math.PI : 0);
+    group.add(model);
+
+    const fallback = new Solid(this._light, this._dark ? .62 : .82);
+    fallback.prism(rounded({ x: 0, z: 0, w: across * .94, d: carLen * .96 }, .4, 2), PLATE_TOP + .38, PLATE_TOP + 1.35, c.conveyor);
+    fallback.prism(rounded({ x: 0, z: -carLen * .32, w: across * .84, d: carLen * .26 }, .3, 2), PLATE_TOP + 1.35, PLATE_TOP + 2.85, '#1b3150');
+    for (const fz of [-.10 * carLen, .26 * carLen]) {
+      fallback.prism(rounded({ x: 0, z: fz, w: across * 1.02, d: 1.1 }, .18, 1), TRANSFER_TOP - .32, TRANSFER_TOP, '#d7e7f7');
+    }
+    const body = new Mesh(fallback.build(), this._solid);
+    const led = new Mesh(new BufferGeometry(), this._hidden);
+    const load = this._machineLoad(across, carLen);
+    model.add(body, led, load);
+    this._floors[index].add(group);
+
+    const pin = document.createElement('span');
+    pin.className = 'plan-pin';
+    pin.textContent = id;
+    const unit: Unit = {
+      id, type: 'railCar', item, group, size: { w: alongX ? carLen : across, d: alongX ? across : carLen },
+      state: 'offline', floor: index, loaded: load, pin,
+      paint: () => {
+        const color = this._stateColor(unit.state);
+        led.visible = !['offline', 'disabled'].includes(unit.state);
+        if (led.visible) {
+          led.material = this._tint(unit.state === 'error' ? color : (this._dark ? '#18f5ff' : '#00c8f8'));
+        }
+        pin.style.setProperty('--pin', color);
+        const { r, g, b } = new Color(color);
+        pin.style.color = .3 * r + .59 * g + .11 * b > .7 ? c['car-dark'] : '#fff';
+      }
+    };
+    const tag = this._label(pin, group, new Vector3(0, TRANSFER_TOP + 4.4, 0), () => group.visible ? unit.floor : -2);
+    this._carsWithPins.push({ unit, label: tag });
+
+    const scultaKey = `${across}x${carLen}`;
+    if (!this._scultaForkRgvs.has(scultaKey)) {
+      this._scultaForkRgvs.set(scultaKey, loadScultaForkRgv(across, carLen, this._light, this._dark));
+    }
+    this._scultaForkRgvs.get(scultaKey).then(sculta => {
+      if (this._disposed) {
+        sculta.body.dispose();
+        sculta.indicator.dispose();
+        return;
+      }
+      this._obsoleteGeoms.add(body.geometry);
+      this._obsoleteGeoms.add(led.geometry);
+      body.geometry = sculta.body;
+      led.geometry = sculta.indicator;
+      load.position.y = sculta.top + .015;
       unit.paint();
       this._onAssetReady?.();
     }).catch(() => { /* Keep procedural fallback if GLB is unavailable */ });
@@ -1119,10 +1265,32 @@ export class MonitorPlan3D {
         floor >= 1 && floor <= this._floors.length && (unit.item.layer & (1 << (floor - 1))) ? floor - 1 : null;
       unit.arrange();
     }
-    if (unit.type === 'rgv') this._moveCar(unit, change.raw, tween);
+    if (unit.type === 'rgv' || unit.type === 'railCar') this._moveCar(unit, change.raw, tween);
   }
 
   private _moveCar(unit: Unit, raw: any, tween: boolean): void {
+    // 有轨单叉 RGV：保持在其所属楼层轨道上，仅沿轨道轴滑动并裁剪到轨道起止区间
+    if (unit.item?.rail) {
+      const alongX = String(unit.item.pos?.d || 'x').replace('-', '') === 'x';
+      const idx = Number(alongX ? raw?.Bay : raw?.Row);
+      if (!Number.isFinite(idx) || idx < 1) return;
+      const { pos, size, rail } = unit.item;
+      const k = Number(pos?.k ?? this._step), b = Number(pos?.b ?? -this._step);
+      const sx = size?.x ?? this._cell, sy = size?.y ?? this._cell;
+      const half = (alongX ? unit.size.w : unit.size.d) / 2;
+      const target = Math.max(rail.from + half, Math.min(rail.to - half, k * (idx + 1) + b + (alongX ? sx : sy) / 2));
+      const x = alongX ? target : unit.group.position.x;
+      const z = alongX ? unit.group.position.z : target;
+      if (unit.x === x && unit.z === z) return;
+      unit.x = x;
+      unit.z = z;
+      this._moves.get(unit.id)?.stop();
+      if (!tween) { unit.group.position.set(x, 0, z); return; }
+      const from = unit.group.position;
+      this._moves.set(unit.id, new Tween({ x: from.x, z: from.z }).to({ x, z }, 320).easing(Easing.Quadratic.Out)
+        .onUpdate(p => unit.group.position.set(p.x, 0, p.z)).start());
+      return;
+    }
     const tier = Number(raw?.Tier), bay = Number(raw?.Bay), row = Number(raw?.Row);
     if (![tier, bay, row].every(n => Number.isFinite(n) && n >= 1) || !this._floors[tier - 1]) return;
     const { pos, size } = unit.item;
@@ -1265,9 +1433,9 @@ export class MonitorPlan3D {
     }
   }
 
-  /** 叠放时下层车辆被遮住，车牌带上楼层号，避免误认成顶层的车 */
+  /** 叠放时下层车辆被遮住，楼层多时展开了也难数清，车牌都带上楼层号，避免认错层 */
   private _syncPins(): void {
-    const stacked = this._gap < 1.5 * this._step;
+    const stacked = this._gap < 1.5 * this._step || this._floors.length > 4;
     for (const id in this._units) {
       const { pin, floor } = this._units[id];
       if (pin) {
@@ -1437,9 +1605,9 @@ export class MonitorPlan3D {
 
   /** 射线与最近楼层底板的交点，滚轮缩放以它为中心 */
   public hover(raycaster: Raycaster): Vector3 | null {
-    const f = this._frame;
     let best: Vector3 = null, near = Infinity;
     this._floors.forEach((floor, i) => {
+      const f = this._plates[i];
       const point = floor.visible && raycaster.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -this._y(i)), new Vector3());
       if (!point || Math.abs(point.x - f.x) > f.w / 2 || Math.abs(point.z - f.z) > f.d / 2) return;
       const distance = point.distanceTo(raycaster.ray.origin);
@@ -1465,7 +1633,7 @@ export class MonitorPlan3D {
       if (!this._floors[i].visible || !this._maps[i]) continue;
       const point = (raycaster.ray as Ray).intersectPlane(new Plane(new Vector3(0, 1, 0), -this._y(i)), new Vector3());
       if (!point) continue;
-      const f = this._frame, distance = point.distanceTo(raycaster.ray.origin);
+      const f = this._plates[i], distance = point.distanceTo(raycaster.ray.origin);
       if (Math.abs(point.x - f.x) > f.w / 2 || Math.abs(point.z - f.z) > f.d / 2 || distance > near) continue;
       near = distance;
       const id = cellId(i + 1, Math.floor(point.x / this._step), Math.floor(point.z / this._step));

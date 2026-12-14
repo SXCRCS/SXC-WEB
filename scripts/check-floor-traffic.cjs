@@ -5,6 +5,8 @@ const vm = require('node:vm');
 const ts = require('typescript');
 
 const sourceDirectory = path.join(__dirname, '..', 'src', 'app', 'routes', 'device', 'monitor');
+// 组件会读取本地保存的货架画法，Node 中没有 localStorage
+globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 const angular = {
   ChangeDetectionStrategy: { OnPush: 'OnPush' },
   Component: () => () => {},
@@ -301,12 +303,38 @@ async function checkPolling() {
   assert.equal(scheduled.size, 0);
 }
 
+async function checkConveyorArrows() {
+  const { component } = scenario();
+  const lengths = [40, 61.82, 69.09, 80, 120];
+  for (const len of lengths) {
+    const spec = component.conveyorArrows(len);
+    assert.ok(spec.railSpan > 0 && spec.railSpan < len - 12, `长度 ${len} 的导流线长度 ${spec.railSpan} 应小于滚筒床宽`);
+    assert.ok(spec.positions.length >= 3, `长度 ${len} 至少应有 3 个箭头`);
+    for (let i = 0; i < spec.positions.length; i++) {
+      const mirror = spec.positions[spec.positions.length - 1 - i];
+      assert.ok(Math.abs(spec.positions[i] + mirror) < 1e-6, `长度 ${len} 箭头坐标应中心对称`);
+    }
+    if (len < 74) {
+      assert.equal(spec.loadedEnds, null, `短线 ${len} 载货时不额外绘制端头箭头`);
+    } else {
+      assert.equal(spec.loadedEnds.length, 2, `长线 ${len} 载货时应在两端保留箭头`);
+      assert.ok(Math.abs(spec.loadedEnds[0] + spec.loadedEnds[1]) < 1e-6, `长线 ${len} 端头箭头应中心对称`);
+      const offset = Math.abs(spec.loadedEnds[1]);
+      assert.ok(offset - 4.1 > 13, `长线 ${len} 端头箭头不得与居中 26px 货箱重叠`);
+      assert.ok(offset + 4.1 < len / 2 - 6, `长线 ${len} 端头箭头不得超出滚筒床`);
+    }
+    assert.equal(component.conveyorArrows(len), spec, `同长度 ${len} 应复用缓存引用以免重建 DOM 重置动画`);
+  }
+  component.ngOnDestroy();
+}
+
 async function main() {
   for (const [name, check] of [
     ['全层和单车模式、同层选车、目标占用与旋转', checkModesAndRotation],
     ['切层、关闭和销毁时的旧响应', checkStaleResponses],
     ['路径跨层时保持断开', checkCrossLayer],
-    ['空响应、错误与定时刷新', checkPolling]
+    ['空响应、错误与定时刷新', checkPolling],
+    ['输送线动态箭头尺寸与缓存约束', checkConveyorArrows]
   ]) {
     await check();
     console.log(`通过 ${name}`);

@@ -20,7 +20,7 @@ import { ToastService } from '@app/core/services/toast.service';
 import { MonitorCanvas, MonitorCanvasTheme } from './monitor.canvas';
 import { monitorRead, readIssue, requireItems } from './monitor-read';
 import { mapTokens, MapColors } from './monitor.plan3d';
-import { buildFloor, FloorMap, FloorVehicle, cellId, kernelRoute, vehicleDisplayState } from './floor-map';
+import { buildFloor, FloorMap, FloorVehicle, cellId, kernelRoute, railCarPosition, vehicleDisplayState } from './floor-map';
 import { FloorComponent } from './floor.component';
 import { GalaxisFeedback } from './galaxis-feedback';
 import { WarehouseCapacity } from './capacity';
@@ -726,7 +726,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
           instruction: item.instruction,
           enabled: item.enabled !== undefined ? item.enabled : true
         };
-        if (String(item.type).toLowerCase() === 'rgv') this._vehicles[item.id] = data[item.id];
+        if (String(item.type).toLowerCase() === 'rgv' && this._visual.deviceInfo(item.id)?.type !== 'railCar') this._vehicles[item.id] = data[item.id];
       }
       this._visual.refresh(data, false);
 
@@ -771,6 +771,18 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   private updateFloorVehicles(selectFirst = false): void {
     if (!this.floor) return;
     const map = this.floor;
+    // 单叉轨道车（type: railCar）独立于四向车列表，仅按其自身设备状态同步沿轨位置
+    for (const rcar of map.railCars) {
+      const coord = this._vehicleCoordinate(rcar.data?.data?.raw);
+      if (coord) {
+        const idx = rcar.axis === 'x' ? coord.bay : coord.row;
+        if (idx > 0) {
+          const p = railCarPosition(rcar, idx * rcar.step);
+          rcar.x = p.x;
+          rcar.y = p.y;
+        }
+      }
+    }
     this.floorFleet = [];
     this.floorVehicles = Object.keys(this._vehicles).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).flatMap(id => {
       const { raw, loaded } = this._vehicles[id] || {};
@@ -831,7 +843,8 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
 
   public inspectFloor(id: string): void {
     const vehicle = this.floorFleet.find(v => v.id === id);
-    const info = vehicle ? this.vehicleDetail(id) : this.floor?.equipment.find(u => u.id === id)?.data;
+    const info = vehicle ? this.vehicleDetail(id) :
+      (this.floor?.railCars.find(u => u.id === id)?.data ?? this.floor?.equipment.find(u => u.id === id)?.data);
     if (info) this.detail(info);
   }
 
@@ -843,7 +856,8 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     if (index !== this._layer.selected) {
       this.floor = index < 0 ? null : buildFloor(this._visual.layout, index, id => this._visual.deviceInfo(id), this.original);
       if (this.floor) {
-        if (this._device?.type !== 'rgv' && !this.floor.equipment.some(u => u.id === this._device?.id)) this._device = null;
+        if (this._device?.type !== 'rgv' && !this.floor.equipment.some(u => u.id === this._device?.id) &&
+            !this.floor.railCars.some(u => u.id === this._device?.id)) this._device = null;
         this.updateFloorVehicles(true);
       }
       this._visual.visible(this._layer.selected = index);
@@ -864,10 +878,11 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       const unit = this._visual.deviceInfo(keyword);
       const tier = Number(this._vehicles[keyword]?.raw?.Tier);
       const target = unit?.type === 'rgv' ? tier - 1 :
-        this.floor.equipment.some(u => u.id === keyword) ? this._layer.selected :
+        this.floor.equipment.some(u => u.id === keyword) || this.floor.railCars.some(u => u.id === keyword) ? this._layer.selected :
         this._layer.items.findIndex((_, i) => !!(unit?.layer & (1 << i)));
       if (Number.isInteger(target) && target >= 0 && target < this._layer.items.length) this.layerChanged(target);
-      if (this.floorFleet.some(v => v.id === keyword) || this.floor?.equipment.some(u => u.id === keyword)) {
+      if (this.floorFleet.some(v => v.id === keyword) || this.floor?.equipment.some(u => u.id === keyword) ||
+          this.floor?.railCars.some(u => u.id === keyword)) {
         this.floorView?.reset();
         this.inspectFloor(keyword);
         return;
@@ -889,7 +904,8 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       this.vehicleTaskLoading = false;
       return;
     }
-    const logicType = e.logicType ??= this._devices[e.id]?.type && this._devices[e.id].type.replace(this._devices[e.id].type[0], this._devices[e.id].type[0].toLowerCase()) || e.type;
+    const logicType = e.type === 'railCar' ? (e.logicType = 'railCar') :
+      (e.logicType ??= this._devices[e.id]?.type && this._devices[e.id].type.replace(this._devices[e.id].type[0], this._devices[e.id].type[0].toLowerCase()) || e.type);
     // yzc - 货格（bin）不触发右侧详情卡片；仅在非选点模式且有权限时打开改货位弹窗
     if (logicType === 'bin') {
       if (!this._pickMode && this.canChangeCell) {
@@ -1275,7 +1291,8 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
         data[key].error = data[key].raw.ErrorList.split(';');
       }
 
-      if (this._devices[key]?.type?.toLowerCase() === 'rgv' || this._visual.deviceInfo(key)?.type === 'rgv') {
+      if ((this._devices[key]?.type?.toLowerCase() === 'rgv' || this._visual.deviceInfo(key)?.type === 'rgv') &&
+          this._visual.deviceInfo(key)?.type !== 'railCar') {
         // yzc - 推送里没有 enabled 等字段，首次推送要在已有车辆数据上合并，否则 enabled 丢失、详情面板按钮全部隐藏
         this._rgvLive[key] = this._mergeDeviceData(this._rgvLive[key] ?? this._vehicles[key], data[key]);
         this._vehicles[key] = this._rgvLive[key];

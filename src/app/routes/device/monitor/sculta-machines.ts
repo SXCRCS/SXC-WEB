@@ -17,7 +17,15 @@ export interface ScultaLiftParts {
   station: (layer: number, includePlc: boolean) => BufferGeometry;
 }
 
+export interface ScultaForkRgvParts {
+  body: BufferGeometry;
+  indicator: BufferGeometry;
+  top: number;
+}
+
 const CONVEYOR_URL = 'assets/models/conveyor-line.glb';
+const TRANSFER_URL = 'assets/models/pop-up-transfer.glb';
+const FORK_RGV_URL = 'assets/models/rgv-single-fork-kit.glb';
 const LIFTER_URL = 'assets/models/vertical-lifter-kit.glb';
 const FLOOR_Y = -1.30;
 const SCULTA_TRANSFER_Y = 0.850;
@@ -211,6 +219,83 @@ export async function loadScultaConveyor(
     bed: bed.build(),
     indicator: indicator.build(),
     radius: 0.038 * sy
+  };
+}
+
+/**
+ * Loads the Sculta embedded pop-up chain transfer GLB (1.42m W x 1.54m L, roller crown top Z = 0.850m)
+ * mapped cleanly to Plan3D local equipment coordinates (feet at Y = -1.30, roller crown at TRANSFER_TOP = 1.12).
+ */
+export async function loadScultaTransfer(
+  w: number,
+  d: number,
+  light: Vector3,
+  dark: boolean
+): Promise<ScultaConveyorParts> {
+  const root = await loadGlbRoot(TRANSFER_URL);
+  const sx = w / 1.42;
+  const sz = d / 1.54;
+  const sy = SY_MACHINE;
+
+  const fit = new Matrix4()
+    .makeTranslation(0, FLOOR_Y, 0)
+    .multiply(new Matrix4().makeScale(sx, sy, sz))
+    .multiply(new Matrix4().makeRotationY(Math.PI));
+
+  const lightDir = new Vector3(light.x, 1.35, light.z).normalize();
+  const bed = new BakedBatch();
+  const indicator = new BakedBatch();
+
+  appendSubtree(root, fit, lightDir, dark, (_mesh, matName) => {
+    if (matName === 'led_cyan') {
+      return { batch: indicator, overrideWhite: true };
+    }
+    return { batch: bed };
+  });
+
+  return {
+    bed: bed.build(),
+    indicator: indicator.build(),
+    radius: 0.038 * sy
+  };
+}
+
+/**
+ * Loads the Sculta modular single-fork RGV kit (skipping kit_track_* because the rail track is drawn
+ * procedurally like shuttle tracks), mapping wheels onto rail top and fork deck to TRANSFER_TOP = 1.12.
+ */
+export async function loadScultaForkRgv(
+  w: number,
+  d: number,
+  light: Vector3,
+  dark: boolean
+): Promise<ScultaForkRgvParts> {
+  const root = await loadGlbRoot(FORK_RGV_URL);
+  const sx = w / 1.44;
+  const sz = d / 2.04;
+  const sy = SY_MACHINE;
+  const lightDir = new Vector3(light.x, 1.35, light.z).normalize();
+
+  // Center vehicle along Y (kit spans Y in [-0.96, +1.16], center +0.10 -> shift -0.10 before Y-up mapping).
+  const fit = new Matrix4()
+    .makeTranslation(0, FLOOR_Y, 0)
+    .multiply(new Matrix4().makeScale(sx, sy, sz))
+    .multiply(new Matrix4().makeRotationY(Math.PI))
+    .multiply(new Matrix4().makeTranslation(0, 0, 0.10));
+
+  const body = new BakedBatch();
+  const indicator = new BakedBatch();
+  const findGroup = (name: string): Object3D | undefined => root.getObjectByName(name);
+
+  for (const name of ['kit_chassis', 'kit_lift', 'kit_fork_mid', 'kit_fork_top']) {
+    appendSubtree(findGroup(name), fit, lightDir, dark, () => ({ batch: body }));
+  }
+  appendSubtree(findGroup('kit_led'), fit, lightDir, dark, () => ({ batch: indicator, overrideWhite: true }));
+
+  return {
+    body: body.build(),
+    indicator: indicator.build(),
+    top: TRANSFER_TOP
   };
 }
 

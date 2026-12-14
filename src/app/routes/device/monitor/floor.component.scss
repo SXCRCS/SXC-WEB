@@ -107,6 +107,197 @@
   pointer-events: none;
 }
 .node { fill: var(--map-node); }
+// 简洁画法（默认）：底板连片、横梁贯通，只保留一个方向的线条。颜色全部由 --map-* 推导，三套主题通用
+.surface.simple {
+  --slab: color-mix(in srgb, var(--map-shelf) 80%, var(--map-plate));
+  --aisle: color-mix(in srgb, var(--map-track) 80%, var(--map-plate));
+  background: none;
+  .slab { fill: var(--slab); }
+  .slab.aisle { fill: var(--aisle); }
+  .cell .base {
+    fill: color-mix(in srgb, var(--map-shelf) 22%, var(--map-plate));
+    stroke: color-mix(in srgb, var(--map-shelf-rim) 50%, var(--map-shelf));
+    stroke-width: .8;
+  }
+  .cell .base.aisle { fill: transparent; stroke: none; }
+  // 与详尽画法同一套悬停、起点描边
+  .cell:hover .base { stroke: var(--path); stroke-width: 2; }
+  .cell.origin .base { stroke: var(--path); stroke-width: 3; }
+  .rail-casing { stroke: color-mix(in srgb, var(--map-track-rim) 65%, var(--map-shelf-rim)); stroke-width: 2.6; }
+  .rail-crown { stroke: color-mix(in srgb, var(--map-track) 45%, var(--map-plate)); stroke-width: 1.1; }
+  .node-ring { stroke-width: .9; opacity: .4; }
+  .node { opacity: .6; }
+  .hub { opacity: .9; }
+  .car .glow { opacity: .24; }
+  .car.selected .ring, .unit.selected .unit-border { stroke-width: 2.6; stroke-linecap: round; }
+  // 工业风：只留小圆角
+  .goods { rx: 1.6px; stroke-width: 1; }
+  .cell .base, .charger, .charger-inner, .unit-border { rx: 1.6px; }
+  .beacon { rx: 3px; }
+  .glow, .pulse { rx: 5px; }
+  .cell-code:not(.on-goods) { fill: color-mix(in srgb, var(--canvas-axis) 82%, var(--slab)); }
+  .overview .shelves { fill: color-mix(in srgb, var(--map-shelf) 35%, var(--map-plate)); stroke: var(--slab); stroke-width: 4.4; }
+  .overview .rails { fill: var(--aisle); stroke: var(--aisle); stroke-width: 4.4; }
+}
+// 简洁画法的提升机、输送线：--tone 为设备本色（压暗成钢材色），--edge 为状态色，只用在边缘一圈
+.device-hull { fill: color-mix(in srgb, var(--tone) 42%, var(--map-car-edge)); stroke: var(--map-car-dark); stroke-opacity: .55; stroke-width: .8; }
+.edge, .edge-glow, .edge-gloss, .edge-flow { fill: none; stroke-linejoin: round; pointer-events: none; }
+.edge { stroke: var(--edge); stroke-width: 3.2; }
+.edge-gloss { stroke: #fff; stroke-width: .6; opacity: .45; }
+.edge-glow { stroke: var(--edge); stroke-width: 7; opacity: 0; }
+.edge-flow { stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 7 43; animation: edge-flow 2.4s linear infinite; }
+.device.running .edge-glow { opacity: .26; }
+.device.error .edge-glow { opacity: .4; }
+.device.alarm .edge, .device.alarm .edge-glow { animation: edge-alarm 1s ease-in-out infinite alternate; }
+// 用去色压暗而不是半透明，免得底下的格码透出来
+.device:not(.rich-device).offline, .device:not(.rich-device).disabled { filter: grayscale(.9) contrast(.6) brightness(1.22); }
+.device.disabled .edge { stroke: #fff; stroke-dasharray: 4 3; }
+@keyframes edge-flow { from { stroke-dashoffset: 50; } to { stroke-dashoffset: 0; } }
+@keyframes edge-alarm { to { opacity: .25; } }
+.device-bed { fill: color-mix(in srgb, var(--tone) 30%, #3a4654); }
+.device-arrow { fill: none; stroke: #eaf3fc; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+// 输送线状态动态箭头：无黑底，直接悬浮在滚筒床上，浅色配白描边光环，深色配深海蓝光环与荧光色
+.device {
+  --arrow-halo: rgba(255, 255, 255, .94);
+  --transfer-hub: rgba(246, 250, 255, .92);
+  --arrow: color-mix(in srgb, var(--state-offline) 88%, #59697b);
+  &.idle { --arrow: var(--state-idle); }
+  &.running { --arrow: color-mix(in srgb, var(--state-running) 88%, #00a846); }
+  &.hand { --arrow: var(--state-hand); }
+  &.finished { --arrow: var(--state-finished); }
+  &.charging { --arrow: var(--state-charging); }
+  &.error { --arrow: var(--state-error); }
+  &.disabled { --arrow: #7b8b9e; }
+}
+.conveyor-arrow-unit { pointer-events: none; }
+.transfer-hub {
+  fill: var(--transfer-hub);
+  stroke: color-mix(in srgb, var(--arrow) 52%, #b7cce2);
+  stroke-width: .95;
+  transition: stroke .22s ease, fill .22s ease;
+}
+.arrow-rail { fill: none; stroke: var(--arrow); stroke-width: 1.1; stroke-linecap: round; opacity: .22; transition: stroke .22s ease, opacity .22s ease; }
+.chev, .transfer-core {
+  fill: var(--arrow);
+  stroke: var(--arrow-halo);
+  stroke-width: 2.1;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 .5px .9px color-mix(in srgb, var(--arrow) 28%, transparent));
+  transition: fill .22s ease, stroke .22s ease, opacity .22s ease;
+}
+.arrow-slash { fill: none; stroke: var(--arrow); stroke-width: 1.4; stroke-linecap: round; opacity: .85; }
+.rich-rail-led { stroke: var(--arrow); stroke-width: 1.4; stroke-linecap: round; opacity: .88; transition: stroke .22s ease, opacity .22s ease; }
+.far-arrow-line { stroke: var(--arrow); stroke-width: 2; stroke-linecap: round; opacity: .82; }
+
+.device.idle {
+  .chev { opacity: calc(.48 + .50 * (var(--i, 0) + 1) / var(--n, 3)); }
+  .transfer-core { opacity: .9; }
+}
+.device.running {
+  .chev:not(.chev-cross) {
+    animation: conveyor-wave 1.15s cubic-bezier(.4, 0, .2, 1) infinite;
+    animation-delay: calc(var(--i, 0) * .16s);
+    filter: drop-shadow(0 0 1.8px var(--arrow));
+  }
+  .chev-cross {
+    animation: conveyor-cross-wave 1.15s cubic-bezier(.4, 0, .2, 1) infinite;
+    animation-delay: calc(var(--i, 0) * .16s);
+    filter: drop-shadow(0 0 1.6px var(--arrow));
+  }
+  .transfer-core { animation: conveyor-cross-wave 1.15s ease-in-out infinite; }
+  .arrow-rail {
+    opacity: .62;
+    stroke-dasharray: 3 2;
+    animation: conveyor-rail-flow .85s linear infinite;
+  }
+  .rich-rail-led {
+    opacity: 1;
+    stroke-dasharray: 6 4;
+    animation: conveyor-rail-flow .75s linear infinite;
+    filter: drop-shadow(0 0 1.5px var(--arrow));
+  }
+  .far-arrow-line {
+    opacity: .95;
+    stroke-dasharray: 3 2;
+    animation: conveyor-rail-flow .85s linear infinite;
+  }
+}
+.device.hand {
+  .chev, .transfer-core { animation: conveyor-hand-pulse 2.2s ease-in-out infinite; }
+}
+.device.finished {
+  .chev, .transfer-core { opacity: .96; }
+  .transfer-hub { stroke: color-mix(in srgb, var(--arrow) 68%, #b7cce2); }
+}
+.device.error:not(.alarm) {
+  .chev, .transfer-core { opacity: .92; }
+}
+.device.alarm {
+  .chev, .transfer-core {
+    animation: conveyor-alarm-flash .78s ease-in-out infinite alternate;
+    filter: drop-shadow(0 0 2.2px var(--arrow));
+  }
+  .transfer-hub { stroke: var(--arrow); stroke-width: 1.25; }
+  .rich-rail-led, .far-arrow-line { animation: conveyor-alarm-flash .78s ease-in-out infinite alternate; }
+}
+.device.offline {
+  .chev, .transfer-core { opacity: .48; }
+  .arrow-rail { opacity: .12; }
+  .rich-rail-led, .far-arrow-line { opacity: .35; }
+}
+.device.disabled {
+  .chev, .transfer-core {
+    fill: var(--transfer-hub);
+    stroke: var(--arrow);
+    stroke-width: 1.15;
+    stroke-dasharray: 2.4 1.3;
+    paint-order: fill stroke;
+    opacity: .82;
+  }
+  .transfer-hub { stroke-dasharray: 2.5 1.8; }
+  .arrow-rail { opacity: .12; }
+  .rich-rail-led, .far-arrow-line { opacity: .38; stroke-dasharray: 3 3; }
+}
+@keyframes conveyor-wave {
+  0%, 100% { opacity: .26; transform: translateX(-1px) scale(.92); }
+  38% { opacity: 1; transform: translateX(1.1px) scale(1.06); }
+  70% { opacity: .52; transform: translateX(.3px) scale(.97); }
+}
+@keyframes conveyor-cross-wave {
+  0%, 100% { opacity: .32; transform: scale(.92); }
+  42% { opacity: 1; transform: scale(1.08); }
+}
+@keyframes conveyor-rail-flow {
+  from { stroke-dashoffset: 10; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes conveyor-hand-pulse {
+  0%, 100% { opacity: .42; }
+  50% { opacity: 1; }
+}
+@keyframes conveyor-alarm-flash {
+  from { opacity: 1; }
+  to { opacity: .25; }
+}
+.device-seam { fill: none; stroke: #fff; stroke-width: .6; opacity: .28; }
+.device-bolts { fill: none; stroke: #eef3f8; stroke-width: 1.4; stroke-linecap: round; opacity: .85; }
+.hull { fill: color-mix(in srgb, currentColor 88%, var(--map-car-edge)); stroke: color-mix(in srgb, currentColor 62%, var(--map-car-dark)); stroke-width: .8; }
+.lamp { fill: none; stroke: color-mix(in srgb, currentColor 78%, #fff); stroke-width: 1.4; stroke-linecap: round; }
+.lane-ties, .shelf-slats, .shelf-beams { fill: none; pointer-events: none; }
+.lane-ties { stroke: color-mix(in srgb, var(--map-track-rim) 22%, var(--map-track)); stroke-width: 2; }
+.turntable {
+  fill: color-mix(in srgb, var(--map-track) 48%, var(--map-plate));
+  stroke: color-mix(in srgb, var(--map-track-rim) 75%, var(--map-track));
+  stroke-width: 1.1;
+  pointer-events: none;
+}
+.shelf-slats { stroke: var(--map-shelf); stroke-width: 1.8; }
+.shelf-beams { stroke: color-mix(in srgb, var(--map-shelf-rim) 85%, var(--map-shelf)); stroke-width: 1.5; }
+.shelf-ends { fill: color-mix(in srgb, var(--map-shelf-rim) 85%, var(--map-car-dark)); pointer-events: none; }
 .charger { fill: var(--map-charger); }
 .charger-inner {
   fill: none;
@@ -138,6 +329,214 @@
 .cell-cargo-key { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .unit-border, .ring { fill: none; }
 .car, .unit { cursor: pointer; }
+// 嵌入式顶升移栽机链条轨（简洁与详尽共用，细腻金属质感、不遮盖外框装甲）
+.transfer-chain-bar {
+  fill: #2f4054;
+  stroke: #d7e3ef;
+  stroke-width: .5;
+  &.rich {
+    fill: #1b314e;
+    stroke: #bfd5ec;
+    stroke-width: .55;
+  }
+}
+.transfer-chain-link {
+  stroke: #e9b958;
+  stroke-width: .9;
+  stroke-dasharray: 1.5 1.7;
+  stroke-linecap: round;
+  opacity: .9;
+  &.rich {
+    stroke: #f3c462;
+    stroke-width: 1;
+    stroke-dasharray: 1.6 1.5;
+  }
+}
+.transfer-sprocket { fill: #f3a622; }
+
+// 单叉轨道车地面精工双轨（去色块边框，呈现工业 CAD 三层拉丝工字钢轨与紧固枕木）
+.rgv-track {
+  pointer-events: none;
+  .rgv-corridor {
+    fill: color-mix(in srgb, var(--map-track) 22%, transparent);
+    stroke: color-mix(in srgb, var(--map-track-rim) 36%, transparent);
+    stroke-width: .65;
+  }
+  .rgv-channel {
+    fill: color-mix(in srgb, var(--map-track) 44%, var(--map-plate));
+    stroke: color-mix(in srgb, var(--map-track-rim) 38%, transparent);
+    stroke-width: .55;
+  }
+  .rgv-guide {
+    stroke: color-mix(in srgb, var(--map-track-rim) 68%, var(--map-car-dark));
+    stroke-width: .85;
+    stroke-dasharray: 5 5;
+    opacity: .34;
+  }
+  .rgv-sleepers {
+    fill: none;
+    stroke: color-mix(in srgb, var(--map-track-rim) 52%, var(--map-car-dark));
+    stroke-width: 2.3;
+    stroke-linecap: butt;
+    opacity: .42;
+  }
+  .rgv-clips {
+    fill: none;
+    stroke: color-mix(in srgb, var(--map-car-dark) 56%, var(--map-track-rim));
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    opacity: .56;
+  }
+  .rgv-busbar-base {
+    stroke: color-mix(in srgb, var(--map-car-dark) 62%, var(--map-track-rim));
+    stroke-width: 2.1;
+    stroke-linecap: round;
+    opacity: .45;
+  }
+  .rgv-busbar-core {
+    stroke: #f4a922;
+    stroke-width: .85;
+    stroke-linecap: round;
+    opacity: .88;
+  }
+  .rgv-rail-flange {
+    fill: none;
+    stroke: color-mix(in srgb, var(--map-car-dark) 68%, var(--map-track-rim));
+    stroke-width: 5.0;
+    stroke-linecap: butt;
+  }
+  .rgv-rail-web {
+    fill: none;
+    stroke: color-mix(in srgb, var(--map-track-rim) 64%, #7e9ec2);
+    stroke-width: 2.8;
+    stroke-linecap: butt;
+  }
+  .rgv-rail-crown {
+    fill: none;
+    stroke: #f2f7fd;
+    stroke-width: 1.15;
+    stroke-linecap: butt;
+    opacity: .92;
+  }
+  .rgv-stop-beam {
+    fill: #1b3150;
+    stroke: #8bb0d8;
+    stroke-width: .6;
+  }
+  .rgv-stop-pad { fill: #ffad1f; stroke: #102238; stroke-width: .45; }
+  .rgv-stop-piston { stroke: #334a66; stroke-width: 1.8; stroke-linecap: round; }
+  .rgv-track-stop {
+    fill: none;
+    stroke: color-mix(in srgb, var(--map-car-dark) 58%, var(--map-track-rim));
+    stroke-width: 3.2;
+    stroke-linecap: round;
+  }
+  .rgv-track-stop-tip {
+    fill: none;
+    stroke: color-mix(in srgb, var(--map-car-dark) 48%, var(--map-track-rim));
+    stroke-width: 2.6;
+    stroke-linecap: round;
+  }
+}
+.surface.simple .rgv-track {
+  .rgv-corridor {
+    fill: color-mix(in srgb, var(--aisle) 38%, transparent);
+    stroke: color-mix(in srgb, var(--map-track-rim) 28%, transparent);
+  }
+  .rgv-channel {
+    fill: color-mix(in srgb, var(--aisle) 82%, var(--map-plate));
+    stroke: none;
+  }
+  .rgv-sleepers {
+    stroke: color-mix(in srgb, var(--map-track-rim) 44%, var(--map-shelf-rim));
+    stroke-width: 2.0;
+    opacity: .5;
+  }
+  .rgv-clips { opacity: .4; }
+  .rgv-rail-flange {
+    stroke: color-mix(in srgb, var(--map-track-rim) 72%, #50667f);
+    stroke-width: 4.1;
+  }
+  .rgv-rail-web {
+    stroke: color-mix(in srgb, var(--map-track-rim) 36%, #b2c5d8);
+    stroke-width: 2.2;
+  }
+  .rgv-rail-crown {
+    stroke: color-mix(in srgb, #ffffff 85%, var(--map-plate));
+    stroke-width: .95;
+  }
+}
+.rail-car {
+  transition: transform .32s ease-out;
+  .rcar-wheels-simple rect {
+    fill: #3e4d5e;
+    stroke: #9fb0c2;
+    stroke-width: .5;
+  }
+  .rcar-wheels-rich rect {
+    fill: #1b3150;
+    stroke: #c4daf0;
+    stroke-width: .65;
+  }
+  .rcar-deck-simple {
+    fill: color-mix(in srgb, var(--map-conveyor) 16%, #d5e0ec);
+    stroke: color-mix(in srgb, #ffffff 55%, var(--map-car-dark));
+    stroke-width: .6;
+  }
+  .rcar-shaft-simple {
+    stroke: color-mix(in srgb, var(--map-car-dark) 44%, #95a9bf);
+    stroke-width: 1.3;
+    stroke-linecap: round;
+    opacity: .65;
+  }
+  .rcar-dir-simple {
+    fill: none;
+    stroke: color-mix(in srgb, var(--edge) 74%, #3c526b);
+    stroke-width: 1.35;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: .85;
+  }
+  .rcar-dir-rich {
+    fill: none;
+    stroke: #18f5ff;
+    stroke-width: 1.3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: .88;
+  }
+  .rcar-fork-pad {
+    fill: #3b4c60;
+    opacity: .72;
+  }
+  .rcar-corner-guard {
+    fill: none;
+    stroke: #ffad1f;
+    stroke-width: 1.7;
+    stroke-linecap: square;
+  }
+  .rail-car-plate {
+    pointer-events: none;
+    .plate-text {
+      font-family: Consolas, monospace;
+      font-weight: 700;
+      letter-spacing: -.3px;
+    }
+    &.rich {
+      .plate-bg {
+        fill: var(--map-car);
+        stroke: var(--map-car-dark);
+        stroke-width: .75;
+      }
+      .plate-text { fill: var(--map-car-dark); }
+      &.loaded {
+        .plate-bg { fill: var(--map-car-dark); stroke: rgba(255, 255, 255, .42); }
+        .plate-text { fill: #ffffff; }
+      }
+    }
+    &.simple .plate-text { fill: #ffffff; }
+  }
+}
 // 车壳、货箱外框、光晕及扩散环共用车辆状态色
 .car {
   --shuttle-led: #18f5ff;
@@ -167,7 +566,8 @@
 @keyframes route-flow { from { stroke-dashoffset: 120; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .car { transition: none; }
-  .path .flow, .car .pulse { animation: none; }
+  .path .flow, .car .pulse, .edge-flow, .device.alarm .edge, .device.alarm .edge-glow,
+  .chev, .transfer-core, .arrow-rail, .rich-rail-led, .far-arrow-line { animation: none; }
 }
 .cell:hover .base, .unit:hover .unit-border, .car:hover .ring,
 .unit:focus-visible .unit-border, .car:focus-visible .ring { stroke: var(--path); stroke-width: 2; }
@@ -176,9 +576,34 @@
   stroke-width: 3;
   stroke-dasharray: none;
 }
+:host-context(.theme-dark) .device:not(.rich-device):is(.offline, .disabled) { filter: grayscale(.8) brightness(.58); }
+:host-context(.theme-dark) .device {
+  --arrow-halo: rgba(8, 28, 56, .84);
+  --transfer-hub: rgba(11, 33, 64, .88);
+  --arrow: color-mix(in srgb, var(--state-offline) 76%, #ffffff);
+  &.idle { --arrow: color-mix(in srgb, var(--state-idle) 76%, #ffffff); }
+  &.running { --arrow: color-mix(in srgb, var(--state-running) 76%, #ffffff); }
+  &.hand { --arrow: color-mix(in srgb, var(--state-hand) 76%, #ffffff); }
+  &.finished { --arrow: color-mix(in srgb, var(--state-finished) 76%, #ffffff); }
+  &.charging { --arrow: color-mix(in srgb, var(--state-charging) 76%, #ffffff); }
+  &.error { --arrow: color-mix(in srgb, var(--state-error) 76%, #ffffff); }
+  &.disabled { --arrow: color-mix(in srgb, var(--state-disabled) 76%, #ffffff); }
+}
 :host-context(.theme-dark) {
   --blocking: #ff8671;
   --route-tint: 45%;
+  .rgv-track {
+    .rgv-corridor { fill: rgba(16, 36, 66, .34); stroke: rgba(96, 152, 214, .28); }
+    .rgv-channel { fill: rgba(10, 26, 50, .58); stroke: rgba(96, 152, 214, .24); }
+    .rgv-rail-flange { stroke: #0c1c34; }
+    .rgv-rail-web { stroke: #5a87bc; }
+    .rgv-rail-crown { stroke: #d6ebff; opacity: .88; }
+    .rgv-sleepers { stroke: #4b74a6; opacity: .48; }
+  }
+  .rail-car .rcar-deck-simple {
+    fill: #1b2c42;
+    stroke: rgba(154, 194, 236, .36);
+  }
 }
 .path, .route-summary {
   --ink: color-mix(in srgb, var(--route-color) calc(100% - var(--route-tint)), white);

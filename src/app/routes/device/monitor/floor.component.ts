@@ -1,8 +1,15 @@
 import { AfterViewInit, ChangeDetectionStrategy, ElementRef, NgZone, ViewChild, ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges } from '@angular/core';
 import { HttpService } from '@app/core/services/http.service';
-import { FloorCell, FloorEquipment, FloorMap, FloorVehicle, KernelRouteData, PickTarget, carFont, kernelRoute, pitch } from './floor-map';
+import { FloorCell, FloorEquipment, FloorMap, FloorRailCar, FloorVehicle, KernelRouteData, PickTarget, carFont, kernelRoute, pitch } from './floor-map';
 import { BlockArrow, FloorBlock, FloorTraffic, VehicleRoute, blockArrows, trafficBlocks, trafficRoutes } from './floor-traffic';
 import { FloorWindow, PlanDetail, PlanPoint, PlanSize, clamp, planDetail, planProjection } from './floor-viewport';
+
+export interface ConveyorArrowSpec {
+  railSpan: number;
+  compact: boolean;
+  positions: number[];
+  loadedEnds: number[] | null;
+}
 
 @Component({
   selector: 'app-monitor-floor',
@@ -33,6 +40,8 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
   private readonly pointers = new Map<number, PlanPoint>();
   coveredCells: FloorCell[] = [];
   routeMode: 'single' | 'all' | 'off' = 'single';
+  /** 货架与设备画法：默认简洁，true 为详尽。只影响外观，按浏览器记住 */
+  rich = localStorage.getItem('floor-rich') === '1';
   routes: VehicleRoute[] = [];
   blocks: FloorBlock[] = [];
   arrows: BlockArrow[] = [];
@@ -41,6 +50,9 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
   dx = 0;
   dy = 0;
   readonly font = carFont;
+  readonly chevronMd = 'M-3.5 -4.1L-.4 -4.1L3.7 0L-.4 4.1L-3.5 4.1L.6 0Z';
+  readonly chevronSm = 'M-2.9 -3.4L-.3 -3.4L3.1 0L-.3 3.4L-2.9 3.4L.5 0Z';
+  private readonly arrowCache = new Map<number, ConveyorArrowSpec>();
   private dragged = false;
   private timer: ReturnType<typeof setTimeout>;
   private request = 0;
@@ -54,8 +66,9 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
     if (changes.map) {
       const previous: FloorMap = changes.map.previousValue;
       this.window = new FloorWindow(this.map);
-      if (!previous || previous.original !== this.map.original || previous.width !== this.map.width ||
-          previous.height !== this.map.height) this.reset();
+      const { x, y, width, height } = this.map.view, last = previous?.view;
+      if (!previous || previous.original !== this.map.original || last.x !== x || last.y !== y ||
+          last.width !== width || last.height !== height) this.reset();
       else this.reproject(this.zoom, this.dx, this.dy);
     } else if (this.detail === 'far' && (changes.loaded || changes.vehicles)) {
       this.window.refreshCargo(this.loaded);
@@ -73,11 +86,16 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   get projection() {
-    return planProjection(this.map, this.size ?? this.map);
+    return planProjection(this.map, this.size ?? this.map.view);
   }
 
   get active(): FloorVehicle {
     return this.vehicles.find(v => v.id === this.selected);
+  }
+
+  toggleRich(): void {
+    this.rich = !this.rich;
+    localStorage.setItem('floor-rich', this.rich ? '1' : '0');
   }
 
   toggleRoute(mode: 'single' | 'all'): void {
@@ -210,8 +228,8 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
       const limit = (projected + size) / 2 - Math.min(projected, size) * .35;
       return clamp(n * this.zoom / zoom, -limit, limit);
     };
-    this.dx = bound(dx, this.size.width, this.map.width);
-    this.dy = bound(dy, this.size.height, this.map.height);
+    this.dx = bound(dx, this.size.width, this.map.view.width);
+    this.dy = bound(dy, this.size.height, this.map.view.height);
     this.cssPitch = p.scale * this.zoom * pitch;
     this.detail = planDetail(this.cssPitch, this.detail);
     this.window.project(this.size, this.zoom, this.dx, this.dy, this.detail, this.loaded);
@@ -319,10 +337,129 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
     return rim ? 'var(--map-conveyor-rim)' : 'var(--map-conveyor)';
   }
 
+  /** 设备状态，locked 在业务上就是空闲 */
+  unitState(item: FloorEquipment): string {
+    const data = item.data?.data;
+    const state = data?.enabled === false ? 'disabled' : data?.state || 'offline';
+    return state === 'locked' ? 'idle' : state;
+  }
+
+  /** 选中、悬停用的四角定位框 */
+  corners(w: number, h: number): string {
+    const x = w + 2.5, y = h + 2.5;
+    return `M-2.5 9V.5Q-2.5 -2.5 .5 -2.5H9M${w - 9} -2.5H${w - .5}Q${x} -2.5 ${x} .5V9` +
+      `M${x} ${h - 9}V${h - .5}Q${x} ${y} ${w - .5} ${y}H${w - 9}M9 ${y}H.5Q-2.5 ${y} -2.5 ${h - .5}V${h - 9}`;
+  }
+
+  /** 切角矩形路径，c 为切角，r 为切角两端的圆滑过渡 */
+  chamfer(x: number, y: number, w: number, h: number, c: number, r = 1.4): string {
+    const k = r * .707, d = c - 2 * k, across = w - 2 * c - 2 * r, along = h - 2 * c - 2 * r;
+    return `M${x + c + r} ${y}h${across}q${r} 0 ${r + k} ${k}l${d} ${d}q${k} ${k} ${k} ${k + r}` +
+      `v${along}q0 ${r} ${-k} ${r + k}l${-d} ${d}q${-k} ${k} ${-k - r} ${k}` +
+      `h${-across}q${-r} 0 ${-r - k} ${-k}l${-d} ${-d}q${-k} ${-k} ${-k} ${-k - r}` +
+      `v${-along}q0 ${-r} ${k} ${-r - k}l${d} ${-d}q${k} ${-k} ${k + r} ${-k}Z`;
+  }
+
+  /** 单叉轨道车状态（与输送线/提升机等产线设备同口径，独立于四向车 rgv） */
+  railCarState(car: FloorRailCar): string {
+    const data = car.data?.data;
+    const state = data?.enabled === false ? 'disabled' : data?.state || 'offline';
+    return state === 'locked' ? 'idle' : state;
+  }
+
+  /** 轨道车详尽画法外壳色：运行/真故障切状态色，平时沿用输送线蓝以与周边产线协调 */
+  railCarFrame(car: FloorRailCar, rim = false): string {
+    const data = car.data?.data;
+    const state = this.railCarState(car);
+    if (state === 'running' || (state === 'error' && Number(data?.error) > 0)) return `var(--state-${state})`;
+    return rim ? 'var(--map-conveyor-rim)' : 'var(--map-conveyor)';
+  }
+
+  /** 单叉轨道车两条钢轨中心距外沿的偏移量（与轨道宽自适应，确保车轮精确落轨） */
+  railOffset(wid: number): number {
+    return Math.round(Math.max(8, Math.min(13.2, wid * 0.214)) * 10) / 10;
+  }
+
+  /** 生成精工螺栓枕木路径（横向局部坐标系，严格扣在双钢轨之间及外侧紧固缘） */
+  railTies(len: number, wid: number): string {
+    const ry = this.railOffset(wid);
+    const y0 = Math.round((ry - 3.6) * 10) / 10;
+    const y1 = Math.round((wid - ry + 3.6) * 10) / 10;
+    const segs: string[] = [];
+    const span = Math.max(0, len - 28);
+    const count = Math.max(2, Math.round(span / 22));
+    const step = count > 1 ? span / (count - 1) : 0;
+    for (let i = 0; i < count; i++) {
+      const x = Math.round((14 + i * step) * 10) / 10;
+      segs.push(`M${x} ${y0}V${y1}`);
+    }
+    return segs.join('');
+  }
+
+  /** 生成枕木与钢轨交点处的双侧扣件压板路径 */
+  railClips(len: number, wid: number): string {
+    const ry = this.railOffset(wid);
+    const segs: string[] = [];
+    const span = Math.max(0, len - 28);
+    const count = Math.max(2, Math.round(span / 22));
+    const step = count > 1 ? span / (count - 1) : 0;
+    const ys = [ry - 3.1, ry + 3.1, wid - ry - 3.1, wid - ry + 3.1].map(v => Math.round(v * 10) / 10);
+    for (let i = 0; i < count; i++) {
+      const x = Math.round((14 + i * step) * 10) / 10;
+      for (const y of ys) segs.push(`M${x - 1.5} ${y}H${x + 1.5}`);
+    }
+    return segs.join('');
+  }
+
+  /** 生成两端倒角削尖的伸缩货叉齿多边形路径（沿局部 Y 轴横跨车宽） */
+  forkTinePath(cx: number, wid: number, halfW = 2.75, pad = 0.5): string {
+    const tip = Math.round(halfW * 0.54 * 100) / 100;
+    const y0 = pad, y1 = Math.round((pad + 3.8) * 100) / 100;
+    const y2 = Math.round((wid - pad - 3.8) * 100) / 100, y3 = Math.round((wid - pad) * 100) / 100;
+    return `M${cx - tip} ${y0}L${cx + tip} ${y0}L${cx + halfW} ${y1}V${y2}` +
+      `L${cx + tip} ${y3}L${cx - tip} ${y3}L${cx - halfW} ${y2}V${y1}Z`;
+  }
+
+  /** 计算单叉轨道车正立车号牌的屏幕中心（精确落在双叉齿之间的中空舱内，绝不压挡货叉或电柜） */
+  railCarTagCenter(car: FloorRailCar): PlanPoint {
+    const fx1 = 11.8, fx2 = Math.max(fx1 + 16, car.along - 19.8);
+    const bx = (fx1 + fx2) / 2, by = car.across / 2;
+    const turn = car.turn;
+    if (!turn) return { x: bx, y: by };
+    if (turn.includes('rotate(90)')) return { x: car.width - by, y: bx };
+    if (turn.includes('rotate(180)')) return { x: car.width - bx, y: car.height - by };
+    return { x: by, y: car.height - bx };
+  }
+
+  /** 根据输送线长度计算导流箭头阵列与载货端头指示参数（按整数长度缓存，保持引用稳定） */
+  conveyorArrows(len: number): ConveyorArrowSpec {
+    const key = Math.round(len);
+    const cached = this.arrowCache.get(key);
+    if (cached) return cached;
+    let spec: ConveyorArrowSpec;
+    if (len < 56) {
+      spec = { railSpan: 18, compact: true, positions: [-6.4, 0, 6.4], loadedEnds: null };
+    } else if (len < 74) {
+      spec = { railSpan: 28, compact: false, positions: [-9.2, 0, 9.2], loadedEnds: null };
+    } else if (len < 104) {
+      const end = Math.round((len / 2 - 15.5) * 10) / 10;
+      spec = { railSpan: 40, compact: false, positions: [-14.1, -4.7, 4.7, 14.1], loadedEnds: [-end, end] };
+    } else {
+      spec = { railSpan: 56, compact: false, positions: [-21.6, -10.8, 0, 10.8, 21.6], loadedEnds: [-34, 34] };
+    }
+    this.arrowCache.set(key, spec);
+    return spec;
+  }
+
   deviceClick(item: FloorEquipment, e?: MouseEvent): void {
     if (e && (this.dragged || e.detail > 1)) return;
     if (!this.pickMode) this.inspect.emit(item.id);
     else if (!item.pickByCell) this.pickCell.emit({ kind: item.kind, id: item.id });
+  }
+
+  railCarClick(car: FloorRailCar, e?: MouseEvent): void {
+    if (e && (this.dragged || e.detail > 1)) return;
+    if (!this.pickMode) this.inspect.emit(car.id);
   }
 
   carClick(id: string, keyboard = false): void {
