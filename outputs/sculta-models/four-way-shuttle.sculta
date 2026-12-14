@@ -1,0 +1,150 @@
+# ==============================================================================
+# High-Tech Four-Way Shuttle V2 (旗舰级超薄工业四向穿梭车)
+# Units: meters (Z-up in Sculta -> auto Y-up in GLB)
+# Footprint: 1.16m x 1.16m | Ultra-Slim Height: 0.162m (7.2:1 industrial stance)
+# 4-Way Symmetric | Carved Wheel Wells | Flush Recessed LiDARs | Integrated Lift Decks
+# ==============================================================================
+units("m")
+
+# Crisp rectangular profile with tight precision corner chamfers (real pallet-shuttle silhouette)
+def rect_ch(hw, hd, c) = [(-hw+c, -hd), (hw-c, -hd), (hw, -hd+c), (hw, hd-c), (hw-c, hd), (-hw+c, hd), (-hw, hd-c), (-hw, -hd+c)]
+
+# --- 1. Armored Low-Slung Carbon-Titanium Lower Chassis with Carved 8-Wheel Wells ---
+# Body spans Z = 0.018..0.086 (wraps snugly down around wheel axes, only 18mm ground clearance)
+_well_x = box(0.14, 0.145, 0.090)
+_well_y = box(0.145, 0.14, 0.090)
+
+chassis_lower = extrude2d(rect_ch(0.562, 0.562, 0.052), 0.018, 0.084)
+  | cut(_well_x, at=[(-0.545, -0.31, 0.044), (-0.545, 0.31, 0.044), (0.545, -0.31, 0.044), (0.545, 0.31, 0.044)])
+  | cut(_well_y, at=[(-0.31, -0.545, 0.044), (0.31, -0.545, 0.044), (-0.31, 0.545, 0.044), (0.31, 0.545, 0.044)])
+  | mat("dark_chassis", color=(0.09, 0.12, 0.17), metallic=0.70, roughness=0.35)
+  | group("shuttle/chassis")
+
+# Inner recessed steel structural sub-frame backing the wheel wells
+chassis_inner = extrude2d(rect_ch(0.470, 0.470, 0.040), 0.024, 0.086)
+  | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+  | group("shuttle/chassis")
+
+# --- 2. 8 Precision Flanged Rail Wheels Tucked Cleanly Inside Wheel Wells (Z = 0.000..0.072) ---
+# Wheel radius r = 0.036m, center Z = 0.036m -> bottom cleanly at Z = 0.000, tucked flush inside 1.16m envelope!
+_wx_tire   = cyl(0.036, 0.034, segs=28, axis=x) | smooth(35) | mat("rubber_dark", color=(0.06, 0.07, 0.09), metallic=0.12, roughness=0.68)
+_wx_flange = cyl(0.040, 0.007, segs=28, axis=x) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.92, roughness=0.18)
+_wx_hub    = cyl(0.022, 0.038, segs=22, axis=x) | smooth(35) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20)
+_wx_cap    = cyl(0.010, 0.042, segs=18, axis=x) | smooth(35) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.85, 1.0), roughness=0.14)
+
+_pts_wx = [(-0.532, -0.31, 0.036), (-0.532, 0.31, 0.036), (0.532, -0.31, 0.036), (0.532, 0.31, 0.036)]
+_pts_fx = [(-0.511, -0.31, 0.036), (-0.511, 0.31, 0.036), (0.511, -0.31, 0.036), (0.511, 0.31, 0.036)]
+wheels_x_tire   = inst(_wx_tire,   at=_pts_wx, group="shuttle/wheels_x", name="tire_x")
+wheels_x_flange = inst(_wx_flange, at=_pts_fx, group="shuttle/wheels_x", name="flange_x")
+wheels_x_hub    = inst(_wx_hub,    at=_pts_wx, group="shuttle/wheels_x", name="hub_x")
+wheels_x_cap    = inst(_wx_cap,    at=_pts_wx, group="shuttle/wheels_x", name="cap_x")
+
+_wy_tire   = cyl(0.036, 0.034, segs=28, axis=y) | smooth(35) | mat("rubber_dark", color=(0.06, 0.07, 0.09), metallic=0.12, roughness=0.68)
+_wy_flange = cyl(0.040, 0.007, segs=28, axis=y) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.92, roughness=0.18)
+_wy_hub    = cyl(0.022, 0.038, segs=22, axis=y) | smooth(35) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20)
+_wy_cap    = cyl(0.010, 0.042, segs=18, axis=y) | smooth(35) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.85, 1.0), roughness=0.14)
+
+_pts_wy = [(-0.31, -0.532, 0.036), (0.31, -0.532, 0.036), (-0.31, 0.532, 0.036), (0.31, 0.532, 0.036)]
+_pts_fy = [(-0.31, -0.511, 0.036), (0.31, -0.511, 0.036), (-0.31, 0.511, 0.036), (0.31, 0.511, 0.036)]
+wheels_y_tire   = inst(_wy_tire,   at=_pts_wy, group="shuttle/wheels_y", name="tire_y")
+wheels_y_flange = inst(_wy_flange, at=_pts_fy, group="shuttle/wheels_y", name="flange_y")
+wheels_y_hub    = inst(_wy_hub,    at=_pts_wy, group="shuttle/wheels_y", name="hub_y")
+wheels_y_cap    = inst(_wy_cap,    at=_pts_wy, group="shuttle/wheels_y", name="cap_y")
+
+# --- 3. Razor-Thin 360-deg Recessed Ice-Cyan Halo LED Waistband (Z = 0.084..0.100) ---
+waist_channel = extrude2d(rect_ch(0.556, 0.556, 0.050), 0.084, 0.100)
+  | mat("dark_chassis", color=(0.08, 0.10, 0.14), metallic=0.70, roughness=0.36)
+  | group("shuttle/lighting")
+
+halo_led = extrude2d(rect_ch(0.574, 0.574, 0.064), 0.087, 0.097)
+  | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12)
+  | group("shuttle/lighting")
+
+# --- 4. Sculpted Ultra-Slim Pearl-White Armor Shell with Recessed 4-Side LiDAR Pockets ---
+# Crisp low-profile bevel from Z = 0.099 -> 0.144 (only 45mm thick sleek blade!)
+_lidar_cut_x = box(0.085, 0.34, 0.042)
+_lidar_cut_y = box(0.34, 0.085, 0.042)
+
+upper_shell = loft([
+    (0.099, rect_ch(0.578, 0.578, 0.056)),
+    (0.118, rect_ch(0.580, 0.580, 0.056)),
+    (0.144, rect_ch(0.546, 0.546, 0.048))
+])
+  | cut(_lidar_cut_x, at=[(-0.562, 0, 0.118), (0.562, 0, 0.118)])
+  | cut(_lidar_cut_y, at=[(0, -0.562, 0.118), (0, 0.562, 0.118)])
+  | mat("pearl_shell", color=(0.93, 0.96, 0.99), metallic=0.24, roughness=0.20)
+  | group("shuttle/shell")
+
+# Precision Flush-Mounted 4-Side Solid-State LiDAR Modules (seated INSIDE the carved pockets!)
+_lid_frame_x = box(0.042, 0.33, 0.036) | bevel("vertical", 0.006, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26)
+_lid_vis_x   = box(0.016, 0.27, 0.024) | mat("tinted_glass", color=(0.04, 0.10, 0.18), metallic=0.20, roughness=0.06, alpha=0.85)
+_lid_ray_x   = box(0.010, 0.21, 0.007) | mat("led_cyan", color=(0.10, 0.96, 1.0), emissive=(0.10, 0.92, 1.0), roughness=0.10)
+
+lidar_x_frame = inst(_lid_frame_x, at=[(-0.542, 0, 0.118), (0.542, 0, 0.118)], group="shuttle/sensors", name="lidar_frame_x")
+lidar_x_vis   = inst(_lid_vis_x,   at=[(-0.564, 0, 0.118), (0.564, 0, 0.118)], group="shuttle/sensors", name="visor_x")
+lidar_x_ray   = inst(_lid_ray_x,   at=[(-0.570, 0, 0.118), (0.570, 0, 0.118)], group="shuttle/sensors", name="laser_x")
+
+_lid_frame_y = box(0.33, 0.042, 0.036) | bevel("vertical", 0.006, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26)
+_lid_vis_y   = box(0.27, 0.016, 0.024) | mat("tinted_glass", color=(0.04, 0.10, 0.18), metallic=0.20, roughness=0.06, alpha=0.85)
+_lid_ray_y   = box(0.21, 0.010, 0.007) | mat("led_cyan", color=(0.10, 0.96, 1.0), emissive=(0.10, 0.92, 1.0), roughness=0.10)
+
+lidar_y_frame = inst(_lid_frame_y, at=[(0, -0.542, 0.118), (0, 0.542, 0.118)], group="shuttle/sensors", name="lidar_frame_y")
+lidar_y_vis   = inst(_lid_vis_y,   at=[(0, -0.564, 0.118), (0, 0.564, 0.118)], group="shuttle/sensors", name="visor_y")
+lidar_y_ray   = inst(_lid_ray_y,   at=[(0, -0.570, 0.118), (0, 0.570, 0.118)], group="shuttle/sensors", name="laser_y")
+
+# Flush 4-corner impact armor guards + sleek amber corner safety strips (integrated on 45-deg chamfers!)
+_bump_amber = box(0.066, 0.016, 0.032) | bevel("vertical", 0.004, segs=1) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.24, emissive=(0.28, 0.14, 0.0))
+_c4_pos = [(0.541, 0.541, 0.052), (-0.541, 0.541, 0.052), (-0.541, -0.541, 0.052), (0.541, -0.541, 0.052)]
+_c4_rot = [(0, 0, -45), (0, 0, 45), (0, 0, -45), (0, 0, 45)]
+corner_ambers = inst(_bump_amber, at=_c4_pos, rot=_c4_rot, group="shuttle/bumpers", name="corner_amber")
+
+# Flush inductive gold charging collector plates centered on +-X lower skirt
+_chg_pad = box(0.012, 0.14, 0.024) | mat("accent_amber", color=(0.95, 0.74, 0.24), metallic=0.92, roughness=0.20)
+charge_pads = inst(_chg_pad, at=[(-0.564, 0, 0.052), (0.564, 0, 0.052)], group="shuttle/chassis", name="charge_pad")
+
+# --- 5. Recessed Precision Deck Basin & Brushed-Aluminum Collar (Z = 0.138..0.149) ---
+deck_collar = extrude2d(rect_ch(0.518, 0.518, 0.042), 0.142, 0.148, holes=[rect_ch(0.476, 0.476, 0.032)])
+  | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.90, roughness=0.20)
+  | group("shuttle/shell")
+
+deck_basin = extrude2d(rect_ch(0.478, 0.478, 0.032), 0.138, 0.146)
+  | mat("dark_chassis", color=(0.09, 0.12, 0.17), metallic=0.68, roughness=0.38)
+  | group("shuttle/shell")
+
+# Corner precision hex fasteners flush in brushed-aluminum collar
+_bolt = cyl(0.008, 0.004, segs=6, axis=z) | mat("dark_chassis", color=(0.12, 0.15, 0.20), metallic=0.85, roughness=0.24)
+collar_bolts = inst(_bolt, at=[(-0.496, -0.34, 0.150), (-0.496, 0.34, 0.150), (0.496, -0.34, 0.150), (0.496, 0.34, 0.150),
+                               (-0.34, -0.496, 0.150), (0.34, -0.496, 0.150), (-0.34, 0.496, 0.150), (0.34, 0.496, 0.150)], group="shuttle/shell", name="bolt")
+
+# --- 6. Integrated Sleek Twin Lifting Platforms (双顶升承载板, Z = 0.146..0.162) ---
+# Wide, thin, razor-crisp architectural lifting plates (total height only 16mm above deck!)
+_lift_base  = box(0.88, 0.285, 0.010) | bevel("vertical", 0.022, segs=3) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26)
+_lift_plate = box(0.84, 0.252, 0.006) | bevel("vertical", 0.018, segs=2) | mat("brushed_steel", color=(0.76, 0.83, 0.90), metallic=0.90, roughness=0.20)
+lift_bases  = inst(_lift_base,  at=[(0, -0.295, 0.151), (0, 0.295, 0.151)], group="shuttle/lift_deck", name="lift_base")
+lift_plates = inst(_lift_plate, at=[(0, -0.295, 0.159), (0, 0.295, 0.159)], group="shuttle/lift_deck", name="lift_plate")
+
+# Sleek longitudinal machined anti-slip elastomer strips (3 slim precision tracks per plate — clean, industrial!)
+_grip_strip = box(0.74, 0.026, 0.004) | bevel("vertical", 0.006, segs=1) | mat("rubber_dark", color=(0.06, 0.07, 0.09), metallic=0.08, roughness=0.82)
+_gs_pts = [(0, -0.365, 0.164), (0, -0.295, 0.164), (0, -0.225, 0.164),
+           (0,  0.225, 0.164), (0,  0.295, 0.164), (0,  0.365, 0.164)]
+lift_grips = inst(_grip_strip, at=_gs_pts, group="shuttle/lift_deck", name="grip_track")
+
+# Crisp amber pallet-centering guides at outer corners of lifting decks
+_pallet_stop = box(0.085, 0.014, 0.008) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.24, emissive=(0.28, 0.14, 0.0))
+lift_stops = inst(_pallet_stop, at=[(-0.35, -0.432, 0.156), (0.35, -0.432, 0.156), (-0.35, 0.432, 0.156), (0.35, 0.432, 0.156)], group="shuttle/lift_deck", name="pallet_stop")
+
+# --- 7. Central Minimalist Smoked-Glass Telemetry Spine (Clean Geometric HUD, No Blocky Text) ---
+core_frame = box(0.84, 0.21, 0.008, z0=0.146) | bevel("vertical", 0.018, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26) | group("shuttle/core")
+core_glass = box(0.76, 0.15, 0.006, z0=0.152) | bevel("vertical", 0.012, segs=2) | mat("tinted_glass", color=(0.04, 0.09, 0.16), metallic=0.20, roughness=0.05, alpha=0.90) | group("shuttle/core")
+
+# Sleek central holographic battery / telemetry light blade + flanking segmented status bars
+core_center_led = box(0.24, 0.022, 0.004, z0=0.158) | bevel("vertical", 0.006, segs=1) | mat("led_cyan", color=(0.08, 0.96, 1.0), emissive=(0.08, 0.92, 1.0), roughness=0.10) | group("shuttle/core")
+
+_seg_led = box(0.022, 0.072, 0.004) | bevel("vertical", 0.004, segs=1) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.86, 1.0), roughness=0.12)
+_seg_pts = [(-0.30, 0, 0.160), (-0.255, 0, 0.160), (-0.21, 0, 0.160),
+            ( 0.21, 0, 0.160), ( 0.255, 0, 0.160), ( 0.30, 0, 0.160)]
+core_segments = inst(_seg_led, at=_seg_pts, group="shuttle/core", name="telemetry_bar")
+
+# Flanking thin cyber-accent lines framing the center HUD
+_hud_line = box(0.28, 0.008, 0.003) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.92, roughness=0.18)
+core_lines = inst(_hud_line, at=[(0, -0.042, 0.159), (0, 0.042, 0.159)], group="shuttle/core", name="hud_line")

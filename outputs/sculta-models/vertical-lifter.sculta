@@ -1,0 +1,223 @@
+# ==============================================================================
+# High-Tech 3-Level Smart Vertical Lifter (科技感高速往复式智能提升机)
+# Units: meters (Z-up in Sculta -> auto Y-up in GLB)
+# Footprint: 1.86m (W) x 1.64m (D) | Height: 5.22m
+# Open Front/Rear (+Y/-Y) Transfer Passages | 3 Levels: Z_dock = 0.85, 2.50, 4.15m
+# Carriage Roller Crown Top = Z 0.850m (exact match to conveyor-line.sculta)
+# ==============================================================================
+units("m")
+
+# --- 1. Base Plinths & Four Corner Structural Towers (Z = 0.000..4.600) ---
+_px = 0.82
+_py = 0.70
+
+# Heavy floor anchor plates & corner plinth boots
+_base_plate = box(0.28, 0.28, 0.032) | bevel("vertical", 0.025, segs=2) | mat("dark_chassis", color=(0.09, 0.12, 0.17), metallic=0.72, roughness=0.35)
+_base_boot  = box(0.20, 0.20, 0.34) | bevel("vertical", 0.022, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.70, roughness=0.35)
+_base_amber = box(0.212, 0.212, 0.085) | bevel("vertical", 0.022, segs=2) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.26, emissive=(0.25, 0.12, 0.0))
+
+_c4_base  = [(-_px, -_py, 0.016), (_px, -_py, 0.016), (-_px, _py, 0.016), (_px, _py, 0.016)]
+_c4_boot  = [(-_px, -_py, 0.20),  (_px, -_py, 0.20),  (-_px, _py, 0.20),  (_px, _py, 0.20)]
+_c4_amber = [(-_px, -_py, 0.36),  (_px, -_py, 0.36),  (-_px, _py, 0.36),  (_px, _py, 0.36)]
+base_plates = inst(_base_plate, at=_c4_base,  group="lifter/structure", name="base_plate")
+base_boots  = inst(_base_boot,  at=_c4_boot,  group="lifter/structure", name="base_boot")
+base_ambers = inst(_base_amber, at=_c4_amber, group="lifter/structure", name="safety_collar")
+
+# Main 4 corner structural columns (anodized navy core + outer pearl-white aero fins + inner cyan LED strips)
+_col_core = box(0.145, 0.145, 4.56) | bevel("vertical", 0.018, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_col_clad = box(0.036, 0.120, 4.12) | bevel("vertical", 0.008, segs=1) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_col_led  = box(0.016, 0.026, 4.10) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.86, 1.0), roughness=0.14)
+
+_c4_col  = [(-_px, -_py, 2.31), (_px, -_py, 2.31), (-_px, _py, 2.31), (_px, _py, 2.31)]
+_c4_clad = [(-0.905, -_py, 2.48), (0.905, -_py, 2.48), (-0.905, _py, 2.48), (0.905, _py, 2.48)]
+_c4_led  = [(-0.742, -_py, 2.48), (0.742, -_py, 2.48), (-0.742, _py, 2.48), (0.742, _py, 2.48)]
+corner_cols  = inst(_col_core, at=_c4_col,  group="lifter/structure", name="corner_col")
+corner_clads = inst(_col_clad, at=_c4_clad, group="lifter/structure", name="col_aero_fin")
+corner_leds  = inst(_col_led,  at=_c4_led,  group="lifter/lighting",  name="tower_led")
+
+# Base floor tie rails along left & right sides (keeping +-Y entry floor open)
+_base_tie = box(0.14, 1.56, 0.12) | bevel("vertical", 0.012, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.35)
+base_ties = inst(_base_tie, at=[(-_px, 0, 0.09), (_px, 0, 0.09)], group="lifter/structure", name="base_tie")
+
+# --- 2. Central Precision Linear Guide Masts & Twin Hoist Cables (Z = 0.03..4.62) ---
+_mast_beam = box(0.11, 0.18, 4.56) | bevel("vertical", 0.012, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.75, roughness=0.32)
+_mast_rail = box(0.036, 0.095, 4.54) | mat("brushed_steel", color=(0.76, 0.84, 0.92), metallic=0.92, roughness=0.16)
+guide_masts = inst(_mast_beam, at=[(-_px, 0, 2.31), (_px, 0, 2.31)], group="lifter/guides", name="guide_mast")
+guide_rails = inst(_mast_rail, at=[(-0.755, 0, 2.31), (0.755, 0, 2.31)], group="lifter/guides", name="linear_rail")
+
+# 4 vertical high-tensile lift belts / steel cables running cleanly from carriage clevis (Z=1.84) to overhead sheaves (Z=4.94)
+_cable = cyl(0.011, 3.12, segs=12, axis=z) | smooth(35) | mat("brushed_steel", color=(0.68, 0.76, 0.84), metallic=0.88, roughness=0.24)
+hoist_cables = inst(_cable, at=[(-0.68, -0.17, 3.39), (-0.68, 0.17, 3.39), (0.68, -0.17, 3.39), (0.68, 0.17, 3.39)], group="lifter/guides", name="hoist_cable")
+
+# --- 3. Three-Level Landing Stations, Safety Screens & Digital Level Badges ---
+# Levels: L1 (dock Z=0.85, base=0.00), L2 (dock Z=2.50, base=1.65), L3 (dock Z=4.15, base=3.30)
+
+# Side horizontal structural girders across all 3 levels (both sides +-X)
+_side_beam = box(0.125, 1.38, 0.14) | bevel("vertical", 0.01, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_sb_pts = [(-_px, 0, 0.74), (_px, 0, 0.74), (-_px, 0, 2.39), (_px, 0, 2.39), (-_px, 0, 4.04), (_px, 0, 4.04)]
+side_beams = inst(_side_beam, at=_sb_pts, group="lifter/stations", name="side_girder")
+
+# Side diagonal cyber-truss V-braces between floors (L1->L2 and L2->L3, left & right panels)
+_brace_a = box(0.042, 0.055, 1.56) | rot(24, 0, 0)  | mat("brushed_steel", color=(0.66, 0.75, 0.84), metallic=0.86, roughness=0.24)
+_brace_b = box(0.042, 0.055, 1.56) | rot(-24, 0, 0) | mat("brushed_steel", color=(0.66, 0.75, 0.84), metallic=0.86, roughness=0.24)
+_br_f = [(-_px, -0.35, 1.56), (_px, -0.35, 1.56), (-_px, -0.35, 3.21), (_px, -0.35, 3.21)]
+_br_r = [(-_px,  0.35, 1.56), (_px,  0.35, 1.56), (-_px,  0.35, 3.21), (_px,  0.35, 3.21)]
+side_braces_1 = inst(_brace_a, at=_br_f, group="lifter/stations", name="brace_f")
+side_braces_2 = inst(_brace_b, at=_br_r, group="lifter/stations", name="brace_r")
+
+# Smoked polycarbonate side safety glass panels seated cleanly girder-to-girder at all levels
+_glass_pane = box(0.018, 0.54, 1.51) | mat("tinted_glass", color=(0.06, 0.14, 0.24), metallic=0.12, roughness=0.08, alpha=0.42, transmission=0.60)
+_glass_top  = box(0.018, 0.54, 0.49) | mat("tinted_glass", color=(0.06, 0.14, 0.24), metallic=0.12, roughness=0.08, alpha=0.42, transmission=0.60)
+_gp_pts = [(-0.83, -0.36, 1.565), (-0.83, 0.36, 1.565), (0.83, -0.36, 1.565), (0.83, 0.36, 1.565),
+           (-0.83, -0.36, 3.215), (-0.83, 0.36, 3.215), (0.83, -0.36, 3.215), (0.83, 0.36, 3.215)]
+_gt_pts = [(-0.83, -0.36, 4.355), (-0.83, 0.36, 4.355), (0.83, -0.36, 4.355), (0.83, 0.36, 4.355)]
+safety_glass     = inst(_glass_pane, at=_gp_pts, group="lifter/stations", name="safety_glass")
+safety_glass_top = inst(_glass_top,  at=_gt_pts, group="lifter/stations", name="safety_glass_top")
+
+# Open Front & Rear (+Y / -Y) Docking Threshold Sill Beams at L1, L2, L3 (below transfer roller top!)
+_sill_body  = box(1.50, 0.095, 0.125) | bevel("vertical", 0.01, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.34)
+_sill_amber = box(1.42, 0.105, 0.036) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.28, 0.14, 0.0))
+_sill_led   = box(0.96, 0.108, 0.014) | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12)
+
+_sill_pts   = [(0, -_py, 0.72), (0, _py, 0.72), (0, -_py, 2.37), (0, _py, 2.37), (0, -_py, 4.02), (0, _py, 4.02)]
+_sill_a_pts = [(0, -_py, 0.79), (0, _py, 0.79), (0, -_py, 2.44), (0, _py, 2.44), (0, -_py, 4.09), (0, _py, 4.09)]
+_sill_l_pts = [(0, -_py, 0.68), (0, _py, 0.68), (0, -_py, 2.33), (0, _py, 2.33), (0, -_py, 3.98), (0, _py, 3.98)]
+
+dock_sills  = inst(_sill_body,  at=_sill_pts,   group="lifter/stations", name="dock_sill")
+dock_ambers = inst(_sill_amber, at=_sill_a_pts, group="lifter/stations", name="dock_amber")
+dock_leds   = inst(_sill_led,   at=_sill_l_pts, group="lifter/lighting", name="dock_led")
+
+# Illuminated 3D Floor Level Digital Badges ("01", "02", "03") mounted on outer -X & +X flanks
+_plaque_box = box(0.038, 0.38, 0.24) | bevel("vertical", 0.012, segs=1) | mat("dark_chassis", color=(0.08, 0.11, 0.16), metallic=0.72, roughness=0.32)
+_plaque_bar = box(0.044, 0.028, 0.19) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.25, 0.12, 0.0))
+_plq_pts = [(-0.895, -0.36, 1.28), (0.895, -0.36, 1.28),
+            (-0.895, -0.36, 2.86), (0.895, -0.36, 2.86),
+            (-0.895, -0.36, 4.35), (0.895, -0.36, 4.35)]
+_plb_pts = [(-0.895, -0.52, 1.28), (0.895, -0.52, 1.28),
+            (-0.895, -0.52, 2.86), (0.895, -0.52, 2.86),
+            (-0.895, -0.52, 4.35), (0.895, -0.52, 4.35)]
+level_plaques = inst(_plaque_box, at=_plq_pts, group="lifter/badges", name="level_plaque")
+level_bars    = inst(_plaque_bar, at=_plb_pts, group="lifter/badges", name="plaque_accent")
+
+# 3D glowing digits on +X (facing right) and -X (facing left)
+_d01_p = text3d("01", height=0.135, depth=0.014) | rot(90, 0, 90)  | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12)
+_d02_p = text3d("02", height=0.135, depth=0.014) | rot(90, 0, 90)  | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12)
+_d03_p = text3d("03", height=0.135, depth=0.014) | rot(90, 0, 90)  | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12)
+_d01_m = text3d("01", height=0.135, depth=0.014) | rot(90, 0, -90) | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12)
+_d02_m = text3d("02", height=0.135, depth=0.014) | rot(90, 0, -90) | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12)
+_d03_m = text3d("03", height=0.135, depth=0.014) | rot(90, 0, -90) | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12)
+
+lvl01_r = _d01_p | move( 0.918, -0.34, 1.28) | group("lifter/badges")
+lvl02_r = _d02_p | move( 0.918, -0.34, 2.86) | group("lifter/badges")
+lvl03_r = _d03_p | move( 0.918, -0.34, 4.35) | group("lifter/badges")
+lvl01_l = _d01_m | move(-0.918, -0.34, 1.28) | group("lifter/badges")
+lvl02_l = _d02_m | move(-0.918, -0.34, 2.86) | group("lifter/badges")
+lvl03_l = _d03_m | move(-0.918, -0.34, 4.35) | group("lifter/badges")
+
+# --- 4. High-Speed Lifting Carriage / Roller Deck (Docked at L1: Roller Top = 0.850m) ---
+# Under-carriage chassis & shock base (Z = 0.62..0.74)
+car_under  = box(1.24, 1.32, 0.085, z0=0.655) | bevel("vertical", 0.018, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.34) | group("lifter/carriage")
+_car_cross = box(1.28, 0.12, 0.065) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+car_crosses = inst(_car_cross, at=[(0, -0.52, 0.625), (0, 0.52, 0.625)], group="lifter/carriage", name="car_crossbeam")
+
+# Armored side carriage skirts + amber safety guide rails + cyan transfer alignment lamps
+_car_side  = box(0.088, 1.36, 0.22) | bevel("vertical", 0.012, segs=2) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_car_amber = box(0.064, 1.38, 0.052) | bevel("vertical", 0.008, segs=1) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.28, 0.14, 0.0))
+_car_led   = box(0.022, 1.24, 0.018) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12)
+
+car_sides  = inst(_car_side,  at=[(-0.625, 0, 0.77),  (0.625, 0, 0.77)],  group="lifter/carriage", name="car_skirt")
+car_ambers = inst(_car_amber, at=[(-0.635, 0, 0.905), (0.635, 0, 0.905)], group="lifter/carriage", name="car_guard")
+car_leds   = inst(_car_led,   at=[(-0.585, 0, 0.905), (0.585, 0, 0.905)], group="lifter/carriage", name="car_transfer_led")
+
+# Tall precision linear guide-shoe uprights gripping the central guide masts + hoist clevis heads
+_shoe_upright = box(0.085, 0.28, 1.18) | bevel("vertical", 0.012, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26)
+_shoe_clamp   = box(0.115, 0.32, 0.14) | bevel("vertical", 0.010, segs=1) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20)
+_shoe_top     = box(0.115, 0.50, 0.095) | bevel("vertical", 0.012, segs=1) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.22, 0.11, 0.0))
+
+car_shoes   = inst(_shoe_upright, at=[(-0.695, 0, 1.24), (0.695, 0, 1.24)], group="lifter/carriage", name="guide_shoe")
+car_clamps  = inst(_shoe_clamp,   at=[(-0.715, 0, 0.80), (0.715, 0, 0.80), (-0.715, 0, 1.66), (0.715, 0, 1.66)], group="lifter/carriage", name="shoe_clamp")
+car_clevises = inst(_shoe_top,    at=[(-0.705, 0, 1.84), (0.705, 0, 1.84)], group="lifter/carriage", name="hoist_clevis")
+
+# 7 Powered Stainless Rollers on Carriage Deck (Center Z = 0.812m, r = 0.038m -> Top = 0.850m EXACT)
+_cr_body = cyl(0.038, 1.06, segs=24, axis=x) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.92, roughness=0.18)
+_cr_cap  = cyl(0.041, 0.036, segs=20, axis=x) | smooth(35) | mat("anodized_navy", color=(0.14, 0.25, 0.40), metallic=0.82, roughness=0.26)
+_cr_pts  = [(0.0, -0.54 + i * 0.18, 0.812) for i in range(7)]
+_crc_l   = [(-0.545, -0.54 + i * 0.18, 0.812) for i in range(7)]
+_crc_r   = [( 0.545, -0.54 + i * 0.18, 0.812) for i in range(7)]
+
+car_rollers = inst(_cr_body, at=_cr_pts, group="lifter/carriage", name="car_roller")
+car_caps_l  = inst(_cr_cap,  at=_crc_l,  group="lifter/carriage", name="car_bearing_l")
+car_caps_r  = inst(_cr_cap,  at=_crc_r,  group="lifter/carriage", name="car_bearing_r")
+
+# --- 5. Sculpted Overhead Hoist Crown & Servo Drive Bridge (Z = 4.56..5.22m) ---
+# Outer chamfered pearl-white aero canopy ring + dark structural beam core
+_crn_fb_core = box(1.80, 0.16, 0.28) | bevel("vertical", 0.018, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_crn_fb_clad = box(1.88, 0.05, 0.22) | bevel("vertical", 0.012, segs=1) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_crn_fb_led  = box(1.36, 0.022, 0.036) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12)
+
+crown_fb_cores = inst(_crn_fb_core, at=[(0, -_py, 4.72), (0, _py, 4.72)], group="lifter/crown", name="crown_beam_fb")
+crown_fb_clads = inst(_crn_fb_clad, at=[(0, -0.79, 4.73), (0, 0.79, 4.73)], group="lifter/crown", name="crown_shroud_fb")
+crown_fb_leds  = inst(_crn_fb_led,  at=[(0, -0.822, 4.73), (0, 0.822, 4.73)], group="lifter/lighting", name="crown_halo_fb")
+
+_crn_lr_core = box(0.18, 1.56, 0.28) | bevel("vertical", 0.018, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_crn_lr_clad = box(0.05, 1.62, 0.22) | bevel("vertical", 0.012, segs=1) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_crn_lr_led  = box(0.022, 1.12, 0.036) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12)
+
+crown_lr_cores = inst(_crn_lr_core, at=[(-_px, 0, 4.72), (_px, 0, 4.72)], group="lifter/crown", name="crown_beam_lr")
+crown_lr_clads = inst(_crn_lr_clad, at=[(-0.925, 0, 4.73), (0.925, 0, 4.73)], group="lifter/crown", name="crown_shroud_lr")
+crown_lr_leds  = inst(_crn_lr_led,  at=[(-0.956, 0, 4.73), (0.956, 0, 4.73)], group="lifter/lighting", name="crown_halo_lr")
+
+# Corner crown amber beacon caps
+_crn_cap = box(0.20, 0.20, 0.065) | bevel("vertical", 0.02, segs=2) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.30, 0.15, 0.0))
+crown_caps = inst(_crn_cap, at=[(-_px, -_py, 4.89), (_px, -_py, 4.89), (-_px, _py, 4.89), (_px, _py, 4.89)], group="lifter/crown", name="crown_cap")
+
+# Central overhead machinery deck spanning left-right crown beams
+crown_bridge = box(1.62, 0.56, 0.08, z0=4.68) | bevel("vertical", 0.016, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.75, roughness=0.32) | group("lifter/crown")
+
+# Overhead Main Hoist Axle, Grooved Drum & Twin Flanged Cable Sheaves (aligned over hoist_cables!)
+hoist_shaft = cyl(0.062, 1.66, segs=24, axis=x, at=(0, 0, 4.94)) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.92, roughness=0.18) | group("lifter/crown")
+hoist_drum  = cyl(0.145, 0.62, segs=32, axis=x, at=(0, 0, 4.94)) | smooth(35) | mat("anodized_navy", color=(0.14, 0.25, 0.40), metallic=0.82, roughness=0.26) | group("lifter/crown")
+
+_sheave_hub = cyl(0.195, 0.095, segs=32, axis=x) | smooth(35) | mat("dark_chassis", color=(0.11, 0.14, 0.20), metallic=0.78, roughness=0.28)
+_sheave_rim = cyl(0.225, 0.026, segs=32, axis=x) | smooth(35) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.45, roughness=0.25, emissive=(0.24, 0.12, 0.0))
+hoist_sheaves = inst(_sheave_hub, at=[(-0.68, 0, 4.94), (0.68, 0, 4.94)], group="lifter/crown", name="sheave_hub")
+hoist_flanges = inst(_sheave_rim, at=[(-0.725, 0, 4.94), (-0.635, 0, 4.94), (0.635, 0, 4.94), (0.725, 0, 4.94)], group="lifter/crown", name="sheave_rim")
+
+# Heavy-duty pillow-block bearing housings supporting the hoist shaft
+_pillow = box(0.12, 0.26, 0.24) | bevel("vertical", 0.015, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.75, roughness=0.30)
+_pillow_cap = box(0.125, 0.22, 0.045) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20)
+crown_pillows = inst(_pillow,     at=[(-0.46, 0, 4.88), (0.46, 0, 4.88)], group="lifter/crown", name="bearing_block")
+crown_pcaps   = inst(_pillow_cap, at=[(-0.46, 0, 5.02), (0.46, 0, 5.02)], group="lifter/crown", name="bearing_cap")
+
+# High-torque overhead servo motor + finned cooling jacket + planetary gearbox
+crown_gearbox = box(0.28, 0.24, 0.26, at=(0.0, 0.32, 4.90)) | bevel("vertical", 0.02, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26) | group("lifter/crown")
+crown_motor   = cyl(0.105, 0.38, segs=24, axis=x, at=(0.30, 0.32, 4.90)) | smooth(35) | mat("dark_chassis", color=(0.11, 0.14, 0.20), metallic=0.78, roughness=0.30) | group("lifter/crown")
+crown_m_end   = cyl(0.108, 0.036, segs=24, axis=x, at=(0.505, 0.32, 4.90)) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.92, roughness=0.18) | group("lifter/crown")
+crown_m_led   = cyl(0.112, 0.018, segs=24, axis=x, at=(0.465, 0.32, 4.90)) | smooth(35) | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12) | group("lifter/crown")
+
+# Cooling fin rings around crown hoist motor + brushed steel safety roll-bar arches over sheaves
+_m_fin = cyl(0.118, 0.014, segs=24, axis=x) | smooth(35) | mat("brushed_steel", color=(0.68, 0.76, 0.84), metallic=0.88, roughness=0.22)
+motor_fins = inst(_m_fin, at=[(0.16 + i * 0.048, 0.32, 4.90) for i in range(6)], group="lifter/crown", name="motor_fin")
+
+_sheave_guard = arc_tube(center=(0, 0, 4.94), rx=0.27, rz=0.27, start=-10, end=190, r=0.016) | rot(0, 0, 90) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.90, roughness=0.20)
+sheave_guards = inst(_sheave_guard, at=[(-0.68, 0, 0), (0.68, 0, 0)], group="lifter/crown", name="sheave_guard")
+
+# --- 6. Floor-Side Integrated Smart Edge-PLC Control Cabinet (+X flank, Z = 0..1.72m) ---
+plc_plinth = box(0.38, 0.56, 0.08, z0=0.0, at=(1.10, 0.28, 0.0)) | bevel("vertical", 0.015, segs=1) | mat("dark_chassis", color=(0.09, 0.12, 0.17), metallic=0.72, roughness=0.36) | group("lifter/plc")
+plc_body   = box(0.36, 0.52, 1.28, z0=0.08, at=(1.10, 0.28, 0.0)) | bevel("vertical", 0.022, segs=2) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20) | group("lifter/plc")
+plc_door   = box(0.025, 0.44, 1.14, at=(1.285, 0.28, 0.72)) | bevel("vertical", 0.008, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.78, roughness=0.28) | group("lifter/plc")
+plc_screen = box(0.016, 0.28, 0.22, at=(1.302, 0.28, 1.02)) | mat("tinted_glass", color=(0.04, 0.10, 0.18), metallic=0.20, roughness=0.06, alpha=0.88) | group("lifter/plc")
+plc_hud    = box(0.010, 0.20, 0.022, at=(1.312, 0.28, 1.06)) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12) | group("lifter/plc")
+plc_hud2   = box(0.010, 0.13, 0.016, at=(1.312, 0.245, 1.01)) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12) | group("lifter/plc")
+
+# Cooling vent louvers on lower PLC door
+_louver = box(0.014, 0.28, 0.018) | mat("dark_chassis", color=(0.08, 0.10, 0.14), metallic=0.70, roughness=0.38)
+_lv_pts = [(1.300, 0.28, 0.28 + i * 0.042) for i in range(6)]
+plc_louvers = inst(_louver, at=_lv_pts, group="lifter/plc", name="vent_louver")
+
+# Top Smart Status Beacon Tower Light (三色状态指示灯柱)
+beacon_stem  = cyl(0.018, 0.18, segs=16, axis=z, at=(1.10, 0.44, 1.45)) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.90, roughness=0.20) | group("lifter/plc")
+beacon_base  = cyl(0.036, 0.04, segs=20, axis=z, at=(1.10, 0.44, 1.56)) | smooth(35) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.32) | group("lifter/plc")
+beacon_cyan  = cyl(0.034, 0.08, segs=20, axis=z, at=(1.10, 0.44, 1.62)) | smooth(35) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.92, 1.0), roughness=0.10) | group("lifter/plc")
+beacon_amber = cyl(0.034, 0.055, segs=20, axis=z, at=(1.10, 0.44, 1.69)) | smooth(35) | mat("accent_amber", color=(1.0, 0.70, 0.15), metallic=0.25, roughness=0.20, emissive=(0.35, 0.18, 0.0)) | group("lifter/plc")
+beacon_cap   = cyl(0.036, 0.022, segs=20, axis=z, at=(1.10, 0.44, 1.728)) | smooth(35) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.32) | group("lifter/plc")

@@ -1,0 +1,321 @@
+# ==============================================================================
+# Smart AS/RS Cyber-Logistics Transfer Hub Showcase (三机联动科技展示场景)
+# Combines:
+#   1. 3-Level High-Tech Vertical Lifter (y = +1.46)
+#   2. Smart Modular Roller Conveyor + AI Vision Portal (y = -0.70, docked at Z=0.850m)
+#   3. High-Tech Four-Way Shuttle #1 on Lifter Carriage (y = +1.46, Z=0.850m)
+#   4. High-Tech Four-Way Shuttle #2 on 4-Way Cross-Rail Demo Pad (x = -1.78, y = -0.65, Z=0.06m)
+#   5. Futuristic Smart Pallet Cargo Box (#ff9f43 warm apricot-orange) on Conveyor
+# Units: meters (Z-up in Sculta -> auto Y-up in GLB)
+# ==============================================================================
+units("m")
+
+def oct2d(hw, hd, c) = [(-hw+c, -hd), (hw-c, -hd), (hw, -hd+c), (hw, hd-c), (hw-c, hd), (-hw+c, hd), (-hw, hd-c), (-hw, -hd+c)]
+
+# ==============================================================================
+# 0. ARCHITECTURAL SHOWCASE PLATFORM & 4-WAY CROSS-RAIL TRACK PAD
+# ==============================================================================
+floor_slab = box(4.70, 5.20, 0.06, at=(0.55, 0.08, -0.03)) | bevel("vertical", 0.06, segs=2) | mat("floor_slate", color=(0.13, 0.16, 0.21), metallic=0.35, roughness=0.55) | group("scene/floor")
+floor_trim = extrude2d([(-1.77,-2.49),(2.87,-2.49),(2.87,2.65),(-1.77,2.65)], -0.004, 0.004, holes=[[(-1.71,-2.43),(2.81,-2.43),(2.81,2.59),(-1.71,2.59)]]) | mat("led_cyan", color=(0.05, 0.88, 1.0), emissive=(0.04, 0.72, 0.88), roughness=0.20) | group("scene/floor")
+
+# Precision 4-Way Cross-Rail Demo Track for Shuttle #2 (front-right hero foreground, rail top Z = 0.060)
+_cx = 1.82
+_cy = -1.02
+_rail_y = box(0.065, 1.85, 0.060) | bevel("vertical", 0.008, segs=1) | mat("brushed_steel", color=(0.70, 0.78, 0.86), metallic=0.90, roughness=0.22)
+_rail_x = box(1.65, 0.065, 0.060) | bevel("vertical", 0.008, segs=1) | mat("brushed_steel", color=(0.70, 0.78, 0.86), metallic=0.90, roughness=0.22)
+_rail_glow_y = box(0.016, 1.80, 0.010) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.82, 1.0), roughness=0.14)
+_rail_glow_x = box(1.60, 0.016, 0.010) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.82, 1.0), roughness=0.14)
+
+demo_rails_y = inst(_rail_y, at=[(_cx - 0.525, _cy, 0.03), (_cx + 0.525, _cy, 0.03)], group="scene/rails", name="rail_y")
+demo_rails_x = inst(_rail_x, at=[(_cx, _cy - 0.525, 0.03), (_cx, _cy + 0.525, 0.03)], group="scene/rails", name="rail_x")
+demo_glow_y  = inst(_rail_glow_y, at=[(_cx - 0.525, _cy, 0.008), (_cx + 0.525, _cy, 0.008)], group="scene/rails", name="rail_led_y")
+demo_glow_x  = inst(_rail_glow_x, at=[(_cx, _cy - 0.525, 0.008), (_cx, _cy + 0.525, 0.008)], group="scene/rails", name="rail_led_x")
+
+# ==============================================================================
+# 1. SMART ROLLER CONVEYOR LINE (Center Y = -0.70, Transfer Port +Y at +0.70)
+# ==============================================================================
+_cvy = -0.70
+
+_foot_plate = box(0.20, 0.24, 0.022) | bevel("vertical", 0.02, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.70, roughness=0.36)
+conv_feet = inst(_foot_plate, at=[(-0.63, _cvy-1.05, 0.011), (0.63, _cvy-1.05, 0.011), (-0.63, _cvy, 0.011), (0.63, _cvy, 0.011), (-0.63, _cvy+1.05, 0.011), (0.63, _cvy+1.05, 0.011)], group="conveyor/legs", name="foot")
+
+_leg_col = loft([(0.022, [(-0.07,-0.085),(0.07,-0.085),(0.07,0.085),(-0.07,0.085)]), (0.640, [(-0.055,-0.065),(0.055,-0.065),(0.055,0.065),(-0.055,0.065)])]) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.78, roughness=0.28)
+_leg_rib = box(0.024, 0.095, 0.56) | mat("brushed_steel", color=(0.70, 0.78, 0.86), metallic=0.88, roughness=0.22)
+conv_legs = inst(_leg_col, at=[(-0.63, _cvy-1.05, 0), (0.63, _cvy-1.05, 0), (-0.63, _cvy, 0), (0.63, _cvy, 0), (-0.63, _cvy+1.05, 0), (0.63, _cvy+1.05, 0)], group="conveyor/legs", name="stanchion")
+conv_ribs = inst(_leg_rib, at=[(-0.57, _cvy-1.05, 0.34), (0.57, _cvy-1.05, 0.34), (-0.57, _cvy, 0.34), (0.57, _cvy, 0.34), (-0.57, _cvy+1.05, 0.34), (0.57, _cvy+1.05, 0.34)], group="conveyor/legs", name="leg_spine")
+
+_tie_beam = box(1.16, 0.068, 0.068) | bevel("vertical", 0.008, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.68, roughness=0.36)
+_long_tie = box(0.048, 2.04, 0.052) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.78, roughness=0.28)
+conv_ties  = inst(_tie_beam, at=[(0, _cvy-1.05, 0.24), (0, _cvy, 0.24), (0, _cvy+1.05, 0.24)], group="conveyor/legs", name="tie")
+conv_lties = inst(_long_tie, at=[(-0.63, _cvy, 0.24), (0.63, _cvy, 0.24)], group="conveyor/legs", name="long_tie")
+
+conv_pan = box(1.16, 2.66, 0.055, at=(0, _cvy, 0.688)) | bevel("vertical", 0.015, segs=1) | mat("dark_chassis", color=(0.09, 0.12, 0.17), metallic=0.65, roughness=0.40) | group("conveyor/bed")
+
+_lower_ch   = box(0.125, 2.74, 0.095) | bevel("vertical", 0.012, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.70, roughness=0.35)
+_inner_wall = box(0.052, 2.72, 0.145) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.78, roughness=0.28)
+_aero_panel = box(0.088, 0.80, 0.138) | bevel("vertical", 0.018, segs=2) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_seam_post  = box(0.092, 0.055, 0.142) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.70, roughness=0.35)
+_top_cap    = box(0.132, 2.74, 0.022) | bevel("vertical", 0.008, segs=1) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20)
+_guide_lip  = box(0.030, 2.64, 0.032) | bevel("vertical", 0.006, segs=1) | mat("pearl_shell", color=(0.90, 0.94, 0.98), metallic=0.35, roughness=0.22)
+
+conv_lch   = inst(_lower_ch,   at=[(-0.635, _cvy, 0.678), (0.635, _cvy, 0.678)], group="conveyor/frame", name="lower_ch")
+conv_iwall = inst(_inner_wall, at=[(-0.598, _cvy, 0.798), (0.598, _cvy, 0.798)], group="conveyor/frame", name="inner_wall")
+conv_aero  = inst(_aero_panel, at=[(-0.662, _cvy-0.84, 0.795), (-0.662, _cvy, 0.795), (-0.662, _cvy+0.84, 0.795), (0.662, _cvy-0.84, 0.795), (0.662, _cvy, 0.795), (0.662, _cvy+0.84, 0.795)], group="conveyor/frame", name="aero_panel")
+conv_seams = inst(_seam_post,  at=[(-0.654, _cvy-0.42, 0.795), (-0.654, _cvy+0.42, 0.795), (0.654, _cvy-0.42, 0.795), (0.654, _cvy+0.42, 0.795)], group="conveyor/frame", name="seam")
+conv_caps  = inst(_top_cap,    at=[(-0.640, _cvy, 0.875), (0.640, _cvy, 0.875)], group="conveyor/frame", name="top_cap")
+conv_lips  = inst(_guide_lip,  at=[(-0.665, _cvy, 0.902), (0.665, _cvy, 0.902)], group="conveyor/frame", name="guide_lip")
+
+# Side cyan LED rails + directional flow chevrons
+_led_groove = box(0.018, 2.48, 0.028) | mat("dark_chassis", color=(0.08, 0.10, 0.14), metallic=0.65, roughness=0.38)
+_led_strip  = box(0.014, 2.44, 0.014) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.86, 1.0), roughness=0.14)
+_chev_hi    = box(0.014, 0.088, 0.018) | rot(-32, 0, 0) | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12)
+_chev_lo    = box(0.014, 0.088, 0.018) | rot(32, 0, 0)  | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12)
+_top_led    = box(0.038, 0.42, 0.012) | bevel("vertical", 0.006, segs=1) | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12)
+
+conv_grooves = inst(_led_groove, at=[(-0.706, _cvy, 0.795), (0.706, _cvy, 0.795)], group="conveyor/lighting", name="groove")
+conv_leds    = inst(_led_strip,  at=[(-0.713, _cvy, 0.795), (0.713, _cvy, 0.795)], group="conveyor/lighting", name="led_rail")
+conv_chev_h  = inst(_chev_hi,    at=[(-0.716, _cvy-0.84, 0.818), (-0.716, _cvy, 0.818), (-0.716, _cvy+0.84, 0.818), (0.716, _cvy-0.84, 0.818), (0.716, _cvy, 0.818), (0.716, _cvy+0.84, 0.818)], group="conveyor/lighting", name="chev_hi")
+conv_chev_l  = inst(_chev_lo,    at=[(-0.716, _cvy-0.84, 0.772), (-0.716, _cvy, 0.772), (-0.716, _cvy+0.84, 0.772), (0.716, _cvy-0.84, 0.772), (0.716, _cvy, 0.772), (0.716, _cvy+0.84, 0.772)], group="conveyor/lighting", name="chev_lo")
+conv_dleds   = inst(_top_led,    at=[(-0.615, _cvy+0.98, 0.892), (0.615, _cvy+0.98, 0.892)], group="conveyor/lighting", name="dock_led")
+
+# 14 Powered Stainless Rollers (Crown Top = Z 0.850m)
+_roller_body   = cyl(0.038, 1.06, segs=22, axis=x) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.92, roughness=0.18)
+_roller_collar = cyl(0.041, 0.036, segs=18, axis=x) | smooth(35) | mat("anodized_navy", color=(0.14, 0.25, 0.40), metallic=0.82, roughness=0.26)
+_roller_groove = cyl(0.0395, 0.014, segs=18, axis=x) | smooth(35) | mat("rubber_dark", color=(0.07, 0.08, 0.10), metallic=0.10, roughness=0.75)
+
+conv_rollers  = inst(_roller_body,   at=[(0, _cvy - 1.2025 + i * 0.185, 0.812) for i in range(14)], group="conveyor/rollers", name="roller")
+conv_bear_l   = inst(_roller_collar, at=[(-0.545, _cvy - 1.2025 + i * 0.185, 0.812) for i in range(14)], group="conveyor/rollers", name="bearing_l")
+conv_bear_r   = inst(_roller_collar, at=[( 0.545, _cvy - 1.2025 + i * 0.185, 0.812) for i in range(14)], group="conveyor/rollers", name="bearing_r")
+conv_band_l   = inst(_roller_groove, at=[(-0.460, _cvy - 1.2025 + i * 0.185, 0.812) for i in range(14)], group="conveyor/rollers", name="band_l")
+conv_band_r   = inst(_roller_groove, at=[( 0.460, _cvy - 1.2025 + i * 0.185, 0.812) for i in range(14)], group="conveyor/rollers", name="band_r")
+
+# Corner bumpers, Servo drive, HMI & AI Vision Portal
+_end_bump = box(0.148, 0.14, 0.22) | bevel("vertical", 0.018, segs=2) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.26, emissive=(0.25, 0.12, 0.0))
+_end_cap  = box(0.156, 0.045, 0.17) | bevel("vertical", 0.008, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.68, roughness=0.38)
+conv_bumps = inst(_end_bump, at=[(-0.635, _cvy-1.34, 0.765), (0.635, _cvy-1.34, 0.765), (-0.635, _cvy+1.34, 0.765), (0.635, _cvy+1.34, 0.765)], group="conveyor/safety", name="bumper")
+conv_rcaps = inst(_end_cap,  at=[(-0.635, _cvy-1.395, 0.765), (0.635, _cvy-1.395, 0.765), (-0.635, _cvy+1.395, 0.765), (0.635, _cvy+1.395, 0.765)], group="conveyor/safety", name="rubber")
+
+conv_drive_h = box(0.16, 0.36, 0.20, at=(-0.815, _cvy-0.42, 0.70)) | bevel("vertical", 0.022, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26) | group("conveyor/drive")
+conv_servo_b = cyl(0.072, 0.26, segs=20, axis=y, at=(-0.815, _cvy-0.68, 0.70)) | smooth(35) | mat("dark_chassis", color=(0.11, 0.15, 0.21), metallic=0.78, roughness=0.30) | group("conveyor/drive")
+conv_servo_r = cyl(0.076, 0.014, segs=20, axis=y, at=(-0.815, _cvy-0.785, 0.70)) | smooth(35) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.85, 1.0), roughness=0.14) | group("conveyor/drive")
+_fin_plate   = box(0.125, 0.018, 0.032) | mat("brushed_steel", color=(0.68, 0.76, 0.84), metallic=0.88, roughness=0.22)
+conv_dfins   = inst(_fin_plate, at=[(-0.815, _cvy - 0.54 + i * 0.04, 0.816) for i in range(7)], group="conveyor/drive", name="fin")
+
+conv_hmi_b = box(0.072, 0.26, 0.175, at=(0.800, _cvy+0.42, 0.625)) | bevel("vertical", 0.014, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.26) | group("conveyor/hmi")
+conv_hmi_g = box(0.010, 0.20, 0.115, at=(0.838, _cvy+0.42, 0.635)) | mat("tinted_glass", color=(0.04, 0.10, 0.18), metallic=0.20, roughness=0.06, alpha=0.88) | group("conveyor/hmi")
+conv_hmi_l = box(0.008, 0.15, 0.014, at=(0.844, _cvy+0.42, 0.660)) | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12) | group("conveyor/hmi")
+conv_estop = cyl(0.020, 0.028, segs=16, axis=z, at=(0.800, _cvy+0.50, 0.726)) | smooth(35) | mat("accent_amber", color=(1.0, 0.30, 0.14), metallic=0.25, roughness=0.28, emissive=(0.35, 0.05, 0.02)) | group("conveyor/hmi")
+
+# Vision & Barcode Portal Arch at +Y end of Conveyor
+_gate_post = loft([(0.886, [(-0.036,-0.062),(0.036,-0.062),(0.036,0.062),(-0.036,0.062)]), (1.480, [(-0.028,-0.048),(0.028,-0.048),(0.028,0.048),(-0.028,0.048)])]) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.32)
+_gate_fin  = box(0.018, 0.072, 0.52) | bevel("vertical", 0.006, segs=1) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_gate_lens = box(0.012, 0.024, 0.44) | mat("led_cyan", color=(0.08, 0.95, 1.0), emissive=(0.08, 0.90, 1.0), roughness=0.12)
+conv_gposts  = inst(_gate_post, at=[(-0.675, _cvy+1.04, 0.0), (0.675, _cvy+1.04, 0.0)], group="conveyor/portal", name="gate_post")
+conv_gfins   = inst(_gate_fin,  at=[(-0.712, _cvy+1.04, 1.18), (0.712, _cvy+1.04, 1.18)], group="conveyor/portal", name="gate_fin")
+conv_glenses = inst(_gate_lens, at=[(-0.642, _cvy+1.04, 1.18), (0.642, _cvy+1.04, 1.18)], group="conveyor/portal", name="gate_lens")
+
+conv_parch  = box(1.46, 0.125, 0.095, at=(0, _cvy+1.04, 1.528)) | bevel("vertical", 0.022, segs=2) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20) | group("conveyor/portal")
+conv_pspine = box(1.34, 0.140, 0.044, at=(0, _cvy+1.04, 1.535)) | bevel("vertical", 0.012, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.26) | group("conveyor/portal")
+conv_pledf  = box(0.92, 0.014, 0.016, at=(0, _cvy+0.968, 1.535)) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12) | group("conveyor/portal")
+conv_pledb  = box(0.92, 0.014, 0.016, at=(0, _cvy+1.112, 1.535)) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12) | group("conveyor/portal")
+conv_spod   = box(0.28, 0.155, 0.072, at=(0, _cvy+1.04, 1.462)) | bevel("vertical", 0.018, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.30) | group("conveyor/portal")
+conv_slens  = box(0.18, 0.065, 0.012, at=(0, _cvy+1.04, 1.422)) | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.12, 0.92, 1.0), roughness=0.10) | group("conveyor/portal")
+
+# ==============================================================================
+# 2. SMART CARGO PALLET BOX ON CONVEYOR (Project Signature Warm Apricot-Orange)
+# ==============================================================================
+_box_y = _cvy - 0.52
+pallet_base = box(0.96, 0.96, 0.085, at=(0, _box_y, 0.893)) | bevel("vertical", 0.025, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.65, roughness=0.38) | group("cargo/pallet")
+cargo_body  = box(0.86, 0.86, 0.44, at=(0, _box_y, 1.155)) | bevel("vertical", 0.032, segs=2) | mat("cargo_orange", color=(1.0, 0.62, 0.26), metallic=0.18, roughness=0.34) | group("cargo/pallet")
+cargo_lid   = box(0.88, 0.88, 0.042, at=(0, _box_y, 1.385)) | bevel("vertical", 0.030, segs=2) | mat("dark_chassis", color=(0.12, 0.16, 0.22), metallic=0.68, roughness=0.32) | group("cargo/pallet")
+cargo_tag   = box(0.014, 0.24, 0.095, at=(0.432, _box_y, 1.20)) | mat("pearl_shell", color=(0.94, 0.96, 0.99), metallic=0.15, roughness=0.25) | group("cargo/pallet")
+cargo_rfid  = box(0.016, 0.16, 0.018, at=(0.435, _box_y, 1.22)) | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12) | group("cargo/pallet")
+
+# ==============================================================================
+# 3. 3-LEVEL HIGH-TECH VERTICAL LIFTER (Center Y = +1.46, Docked to Conveyor!)
+# ==============================================================================
+_ly = 1.46
+_px = 0.82
+_py = 0.70
+
+_base_plate = box(0.28, 0.28, 0.032) | bevel("vertical", 0.025, segs=2) | mat("dark_chassis", color=(0.09, 0.12, 0.17), metallic=0.72, roughness=0.35)
+_base_boot  = box(0.20, 0.20, 0.34) | bevel("vertical", 0.022, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.70, roughness=0.35)
+_base_amber = box(0.212, 0.212, 0.085) | bevel("vertical", 0.022, segs=2) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.26, emissive=(0.25, 0.12, 0.0))
+
+lift_bplates = inst(_base_plate, at=[(-_px, _ly-_py, 0.016), (_px, _ly-_py, 0.016), (-_px, _ly+_py, 0.016), (_px, _ly+_py, 0.016)], group="lifter/structure", name="base_plate")
+lift_bboots  = inst(_base_boot,  at=[(-_px, _ly-_py, 0.20),  (_px, _ly-_py, 0.20),  (-_px, _ly+_py, 0.20),  (_px, _ly+_py, 0.20)],  group="lifter/structure", name="base_boot")
+lift_bambers = inst(_base_amber, at=[(-_px, _ly-_py, 0.36),  (_px, _ly-_py, 0.36),  (-_px, _ly+_py, 0.36),  (_px, _ly+_py, 0.36)],  group="lifter/structure", name="safety_collar")
+
+_col_core = box(0.145, 0.145, 4.56) | bevel("vertical", 0.018, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_col_clad = box(0.036, 0.120, 4.12) | bevel("vertical", 0.008, segs=1) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_col_led  = box(0.016, 0.026, 4.10) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.86, 1.0), roughness=0.14)
+
+lift_cols  = inst(_col_core, at=[(-_px, _ly-_py, 2.31), (_px, _ly-_py, 2.31), (-_px, _ly+_py, 2.31), (_px, _ly+_py, 2.31)], group="lifter/structure", name="corner_col")
+lift_clads = inst(_col_clad, at=[(-0.905, _ly-_py, 2.48), (0.905, _ly-_py, 2.48), (-0.905, _ly+_py, 2.48), (0.905, _ly+_py, 2.48)], group="lifter/structure", name="col_fin")
+lift_leds  = inst(_col_led,  at=[(-0.742, _ly-_py, 2.48), (0.742, _ly-_py, 2.48), (-0.742, _ly+_py, 2.48), (0.742, _ly+_py, 2.48)], group="lifter/lighting", name="tower_led")
+
+_base_tie  = box(0.14, 1.56, 0.12) | bevel("vertical", 0.012, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.35)
+_mast_beam = box(0.11, 0.18, 4.56) | bevel("vertical", 0.012, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.75, roughness=0.32)
+_mast_rail = box(0.036, 0.095, 4.54) | mat("brushed_steel", color=(0.76, 0.84, 0.92), metallic=0.92, roughness=0.16)
+_cable     = cyl(0.011, 3.12, segs=12, axis=z) | smooth(35) | mat("brushed_steel", color=(0.68, 0.76, 0.84), metallic=0.88, roughness=0.24)
+
+lift_bties  = inst(_base_tie,  at=[(-_px, _ly, 0.09), (_px, _ly, 0.09)], group="lifter/structure", name="base_tie")
+lift_masts  = inst(_mast_beam, at=[(-_px, _ly, 2.31), (_px, _ly, 2.31)], group="lifter/guides", name="guide_mast")
+lift_rails  = inst(_mast_rail, at=[(-0.755, _ly, 2.31), (0.755, _ly, 2.31)], group="lifter/guides", name="linear_rail")
+lift_cables = inst(_cable,     at=[(-0.68, _ly-0.17, 3.39), (-0.68, _ly+0.17, 3.39), (0.68, _ly-0.17, 3.39), (0.68, _ly+0.17, 3.39)], group="lifter/guides", name="hoist_cable")
+
+# Stations: side girders, diagonal trusses, tinted safety glass, docking sills, 3D level badges
+_side_beam = box(0.125, 1.38, 0.14) | bevel("vertical", 0.01, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_brace_a   = box(0.042, 0.055, 1.56) | rot(24, 0, 0)  | mat("brushed_steel", color=(0.66, 0.75, 0.84), metallic=0.86, roughness=0.24)
+_brace_b   = box(0.042, 0.055, 1.56) | rot(-24, 0, 0) | mat("brushed_steel", color=(0.66, 0.75, 0.84), metallic=0.86, roughness=0.24)
+_glass_p   = box(0.018, 0.54, 1.51) | mat("tinted_glass", color=(0.06, 0.14, 0.24), metallic=0.12, roughness=0.08, alpha=0.42, transmission=0.60)
+_glass_t   = box(0.018, 0.54, 0.49) | mat("tinted_glass", color=(0.06, 0.14, 0.24), metallic=0.12, roughness=0.08, alpha=0.42, transmission=0.60)
+
+lift_girders  = inst(_side_beam, at=[(-_px, _ly, 0.74), (_px, _ly, 0.74), (-_px, _ly, 2.39), (_px, _ly, 2.39), (-_px, _ly, 4.04), (_px, _ly, 4.04)], group="lifter/stations", name="side_girder")
+lift_brace_f  = inst(_brace_a,   at=[(-_px, _ly-0.35, 1.56), (_px, _ly-0.35, 1.56), (-_px, _ly-0.35, 3.21), (_px, _ly-0.35, 3.21)], group="lifter/stations", name="brace_f")
+lift_brace_r  = inst(_brace_b,   at=[(-_px, _ly+0.35, 1.56), (_px, _ly+0.35, 1.56), (-_px, _ly+0.35, 3.21), (_px, _ly+0.35, 3.21)], group="lifter/stations", name="brace_r")
+lift_glass    = inst(_glass_p,   at=[(-0.83, _ly-0.36, 1.565), (-0.83, _ly+0.36, 1.565), (0.83, _ly-0.36, 1.565), (0.83, _ly+0.36, 1.565), (-0.83, _ly-0.36, 3.215), (-0.83, _ly+0.36, 3.215), (0.83, _ly-0.36, 3.215), (0.83, _ly+0.36, 3.215)], group="lifter/stations", name="safety_glass")
+lift_glasstop = inst(_glass_t,   at=[(-0.83, _ly-0.36, 4.355), (-0.83, _ly+0.36, 4.355), (0.83, _ly-0.36, 4.355), (0.83, _ly+0.36, 4.355)], group="lifter/stations", name="safety_glass_top")
+
+_sill_body  = box(1.50, 0.095, 0.125) | bevel("vertical", 0.01, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.34)
+_sill_amber = box(1.42, 0.105, 0.036) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.28, 0.14, 0.0))
+_sill_led   = box(0.96, 0.108, 0.014) | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12)
+lift_sills  = inst(_sill_body,  at=[(0, _ly-_py, 0.72), (0, _ly+_py, 0.72), (0, _ly-_py, 2.37), (0, _ly+_py, 2.37), (0, _ly-_py, 4.02), (0, _ly+_py, 4.02)], group="lifter/stations", name="dock_sill")
+lift_sambs  = inst(_sill_amber, at=[(0, _ly-_py, 0.79), (0, _ly+_py, 0.79), (0, _ly-_py, 2.44), (0, _ly+_py, 2.44), (0, _ly-_py, 4.09), (0, _ly+_py, 4.09)], group="lifter/stations", name="dock_amber")
+lift_sleds  = inst(_sill_led,   at=[(0, _ly-_py, 0.68), (0, _ly+_py, 0.68), (0, _ly-_py, 2.33), (0, _ly+_py, 2.33), (0, _ly-_py, 3.98), (0, _ly+_py, 3.98)], group="lifter/lighting", name="dock_led")
+
+_plaque_box = box(0.038, 0.38, 0.24) | bevel("vertical", 0.012, segs=1) | mat("dark_chassis", color=(0.08, 0.11, 0.16), metallic=0.72, roughness=0.32)
+_plaque_bar = box(0.044, 0.028, 0.19) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.25, 0.12, 0.0))
+lift_plqs   = inst(_plaque_box, at=[(-0.895, _ly-0.36, 1.28), (0.895, _ly-0.36, 1.28), (-0.895, _ly-0.36, 2.86), (0.895, _ly-0.36, 2.86), (-0.895, _ly-0.36, 4.35), (0.895, _ly-0.36, 4.35)], group="lifter/badges", name="plaque")
+lift_plbs   = inst(_plaque_bar, at=[(-0.895, _ly-0.52, 1.28), (0.895, _ly-0.52, 1.28), (-0.895, _ly-0.52, 2.86), (0.895, _ly-0.52, 2.86), (-0.895, _ly-0.52, 4.35), (0.895, _ly-0.52, 4.35)], group="lifter/badges", name="plaque_bar")
+
+lvl01_r = text3d("01", height=0.135, depth=0.014) | rot(90, 0, 90) | move(0.918, _ly-0.34, 1.28) | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12) | group("lifter/badges")
+lvl02_r = text3d("02", height=0.135, depth=0.014) | rot(90, 0, 90) | move(0.918, _ly-0.34, 2.86) | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12) | group("lifter/badges")
+lvl03_r = text3d("03", height=0.135, depth=0.014) | rot(90, 0, 90) | move(0.918, _ly-0.34, 4.35) | mat("led_cyan", color=(0.12, 0.96, 1.0), emissive=(0.10, 0.90, 1.0), roughness=0.12) | group("lifter/badges")
+
+# Lifting Carriage docked at Floor 01 (Roller Crown Top = Z 0.850m)
+lift_car_under = box(1.24, 1.32, 0.085, at=(0, _ly, 0.698)) | bevel("vertical", 0.018, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.34) | group("lifter/carriage")
+_car_side   = box(0.088, 1.36, 0.22) | bevel("vertical", 0.012, segs=2) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_car_amber  = box(0.064, 1.38, 0.052) | bevel("vertical", 0.008, segs=1) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.28, 0.14, 0.0))
+_car_led    = box(0.022, 1.24, 0.018) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12)
+_shoe_up    = box(0.085, 0.28, 1.18) | bevel("vertical", 0.012, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26)
+_shoe_clamp = box(0.115, 0.32, 0.14) | bevel("vertical", 0.010, segs=1) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20)
+_shoe_top   = box(0.115, 0.50, 0.095) | bevel("vertical", 0.012, segs=1) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.22, 0.11, 0.0))
+
+lift_csides   = inst(_car_side,    at=[(-0.625, _ly, 0.77), (0.625, _ly, 0.77)], group="lifter/carriage", name="car_skirt")
+lift_cambers  = inst(_car_amber,   at=[(-0.635, _ly, 0.905), (0.635, _ly, 0.905)], group="lifter/carriage", name="car_guard")
+lift_cleds    = inst(_car_led,     at=[(-0.585, _ly, 0.905), (0.585, _ly, 0.905)], group="lifter/carriage", name="car_led")
+lift_cshoes   = inst(_shoe_up,     at=[(-0.695, _ly, 1.24), (0.695, _ly, 1.24)], group="lifter/carriage", name="guide_shoe")
+lift_cclamps  = inst(_shoe_clamp,  at=[(-0.715, _ly, 0.80), (0.715, _ly, 0.80), (-0.715, _ly, 1.66), (0.715, _ly, 1.66)], group="lifter/carriage", name="shoe_clamp")
+lift_cclevs   = inst(_shoe_top,    at=[(-0.705, _ly, 1.84), (0.705, _ly, 1.84)], group="lifter/carriage", name="hoist_clevis")
+lift_crollers = inst(_roller_body, at=[(0, _ly - 0.54 + i * 0.18, 0.812) for i in range(7)], group="lifter/carriage", name="car_roller")
+
+# Overhead Hoist Crown & Drive Bridge (Z = 4.56..5.22)
+_crn_fb_c = box(1.80, 0.16, 0.28) | bevel("vertical", 0.018, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_crn_fb_s = box(1.88, 0.05, 0.22) | bevel("vertical", 0.012, segs=1) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_crn_fb_l = box(1.36, 0.022, 0.036) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12)
+_crn_lr_c = box(0.18, 1.56, 0.28) | bevel("vertical", 0.018, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_crn_lr_s = box(0.05, 1.62, 0.22) | bevel("vertical", 0.012, segs=1) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_crn_lr_l = box(0.022, 1.12, 0.036) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12)
+_crn_cap  = box(0.20, 0.20, 0.065) | bevel("vertical", 0.02, segs=2) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.30, 0.15, 0.0))
+
+lift_crn_fbc = inst(_crn_fb_c, at=[(0, _ly-_py, 4.72), (0, _ly+_py, 4.72)], group="lifter/crown", name="crn_fb")
+lift_crn_fbs = inst(_crn_fb_s, at=[(0, _ly-0.79, 4.73), (0, _ly+0.79, 4.73)], group="lifter/crown", name="crn_fb_shroud")
+lift_crn_fbl = inst(_crn_fb_l, at=[(0, _ly-0.822, 4.73), (0, _ly+0.822, 4.73)], group="lifter/lighting", name="crn_fb_led")
+lift_crn_lrc = inst(_crn_lr_c, at=[(-_px, _ly, 4.72), (_px, _ly, 4.72)], group="lifter/crown", name="crn_lr")
+lift_crn_lrs = inst(_crn_lr_s, at=[(-0.925, _ly, 4.73), (0.925, _ly, 4.73)], group="lifter/crown", name="crn_lr_shroud")
+lift_crn_lrl = inst(_crn_lr_l, at=[(-0.956, _ly, 4.73), (0.956, _ly, 4.73)], group="lifter/lighting", name="crn_lr_led")
+lift_crn_cap = inst(_crn_cap,  at=[(-_px, _ly-_py, 4.89), (_px, _ly-_py, 4.89), (-_px, _ly+_py, 4.89), (_px, _ly+_py, 4.89)], group="lifter/crown", name="crn_cap")
+
+lift_bridge  = box(1.62, 0.56, 0.08, at=(0, _ly, 4.72)) | bevel("vertical", 0.016, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.75, roughness=0.32) | group("lifter/crown")
+lift_shaft   = cyl(0.062, 1.66, segs=22, axis=x, at=(0, _ly, 4.94)) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.92, roughness=0.18) | group("lifter/crown")
+lift_drum    = cyl(0.145, 0.62, segs=28, axis=x, at=(0, _ly, 4.94)) | smooth(35) | mat("anodized_navy", color=(0.14, 0.25, 0.40), metallic=0.82, roughness=0.26) | group("lifter/crown")
+_sheave_hub  = cyl(0.195, 0.095, segs=28, axis=x) | smooth(35) | mat("dark_chassis", color=(0.11, 0.14, 0.20), metallic=0.78, roughness=0.28)
+_sheave_rim  = cyl(0.225, 0.026, segs=28, axis=x) | smooth(35) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.45, roughness=0.25, emissive=(0.24, 0.12, 0.0))
+_sheave_grd  = arc_tube(center=(0, 0, 4.94), rx=0.27, rz=0.27, start=-10, end=190, r=0.016) | rot(0, 0, 90) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.90, roughness=0.20)
+_pillow      = box(0.12, 0.26, 0.24) | bevel("vertical", 0.015, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.75, roughness=0.30)
+
+lift_sheaves = inst(_sheave_hub, at=[(-0.68, _ly, 4.94), (0.68, _ly, 4.94)], group="lifter/crown", name="sheave")
+lift_srims   = inst(_sheave_rim, at=[(-0.725, _ly, 4.94), (-0.635, _ly, 4.94), (0.635, _ly, 4.94), (0.725, _ly, 4.94)], group="lifter/crown", name="sheave_rim")
+lift_sgrds   = inst(_sheave_grd, at=[(-0.68, _ly, 0), (0.68, _ly, 0)], group="lifter/crown", name="sheave_guard")
+lift_pillows = inst(_pillow,     at=[(-0.46, _ly, 4.88), (0.46, _ly, 4.88)], group="lifter/crown", name="pillow")
+
+lift_gbox  = box(0.28, 0.24, 0.26, at=(0, _ly+0.32, 4.90)) | bevel("vertical", 0.02, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26) | group("lifter/crown")
+lift_motor = cyl(0.105, 0.38, segs=22, axis=x, at=(0.30, _ly+0.32, 4.90)) | smooth(35) | mat("dark_chassis", color=(0.11, 0.14, 0.20), metallic=0.78, roughness=0.30) | group("lifter/crown")
+lift_mled  = cyl(0.112, 0.018, segs=22, axis=x, at=(0.465, _ly+0.32, 4.90)) | smooth(35) | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12) | group("lifter/crown")
+_m_fin     = cyl(0.118, 0.014, segs=22, axis=x) | smooth(35) | mat("brushed_steel", color=(0.68, 0.76, 0.84), metallic=0.88, roughness=0.22)
+lift_mfins = inst(_m_fin, at=[(0.16 + i * 0.048, _ly+0.32, 4.90) for i in range(6)], group="lifter/crown", name="motor_fin")
+
+# PLC Edge Cabinet (+X flank)
+lift_plc_p = box(0.38, 0.56, 0.08, at=(1.10, _ly+0.28, 0.04)) | bevel("vertical", 0.015, segs=1) | mat("dark_chassis", color=(0.09, 0.12, 0.17), metallic=0.72, roughness=0.36) | group("lifter/plc")
+lift_plc_b = box(0.36, 0.52, 1.28, at=(1.10, _ly+0.28, 0.72)) | bevel("vertical", 0.022, segs=2) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20) | group("lifter/plc")
+lift_plc_d = box(0.025, 0.44, 1.14, at=(1.285, _ly+0.28, 0.72)) | bevel("vertical", 0.008, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.78, roughness=0.28) | group("lifter/plc")
+lift_plc_s = box(0.016, 0.28, 0.22, at=(1.302, _ly+0.28, 1.02)) | mat("tinted_glass", color=(0.04, 0.10, 0.18), metallic=0.20, roughness=0.06, alpha=0.88) | group("lifter/plc")
+lift_plc_h = box(0.010, 0.20, 0.022, at=(1.312, _ly+0.28, 1.06)) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12) | group("lifter/plc")
+lift_b_st  = cyl(0.018, 0.18, segs=14, axis=z, at=(1.10, _ly+0.44, 1.45)) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.90, roughness=0.20) | group("lifter/plc")
+lift_b_cy  = cyl(0.034, 0.08, segs=18, axis=z, at=(1.10, _ly+0.44, 1.62)) | smooth(35) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.92, 1.0), roughness=0.10) | group("lifter/plc")
+lift_b_am  = cyl(0.034, 0.055, segs=18, axis=z, at=(1.10, _ly+0.44, 1.69)) | smooth(35) | mat("accent_amber", color=(1.0, 0.70, 0.15), metallic=0.25, roughness=0.20, emissive=(0.35, 0.18, 0.0)) | group("lifter/plc")
+
+# ==============================================================================
+# 4. TWO HIGH-TECH FOUR-WAY SHUTTLES (Instanced Cleanly!)
+#    - Shuttle #1: Riding inside Lifter L1 Carriage (0.0, +1.46, Z = 0.850m)
+#    - Shuttle #2: Hero display on 4-Way Cross-Rail Pad (-1.82, -0.68, Z = 0.060m)
+# ==============================================================================
+_s_locs = [(0.0, _ly, 0.850), (_cx, _cy, 0.060)]
+
+_sh_core  = loft([(0.026, oct2d(0.455,0.455,0.09)), (0.042, oct2d(0.485,0.485,0.10)), (0.100, oct2d(0.495,0.495,0.11))]) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.68, roughness=0.36)
+_sh_waist = extrude2d(oct2d(0.518,0.518,0.125), 0.098, 0.124) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.68, roughness=0.36)
+_sh_halo  = extrude2d(oct2d(0.542,0.542,0.138), 0.103, 0.119) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.85, 1.0), roughness=0.14)
+_sh_shell = loft([(0.120, oct2d(0.556,0.556,0.142)), (0.146, oct2d(0.576,0.576,0.150)), (0.184, oct2d(0.532,0.532,0.136)), (0.198, oct2d(0.495,0.495,0.122))]) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_sh_trim  = extrude2d(oct2d(0.482,0.482,0.116), 0.194, 0.202, holes=[oct2d(0.425,0.425,0.088)]) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20)
+_sh_well  = extrude2d(oct2d(0.428,0.428,0.090), 0.190, 0.200) | mat("dark_chassis", color=(0.11, 0.14, 0.20), metallic=0.65, roughness=0.38)
+_sh_cbezel = box(0.62, 0.25, 0.012, z0=0.200) | bevel("vertical", 0.022, segs=2) | mat("anodized_navy", color=(0.14, 0.24, 0.38), metallic=0.80, roughness=0.26)
+_sh_cglass = box(0.55, 0.185, 0.008, z0=0.212) | bevel("vertical", 0.015, segs=2) | mat("tinted_glass", color=(0.04, 0.10, 0.18), metallic=0.20, roughness=0.06, alpha=0.88)
+_sh_badge  = text3d("4W-01", height=0.072, depth=0.005) | move(0, 0, 0.220) | mat("led_cyan", color=(0.15, 0.96, 1.0), emissive=(0.12, 0.90, 1.0), roughness=0.12)
+
+shuttles_core   = inst(_sh_core,   at=_s_locs, group="shuttles/body", name="chassis")
+shuttles_waist  = inst(_sh_waist,  at=_s_locs, group="shuttles/body", name="waist")
+shuttles_halo   = inst(_sh_halo,   at=_s_locs, group="shuttles/body", name="halo_led")
+shuttles_shell  = inst(_sh_shell,  at=_s_locs, group="shuttles/body", name="shell")
+shuttles_trim   = inst(_sh_trim,   at=_s_locs, group="shuttles/body", name="deck_trim")
+shuttles_well   = inst(_sh_well,   at=_s_locs, group="shuttles/body", name="deck_well")
+shuttles_cbezel = inst(_sh_cbezel, at=_s_locs, group="shuttles/body", name="core_bezel")
+shuttles_cglass = inst(_sh_cglass, at=_s_locs, group="shuttles/body", name="core_glass")
+shuttles_badge  = inst(_sh_badge,  at=_s_locs, group="shuttles/body", name="badge_id")
+
+# Shuttle twin lifting decks, wheels, LiDARs & bumpers for both shuttles
+_s_rail = box(0.76, 0.195, 0.024) | bevel("vertical", 0.025, segs=2) | mat("dark_chassis", color=(0.12, 0.16, 0.22), metallic=0.72, roughness=0.32)
+_s_rtrm = box(0.72, 0.165, 0.006) | bevel("vertical", 0.018, segs=2) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20)
+_s_lidx = box(0.068, 0.30, 0.064) | bevel("vertical", 0.012, segs=2) | mat("anodized_navy", color=(0.13, 0.23, 0.36), metallic=0.80, roughness=0.26)
+_s_lidy = box(0.30, 0.068, 0.064) | bevel("vertical", 0.012, segs=2) | mat("anodized_navy", color=(0.13, 0.23, 0.36), metallic=0.80, roughness=0.26)
+_s_rayx = box(0.014, 0.19, 0.012) | mat("led_cyan", color=(0.10, 0.96, 1.0), emissive=(0.10, 0.92, 1.0), roughness=0.10)
+_s_rayy = box(0.19, 0.014, 0.012) | mat("led_cyan", color=(0.10, 0.96, 1.0), emissive=(0.10, 0.92, 1.0), roughness=0.10)
+_s_wx   = cyl(0.046, 0.044, segs=22, axis=x) | smooth(35) | mat("rubber_dark", color=(0.07, 0.08, 0.10), metallic=0.10, roughness=0.72)
+_s_wy   = cyl(0.046, 0.044, segs=22, axis=y) | smooth(35) | mat("rubber_dark", color=(0.07, 0.08, 0.10), metallic=0.10, roughness=0.72)
+_s_hx   = cyl(0.016, 0.052, segs=16, axis=x) | smooth(35) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.85, 1.0), roughness=0.15)
+_s_hy   = cyl(0.016, 0.052, segs=16, axis=y) | smooth(35) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.85, 1.0), roughness=0.15)
+_s_bmp  = box(0.16, 0.045, 0.042) | bevel("vertical", 0.008, segs=1) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.30, 0.15, 0.0))
+
+shuttles_lrails = inst(_s_rail, at=[(0, _ly-0.275, 1.078), (0, _ly+0.275, 1.078), (_cx, _cy-0.275, 0.288), (_cx, _cy+0.275, 0.288)], group="shuttles/lift_deck", name="lift_rail")
+shuttles_ltrims = inst(_s_rtrm, at=[(0, _ly-0.275, 1.093), (0, _ly+0.275, 1.093), (_cx, _cy-0.275, 0.303), (_cx, _cy+0.275, 0.303)], group="shuttles/lift_deck", name="lift_trim")
+_s_grip = box(0.068, 0.132, 0.006) | bevel("vertical", 0.006, segs=1) | mat("rubber_dark", color=(0.06, 0.07, 0.09), metallic=0.05, roughness=0.82)
+shuttles_grips1 = inst(_s_grip, at=[(_cx - 0.28 + i * 0.14, _cy - 0.275, 0.309) for i in range(5)], group="shuttles/lift_deck", name="grip_a")
+shuttles_grips2 = inst(_s_grip, at=[(_cx - 0.28 + i * 0.14, _cy + 0.275, 0.309) for i in range(5)], group="shuttles/lift_deck", name="grip_b")
+shuttles_lidx   = inst(_s_lidx, at=[(-0.548, _ly, 1.004), (0.548, _ly, 1.004), (_cx-0.548, _cy, 0.214), (_cx+0.548, _cy, 0.214)], group="shuttles/sensors", name="lidar_x")
+shuttles_lidy   = inst(_s_lidy, at=[(0, _ly-0.548, 1.004), (0, _ly+0.548, 1.004), (_cx, _cy-0.548, 0.214), (_cx, _cy+0.548, 0.214)], group="shuttles/sensors", name="lidar_y")
+shuttles_rayx   = inst(_s_rayx, at=[(-0.584, _ly, 1.004), (0.584, _ly, 1.004), (_cx-0.584, _cy, 0.214), (_cx+0.584, _cy, 0.214)], group="shuttles/sensors", name="ray_x")
+shuttles_rayy   = inst(_s_rayy, at=[(0, _ly-0.584, 1.004), (0, _ly+0.584, 1.004), (_cx, _cy-0.584, 0.214), (_cx, _cy+0.584, 0.214)], group="shuttles/sensors", name="ray_y")
+
+shuttles_wx = inst(_s_wx, at=[(-0.525, _ly-0.255, 0.896), (-0.525, _ly+0.255, 0.896), (0.525, _ly-0.255, 0.896), (0.525, _ly+0.255, 0.896),
+                              (_cx-0.525, _cy-0.255, 0.106), (_cx-0.525, _cy+0.255, 0.106), (_cx+0.525, _cy-0.255, 0.106), (_cx+0.525, _cy+0.255, 0.106)], group="shuttles/wheels", name="wx")
+shuttles_wy = inst(_s_wy, at=[(-0.255, _ly-0.525, 0.896), (0.255, _ly-0.525, 0.896), (-0.255, _ly+0.525, 0.896), (0.255, _ly+0.525, 0.896),
+                              (_cx-0.255, _cy-0.525, 0.106), (_cx+0.255, _cy-0.525, 0.106), (_cx-0.255, _cy+0.525, 0.106), (_cx+0.255, _cy+0.525, 0.106)], group="shuttles/wheels", name="wy")
+shuttles_hx = inst(_s_hx, at=[(-0.525, _ly-0.255, 0.896), (-0.525, _ly+0.255, 0.896), (0.525, _ly-0.255, 0.896), (0.525, _ly+0.255, 0.896),
+                              (_cx-0.525, _cy-0.255, 0.106), (_cx-0.525, _cy+0.255, 0.106), (_cx+0.525, _cy-0.255, 0.106), (_cx+0.525, _cy+0.255, 0.106)], group="shuttles/wheels", name="hx")
+shuttles_hy = inst(_s_hy, at=[(-0.255, _ly-0.525, 0.896), (0.255, _ly-0.525, 0.896), (-0.255, _ly+0.525, 0.896), (0.255, _ly+0.525, 0.896),
+                              (_cx-0.255, _cy-0.525, 0.106), (_cx+0.255, _cy-0.525, 0.106), (_cx-0.255, _cy+0.525, 0.106), (_cx+0.255, _cy+0.525, 0.106)], group="shuttles/wheels", name="hy")
+
+_b_pos = [(0.47, _ly+0.47, 0.922), (-0.47, _ly+0.47, 0.922), (-0.47, _ly-0.47, 0.922), (0.47, _ly-0.47, 0.922),
+          (_cx+0.47, _cy+0.47, 0.132), (_cx-0.47, _cy+0.47, 0.132), (_cx-0.47, _cy-0.47, 0.132), (_cx+0.47, _cy-0.47, 0.132)]
+_b_rot = [(0,0,-45), (0,0,45), (0,0,-45), (0,0,45), (0,0,-45), (0,0,45), (0,0,-45), (0,0,45)]
+shuttles_bmps = inst(_s_bmp, at=_b_pos, rot=_b_rot, group="shuttles/bumpers", name="corner_amber")

@@ -1,0 +1,137 @@
+# ==============================================================================
+# Modular High-Tech Vertical Lifter Kit (用于前端 3D 监控动态多层组装)
+# Units: meters (Z-up in Sculta -> auto Y-up in GLB)
+# Sub-assemblies grouped cleanly by glTF parent node:
+#   - kit_guides/*  : Z in [0.00, 1.00] normalized vertical columns, rails & cables
+#   - kit_station/* : 1-floor landing station (Z in [-0.45, +1.55], dock sill below Z=0.85)
+#   - kit_crown/*   : Overhead hoist crown, twin sheaves, roll-bar guards & finned servo (Z=0.00..0.72)
+#   - kit_car/*     : Lifting carriage with 7 rollers crowning at Z = 0.850m
+#   - kit_plc/*     : Floor-side Edge-PLC control cabinet + tri-color beacon (Z=0.00..1.74)
+# Nominal footprint: X in [-0.93, +0.93] (1.86m), Y in [-0.82, +0.82] (1.64m)
+# ==============================================================================
+units("m")
+
+_px = 0.82
+_py = 0.70
+
+# ==============================================================================
+# 1. KIT_GUIDES (Normalized Z = 0.000 .. 1.000 -> dynamically stretched in Plan3D)
+# ==============================================================================
+_g_col  = box(0.145, 0.145, 1.0) | bevel("vertical", 0.018, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_g_clad = box(0.036, 0.120, 1.0) | bevel("vertical", 0.008, segs=1) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_g_led  = box(0.018, 0.028, 1.0) | mat("led_cyan", color=(0.05, 0.92, 1.0), emissive=(0.05, 0.86, 1.0), roughness=0.14)
+_g_mast = box(0.110, 0.180, 1.0) | bevel("vertical", 0.012, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.75, roughness=0.32)
+_g_rail = box(0.036, 0.095, 1.0) | mat("brushed_steel", color=(0.76, 0.84, 0.92), metallic=0.92, roughness=0.16)
+_g_cabl = cyl(0.012, 1.0, segs=10, axis=z) | smooth(35) | mat("brushed_steel", color=(0.68, 0.76, 0.84), metallic=0.88, roughness=0.24)
+
+g_cols  = inst(_g_col,  at=[(-_px, -_py, 0.5), (_px, -_py, 0.5), (-_px, _py, 0.5), (_px, _py, 0.5)], group="kit_guides", name="col")
+g_clads = inst(_g_clad, at=[(-0.905, -_py, 0.5), (0.905, -_py, 0.5), (-0.905, _py, 0.5), (0.905, _py, 0.5)], group="kit_guides", name="clad")
+g_leds  = inst(_g_led,  at=[(-0.742, -_py, 0.5), (0.742, -_py, 0.5), (-0.742, _py, 0.5), (0.742, _py, 0.5)], group="kit_guides", name="blade_led")
+g_masts = inst(_g_mast, at=[(-_px, 0, 0.5), (_px, 0, 0.5)], group="kit_guides", name="mast")
+g_rails = inst(_g_rail, at=[(-0.755, 0, 0.5), (0.755, 0, 0.5)], group="kit_guides", name="rail")
+g_cabls = inst(_g_cabl, at=[(-0.68, -0.17, 0.5), (-0.68, 0.17, 0.5), (0.68, -0.17, 0.5), (0.68, 0.17, 0.5)], group="kit_guides", name="cable")
+
+# ==============================================================================
+# 2. KIT_STATION (Per-Floor Landing Assembly, Z = 0.00 = Floor Plate, Dock = 0.85)
+# ==============================================================================
+_st_boot  = box(0.20, 0.20, 0.48) | bevel("vertical", 0.022, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.70, roughness=0.35)
+_st_ambc  = box(0.214, 0.214, 0.088) | bevel("vertical", 0.022, segs=2) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.26, emissive=(0.25, 0.12, 0.0))
+_st_tie   = box(0.14, 1.56, 0.12) | bevel("vertical", 0.012, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.35)
+_st_gird  = box(0.125, 1.38, 0.14) | bevel("vertical", 0.01, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_st_br_a  = box(0.042, 0.055, 1.18) | rot(30, 0, 0)  | mat("brushed_steel", color=(0.66, 0.75, 0.84), metallic=0.86, roughness=0.24)
+_st_br_b  = box(0.042, 0.055, 1.18) | rot(-30, 0, 0) | mat("brushed_steel", color=(0.66, 0.75, 0.84), metallic=0.86, roughness=0.24)
+_st_glass = box(0.018, 0.54, 1.12) | mat("tinted_glass", color=(0.08, 0.18, 0.30), metallic=0.15, roughness=0.10, alpha=0.45)
+
+_st_sill  = box(1.50, 0.095, 0.125) | bevel("vertical", 0.01, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.34)
+_st_samb  = box(1.42, 0.105, 0.038) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.28, 0.14, 0.0))
+_st_sled  = box(0.96, 0.108, 0.018) | mat("led_cyan", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12)
+
+st_boots  = inst(_st_boot,  at=[(-_px, -_py, 0.24), (_px, -_py, 0.24), (-_px, _py, 0.24), (_px, _py, 0.24)], group="kit_station", name="boot")
+st_ambcs  = inst(_st_ambc,  at=[(-_px, -_py, 0.46), (_px, -_py, 0.46), (-_px, _py, 0.46), (_px, _py, 0.46)], group="kit_station", name="collar")
+st_ties   = inst(_st_tie,   at=[(-_px, 0, 0.06), (_px, 0, 0.06)], group="kit_station", name="tie")
+st_girds  = inst(_st_gird,  at=[(-_px, 0, 0.74), (_px, 0, 0.74), (-_px, 0, 1.88), (_px, 0, 1.88)], group="kit_station", name="girder")
+st_bra    = inst(_st_br_a,  at=[(-_px, -0.35, 1.31), (_px, -0.35, 1.31)], group="kit_station", name="brace_f")
+st_brb    = inst(_st_br_b,  at=[(-_px,  0.35, 1.31), (_px,  0.35, 1.31)], group="kit_station", name="brace_r")
+st_glass  = inst(_st_glass, at=[(-0.83, -0.36, 1.31), (-0.83, 0.36, 1.31), (0.83, -0.36, 1.31), (0.83, 0.36, 1.31)], group="kit_station", name="glass")
+st_sills  = inst(_st_sill,  at=[(0, -_py, 0.72), (0, _py, 0.72)], group="kit_station", name="sill")
+st_sambs  = inst(_st_samb,  at=[(0, -_py, 0.79), (0, _py, 0.79)], group="kit_station", name="sill_amber")
+st_sleds  = inst(_st_sled,  at=[(0, -_py, 0.68), (0, _py, 0.68)], group="kit_station", name="sill_led")
+
+# ==============================================================================
+# 3. KIT_CROWN (Overhead Hoist Crown & Servo Drive Bridge, Z = -0.14 .. +0.58)
+# ==============================================================================
+_crn_fb_c = box(1.80, 0.16, 0.28) | bevel("vertical", 0.018, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_crn_fb_s = box(1.88, 0.05, 0.22) | bevel("vertical", 0.012, segs=1) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_crn_fb_l = box(1.36, 0.026, 0.044) | mat("crown_indicator", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12)
+
+_crn_lr_c = box(0.18, 1.56, 0.28) | bevel("vertical", 0.018, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_crn_lr_s = box(0.05, 1.62, 0.22) | bevel("vertical", 0.012, segs=1) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_crn_lr_l = box(0.026, 1.12, 0.044) | mat("crown_indicator", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12)
+_crn_cap  = box(0.20, 0.20, 0.068) | bevel("vertical", 0.02, segs=2) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.30, 0.15, 0.0))
+
+crn_fbc = inst(_crn_fb_c, at=[(0, -_py, 0.02), (0, _py, 0.02)], group="kit_crown", name="beam_fb")
+crn_fbs = inst(_crn_fb_s, at=[(0, -0.79, 0.03), (0, 0.79, 0.03)], group="kit_crown", name="shroud_fb")
+crn_fbl = inst(_crn_fb_l, at=[(0, -0.824, 0.03), (0, 0.824, 0.03)], group="kit_crown", name="halo_fb")
+crn_lrc = inst(_crn_lr_c, at=[(-_px, 0, 0.02), (_px, 0, 0.02)], group="kit_crown", name="beam_lr")
+crn_lrs = inst(_crn_lr_s, at=[(-0.925, 0, 0.03), (0.925, 0, 0.03)], group="kit_crown", name="shroud_lr")
+crn_lrl = inst(_crn_lr_l, at=[(-0.958, 0, 0.03), (0.958, 0, 0.03)], group="kit_crown", name="halo_lr")
+crn_cap = inst(_crn_cap,  at=[(-_px, -_py, 0.19), (_px, -_py, 0.19), (-_px, _py, 0.19), (_px, _py, 0.19)], group="kit_crown", name="cap")
+
+crn_bridge = box(1.62, 0.56, 0.08, at=(0, 0, 0.02)) | bevel("vertical", 0.016, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.75, roughness=0.32) | group("kit_crown")
+crn_shaft  = cyl(0.062, 1.66, segs=22, axis=x, at=(0, 0, 0.24)) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.92, roughness=0.18) | group("kit_crown")
+crn_drum   = cyl(0.145, 0.62, segs=28, axis=x, at=(0, 0, 0.24)) | smooth(35) | mat("anodized_navy", color=(0.14, 0.25, 0.40), metallic=0.82, roughness=0.26) | group("kit_crown")
+
+_sh_hub = cyl(0.195, 0.095, segs=28, axis=x) | smooth(35) | mat("dark_chassis", color=(0.11, 0.14, 0.20), metallic=0.78, roughness=0.28)
+_sh_rim = cyl(0.225, 0.026, segs=28, axis=x) | smooth(35) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.45, roughness=0.25, emissive=(0.24, 0.12, 0.0))
+_sh_grd = arc_tube(center=(0, 0, 0.24), rx=0.27, rz=0.27, start=-10, end=190, r=0.016) | rot(0, 0, 90) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.90, roughness=0.20)
+_pillow = box(0.12, 0.26, 0.24) | bevel("vertical", 0.015, segs=1) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.75, roughness=0.30)
+
+crn_sheaves = inst(_sh_hub, at=[(-0.68, 0, 0.24), (0.68, 0, 0.24)], group="kit_crown", name="sheave")
+crn_srims   = inst(_sh_rim, at=[(-0.725, 0, 0.24), (-0.635, 0, 0.24), (0.635, 0, 0.24), (0.725, 0, 0.24)], group="kit_crown", name="sheave_rim")
+crn_sgrds   = inst(_sh_grd, at=[(-0.68, 0, 0), (0.68, 0, 0)], group="kit_crown", name="sheave_guard")
+crn_pillows = inst(_pillow, at=[(-0.46, 0, 0.18), (0.46, 0, 0.18)], group="kit_crown", name="pillow")
+
+crn_gbox  = box(0.28, 0.24, 0.26, at=(0, 0.32, 0.20)) | bevel("vertical", 0.02, segs=2) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26) | group("kit_crown")
+crn_motor = cyl(0.105, 0.38, segs=22, axis=x, at=(0.30, 0.32, 0.20)) | smooth(35) | mat("dark_chassis", color=(0.11, 0.14, 0.20), metallic=0.78, roughness=0.30) | group("kit_crown")
+crn_m_end = cyl(0.108, 0.036, segs=22, axis=x, at=(0.505, 0.32, 0.20)) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.92, roughness=0.18) | group("kit_crown")
+crn_m_led = cyl(0.112, 0.018, segs=22, axis=x, at=(0.465, 0.32, 0.20)) | smooth(35) | mat("crown_indicator", color=(0.05, 0.94, 1.0), emissive=(0.05, 0.88, 1.0), roughness=0.12) | group("kit_crown")
+_m_fin    = cyl(0.118, 0.014, segs=22, axis=x) | smooth(35) | mat("brushed_steel", color=(0.68, 0.76, 0.84), metallic=0.88, roughness=0.22)
+crn_mfins = inst(_m_fin, at=[(0.16 + i * 0.048, 0.32, 0.20) for i in range(6)], group="kit_crown", name="motor_fin")
+
+# ==============================================================================
+# 4. KIT_CAR (Lifting Carriage, Roller Crown Top = Z 0.850m EXACT)
+# ==============================================================================
+car_under   = box(1.24, 1.32, 0.085, z0=0.655) | bevel("vertical", 0.018, segs=2) | mat("dark_chassis", color=(0.10, 0.13, 0.18), metallic=0.72, roughness=0.34) | group("kit_car")
+_car_cross  = box(1.28, 0.12, 0.065) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.80, roughness=0.28)
+_car_side   = box(0.088, 1.36, 0.22) | bevel("vertical", 0.012, segs=2) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20)
+_car_amber  = box(0.064, 1.38, 0.052) | bevel("vertical", 0.008, segs=1) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.28, 0.14, 0.0))
+_car_led    = box(0.026, 1.24, 0.024) | mat("car_transfer_lamp", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12)
+_shoe_up    = box(0.085, 0.28, 1.18) | bevel("vertical", 0.012, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.82, roughness=0.26)
+_shoe_clamp = box(0.115, 0.32, 0.14) | bevel("vertical", 0.010, segs=1) | mat("brushed_steel", color=(0.72, 0.80, 0.88), metallic=0.90, roughness=0.20)
+_shoe_top   = box(0.115, 0.50, 0.095) | bevel("vertical", 0.012, segs=1) | mat("accent_amber", color=(1.0, 0.68, 0.12), metallic=0.35, roughness=0.25, emissive=(0.22, 0.11, 0.0))
+
+car_crosses = inst(_car_cross,  at=[(0, -0.52, 0.625), (0, 0.52, 0.625)], group="kit_car", name="cross")
+car_sides   = inst(_car_side,   at=[(-0.625, 0, 0.77), (0.625, 0, 0.77)], group="kit_car", name="skirt")
+car_ambers  = inst(_car_amber,  at=[(-0.635, 0, 0.905), (0.635, 0, 0.905)], group="kit_car", name="guard")
+car_leds    = inst(_car_led,    at=[(-0.585, 0, 0.912), (0.585, 0, 0.912)], group="kit_car", name="transfer_lamp")
+car_shoes   = inst(_shoe_up,    at=[(-0.695, 0, 1.24), (0.695, 0, 1.24)], group="kit_car", name="guide_shoe")
+car_clamps  = inst(_shoe_clamp, at=[(-0.715, 0, 0.80), (0.715, 0, 0.80), (-0.715, 0, 1.66), (0.715, 0, 1.66)], group="kit_car", name="clamp")
+car_clevis  = inst(_shoe_top,   at=[(-0.705, 0, 1.84), (0.705, 0, 1.84)], group="kit_car", name="clevis")
+
+_cr_body = cyl(0.038, 1.06, segs=20, axis=x) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.92, roughness=0.18)
+_cr_cap  = cyl(0.041, 0.036, segs=16, axis=x) | smooth(35) | mat("anodized_navy", color=(0.14, 0.25, 0.40), metallic=0.82, roughness=0.26)
+car_rollers = inst(_cr_body, at=[(0, -0.54 + i * 0.18, 0.812) for i in range(7)], group="kit_car", name="roller")
+car_caps_l  = inst(_cr_cap,  at=[(-0.545, -0.54 + i * 0.18, 0.812) for i in range(7)], group="kit_car", name="bearing_l")
+car_caps_r  = inst(_cr_cap,  at=[( 0.545, -0.54 + i * 0.18, 0.812) for i in range(7)], group="kit_car", name="bearing_r")
+
+# ==============================================================================
+# 5. KIT_PLC (Ground-Level Integrated Edge-PLC Cabinet + Beacon, +X Flank)
+# ==============================================================================
+plc_plinth = box(0.36, 0.52, 0.08, z0=0.0, at=(1.08, 0.24, 0.0)) | bevel("vertical", 0.015, segs=1) | mat("dark_chassis", color=(0.09, 0.12, 0.17), metallic=0.72, roughness=0.36) | group("kit_plc")
+plc_body   = box(0.34, 0.48, 1.24, z0=0.08, at=(1.08, 0.24, 0.0)) | bevel("vertical", 0.022, segs=2) | mat("pearl_shell", color=(0.92, 0.95, 0.98), metallic=0.25, roughness=0.20) | group("kit_plc")
+plc_door   = box(0.024, 0.40, 1.10, at=(1.255, 0.24, 0.70)) | bevel("vertical", 0.008, segs=1) | mat("anodized_navy", color=(0.13, 0.24, 0.38), metallic=0.78, roughness=0.28) | group("kit_plc")
+plc_screen = box(0.016, 0.26, 0.20, at=(1.272, 0.24, 0.98)) | mat("tinted_glass", color=(0.04, 0.10, 0.18), metallic=0.20, roughness=0.06, alpha=0.88) | group("kit_plc")
+plc_hud    = box(0.010, 0.18, 0.022, at=(1.282, 0.24, 1.02)) | mat("led_cyan", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.90, 1.0), roughness=0.12) | group("kit_plc")
+plc_stem   = cyl(0.018, 0.18, segs=14, axis=z, at=(1.08, 0.38, 1.41)) | smooth(35) | mat("brushed_steel", color=(0.74, 0.82, 0.90), metallic=0.90, roughness=0.20) | group("kit_plc")
+plc_b_cy   = cyl(0.034, 0.08, segs=16, axis=z, at=(1.08, 0.38, 1.56)) | smooth(35) | mat("crown_indicator", color=(0.05, 0.95, 1.0), emissive=(0.05, 0.92, 1.0), roughness=0.10) | group("kit_plc")
+plc_b_am   = cyl(0.034, 0.055, segs=16, axis=z, at=(1.08, 0.38, 1.63)) | smooth(35) | mat("accent_amber", color=(1.0, 0.70, 0.15), metallic=0.25, roughness=0.20, emissive=(0.35, 0.18, 0.0)) | group("kit_plc")
