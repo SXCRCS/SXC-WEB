@@ -2,7 +2,6 @@
       (keydown.escape)="compact() && listOpen() && toggleList()">
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <!-- 车体与托板是示意图标，不表示传感器当前载荷。 -->
       <symbol id="kf-shuttle" viewBox="0 0 72 56">
         <path fill="currentColor" opacity=".12" d="m2 36 35-18 33 17-35 19z"/>
         <path fill="currentColor" d="m6 27 32-15 28 13v9L35 50 6 36z"/>
@@ -16,22 +15,27 @@
       </symbol>
     </defs>
   </svg>
+
   <header class="top">
     <button #listButton type="button" class="dock-btn" [attr.aria-expanded]="listOpen()" aria-controls="flow-list" (click)="toggleList()">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg>
       {{listOpen() ? '收起列表' : '任务列表'}} <b>{{visible().length}}</b>
     </button>
-    <h1><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="9" width="6" height="6" rx="1.4"/><rect x="16" y="2" width="6" height="6" rx="1.4"/><rect x="16" y="16" width="6" height="6" rx="1.4"/><path d="M8 12h4m4-7h-2q-2 0-2 2v10q0 2 2 2h2"/></svg>内核任务流</h1>
+    <h1>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="9" width="6" height="6" rx="1.4"/><rect x="16" y="2" width="6" height="6" rx="1.4"/><rect x="16" y="16" width="6" height="6" rx="1.4"/><path d="M8 12h4m4-7h-2q-2 0-2 2v10q0 2 2 2h2"/></svg>
+      任务追踪
+    </h1>
     @if (snapshot(); as data) {
-      <span class="mode">{{data.mode === 'Business' ? '管理单只读' : data.mode === 'ManualSim' ? '手动仿真' : data.mode === 'Off' ? '内核停机' : data.mode}}</span>
-      <small class="clock" [class.stale]="old()">{{old() ? '快照已过期' : '快照'}} · {{stamp(data.generatedAtUtc)}} 本机时间</small>
+      <span class="sync-pill" [class.stale]="old()" [class.paused]="paused()">
+        <i></i>{{old() ? '数据待更新' : paused() ? '已暂停刷新' : '实时同步'}} · {{stamp(data.generatedAtUtc)}}
+      </span>
     }
     <div class="tools">
-      @if(links.allowed('queue')) {
+      @if (links.allowed('queue')) {
         <button type="button" class="link" [disabled]="sending() || !!prompt()" (click)="links.go({kind:'queue'})">待关注 ↗</button>
       }
       <button type="button" class="plain" [attr.aria-pressed]="!paused()" (click)="paused.set(!paused())">
-        {{paused() ? '开启自动刷新' : '暂停自动刷新'}}
+        {{paused() ? '恢复自动刷新' : '暂停刷新'}}
       </button>
       <button type="button" class="primary" [disabled]="reading() || sending()" (click)="refresh(true)">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg>
@@ -39,123 +43,219 @@
       </button>
     </div>
   </header>
-  <div class="sources" role="group" aria-label="任务来源">
-    @for (group of groups; track group.key) {
-      <button type="button" [attr.data-source]="group.key" [attr.aria-pressed]="source() === group.key"
-        [disabled]="reading() || sending() || !!prompt()" (click)="switchSource(group.key)">{{group.name}}</button>
-    }
-    <small>{{source() === 'business' ? '按管理单追溯 · 仅显示已核实的关联' :
-      source() === 'manual' ? '从最近 50 条内核记录筛选 · 不计入出入库' : '未归入手动的内核记录 · 不与管理单拼接'}}</small>
-    <button type="button" class="kernel-only" data-source="kernel" [attr.aria-pressed]="source() === 'kernel'"
-      [disabled]="reading() || sending() || !!prompt()" (click)="switchSource('kernel')">仅内核</button>
-  </div>
+
+  <section class="command-bar" aria-label="视图切换与重点状态统计">
+    <div class="source-tabs" role="tablist" aria-label="任务视图">
+      @for (group of groups; track group.key) {
+        <button type="button" role="tab" [attr.aria-selected]="source() === group.key"
+          [disabled]="reading() || sending() || !!prompt()" (click)="switchSource(group.key)">
+          {{group.name}}
+        </button>
+      }
+    </div>
+    <div class="kpi-strip" role="group" aria-label="按重点状态筛选">
+      @for (card of kpis(); track card.id) {
+        <button type="button" class="kpi-card" [attr.data-tone]="card.tone"
+          [class.has-items]="card.count > 0"
+          [attr.aria-pressed]="filter() === card.id"
+          (click)="toggleFilter(card.id)">
+          <span class="kpi-label">{{card.label}}</span>
+          <strong class="kpi-count mono">{{card.count}}</strong>
+        </button>
+      }
+    </div>
+  </section>
+
   @if (error()) {
-    <p role="alert" class="notice problem">{{error()}} @if (snapshot()) { 以下为上次读取的快照。 } 自动刷新已暂停。</p>
+    <p role="alert" class="notice problem">{{error()}} @if (snapshot()) { 当前显示为上次成功读取的数据。 } 自动刷新已暂停。</p>
   }
   @if (receipt(); as result) {
     <p role="status" class="notice" [class.problem]="!result.ok">{{result.id}} · {{result.text}}</p>
   }
+
   <div class="layout">
     @if (compact() && listOpen()) {
       <button class="shade" type="button" tabindex="-1" aria-label="收起任务列表" (click)="toggleList()"></button>
     }
-    <aside class="panel" id="flow-list" aria-label="选择任务" [hidden]="!listOpen()">
+    <aside class="panel" id="flow-list" aria-label="任务列表" [hidden]="!listOpen()">
       <header class="list-head">
-        <h2>任务列表 <small>{{visible().length}} / {{items().length}}</small>
-          @if (compact()) { <button type="button" class="link" (click)="toggleList()">收起 ×</button> }
+        <h2>
+          <span>{{activeGroup().name}} <small>{{visible().length}} / {{items().length}}</small></span>
+          @if (filter() !== 'All') {
+            <button type="button" class="link" (click)="toggleFilter('All')">显示全部</button>
+          } @else if (compact()) {
+            <button type="button" class="link" (click)="toggleList()">收起 ×</button>
+          }
         </h2>
         <label class="search">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
-          <input #listSearch type="search" placeholder="任务标识、车号、格位" aria-label="筛选本次返回的任务"
+          <input #listSearch type="search" placeholder="搜索托盘号、单号、车号、货位" aria-label="筛选任务列表"
             [value]="query()" (input)="query.set($any($event.target).value); choose(null)" />
         </label>
-        <nav aria-label="来源与状态">
-          @for (option of filters(); track option.id) {
-            <button type="button" [attr.aria-pressed]="filter() === option.id" (click)="filter.set(option.id); choose(null)">{{option.name}}</button>
-          }
-        </nav>
       </header>
       <div class="list">
         @for (item of visible(); track item.flowId) {
           <button class="task" type="button" [attr.data-tone]="tone(item)" [attr.aria-pressed]="selectedFlow()?.flowId === item.flowId"
             (click)="openFlow(item.flowId)">
-            <span class="task-row"><strong>{{kind(item)}}{{item.scope === 'Business' ? ' · '+item.controlId : item.assignedVehicle != null ? ' · ' + item.assignedVehicle + ' 号' : item.status === 'New' ? '' : ' · 车号未记录'}}</strong>
-              <span class="badge">{{status(item)}}</span></span>
-            <span class="path mono">{{item.source || '—'}} <span>→</span> {{item.destination || '—'}}</span>
-            <span class="mini" aria-hidden="true">@for (point of item.steps; track point.id) { <i [attr.data-state]="point.state"></i> }</span>
-            <span class="task-row"><small>{{item.scope === 'Business' ? origins[item.linkState] : item.scope === 'History' ? '历史' : '实时'}} · {{node(item)?.title || '阶段未记录'}}</small>
-              <time [title]="stamp(item.updatedAtUtc, true)">{{item.completedAtLocal?.slice(11) || stamp(item.updatedAtUtc)}}</time></span>
+            <span class="task-row">
+              <span class="task-title">
+                <em class="kind-tag">{{kind(item)}}</em>
+                <strong>{{titleOf(item)}}</strong>
+              </span>
+              <span class="badge">{{status(item)}}</span>
+            </span>
+            <span class="path mono">{{point(item.source)}} <span>→</span> {{point(item.destination)}}</span>
+            <span class="mini" aria-hidden="true">
+              @if (archivedComplete(item)) {
+                <i data-state="Done"></i><i data-state="Done"></i><i data-state="Done"></i>
+              } @else {
+                @for (step of item.steps; track step.id) { <i [attr.data-state]="step.state"></i> }
+              }
+            </span>
+            <span class="task-row">
+              <small class="task-summary">{{summaryOf(item)}}</small>
+              <time [title]="localStamp(item.completedAtLocal, true) || stamp(item.updatedAtUtc, true)">
+                {{localStamp(item.completedAtLocal) || stamp(item.updatedAtUtc)}}
+              </time>
+            </span>
           </button>
         } @empty {
-          <p class="empty">{{reading() ? '正在获取内核快照…' : error() ? '任务列表暂不可用' : items().length ? '本次快照内没有匹配项' : source() === 'business' ? '本次未返回管理单' : '最近 50 条内核记录中暂无匹配项'}}</p>
+          <p class="empty">
+            {{reading() ? '正在加载任务数据…' : error() ? '暂时无法获取任务列表' : items().length ? '当前筛选条件下没有匹配任务' : activeGroup().name + '暂无记录'}}
+          </p>
         }
       </div>
     </aside>
 
-    <section class="detail" aria-label="选中任务" [attr.inert]="compact() && listOpen() ? '' : null">
+    <section class="detail" aria-label="任务详情" [attr.inert]="compact() && listOpen() ? '' : null">
       @if (selectedFlow(); as flow) {
         <article class="panel chart" [attr.data-tone]="tone(flow)">
           <div class="task-head">
             <div class="head-row">
               @if (flow.scope === 'Business') {
                 <svg class="docket" viewBox="0 0 36 40" aria-hidden="true"><path d="M4 2H24L33 11V38H4ZM24 2V11H33M11 18H26M11 24H26M11 30H19"/></svg>
-              } @else { <svg class="shuttle" aria-hidden="true"><use href="#kf-shuttle"/></svg> }
-              <div>
-                <h2>{{flow.scope === 'Business' ? '管理单 '+flow.controlId : flow.assignedVehicle != null ? flow.assignedVehicle + ' 号车' : flow.status === 'New' ? '尚未派车' : '车号未记录'}} <span class="badge">{{status(flow)}}</span></h2>
-                <span class="source">
-                  {{kind(flow)}} ·
+              } @else {
+                <svg class="shuttle" aria-hidden="true"><use href="#kf-shuttle"/></svg>
+              }
+              <div class="head-title">
+                <h2>
+                  <em class="kind-pill">{{kind(flow)}}</em>
+                  <span>{{titleOf(flow)}}</span>
+                  <span class="badge">{{status(flow)}}</span>
+                </h2>
+                <div class="meta-line">
                   @if (flow.scope === 'Business') {
-                    {{flow.originTable === 'IO_CONTROL_HIS' ? '归档' : '主表'}}
-                    <b class="integrity" [class.missing]="flow.linkState !== 'Verified'">{{origins[flow.linkState]}}</b>
-                  } @else if (source() === 'manual') { 操作员身份未关联 }
-                  @else { {{flow.scope === 'History' ? '历史记录 · 只读' : '实时请求'}} · 仅内核 }
-                </span>
+                    <span>业务单 #{{flow.controlId}}</span>
+                    @if (flow.manageId) { <span class="mono">{{flow.manageId}}</span> }
+                    @if (flow.materialName) { <span>{{flow.materialName}}</span> }
+                    @if (flow.assignedVehicle != null) { <strong>执行车辆 {{flow.assignedVehicle}} 号</strong> }
+                  } @else if (source() === 'manual') {
+                    <span>监控端人工移车</span>
+                    @if (flow.currentCell) { <span>当前位置 <b class="mono">{{point(flow.currentCell)}}</b></span> }
+                  } @else {
+                    <span>{{flow.scope === 'History' ? '历史作业档案' : '实时调度作业'}}</span>
+                    @if (flow.jobId) { <span class="mono">{{flow.jobId}}</span> }
+                  }
+                </div>
               </div>
             </div>
-            <div class="endpoints">
-              <span><small>起点</small><b>{{flow.source || '未记录'}}</b></span>
-              <svg viewBox="0 0 36 14" aria-hidden="true"><path d="M1 7h32l-6-5M33 7l-6 5"/></svg>
-              <span><small>目标</small><b>{{flow.destination || '未记录'}}</b></span>
+
+            <div class="head-right">
+              <div class="endpoints">
+                <span><small>起点货位</small><b>{{point(flow.source)}}</b></span>
+                <svg viewBox="0 0 36 14" aria-hidden="true"><path d="M1 7h32l-6-5M33 7l-6 5"/></svg>
+                <span><small>目标货位</small><b>{{point(flow.destination)}}</b></span>
+              </div>
+              @if (flow.assignedVehicle && flow.scope !== 'History' && (flow.scope !== 'Business' || flow.linkState === 'Verified') && links.allowed('map')) {
+                <button type="button" class="locate-btn" [disabled]="sending() || old() || !!error()"
+                  (click)="links.go({kind:'map', id:''+flow.assignedVehicle})">
+                  定位 {{flow.assignedVehicle}} 号车 ↗
+                </button>
+              }
             </div>
           </div>
+
+          @if (focusAlert(); as alert) {
+            <div class="focus-alert" [attr.data-level]="alert.level" role="status">
+              <div class="alert-main">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  @if (alert.level === 'error') {
+                    <path d="M12 3 2 20h20L12 3zm0 6v5m0 3.5v.5"/>
+                  } @else {
+                    <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+                  }
+                </svg>
+                <div>
+                  <strong>{{alert.title}}@if (alert.cell) { <span class="alert-cell mono">{{point(alert.cell)}}</span> }</strong>
+                  <p>{{alert.detail}}</p>
+                </div>
+              </div>
+              <div class="alert-actions">
+                @if (flow.assignedVehicle && links.allowed('map')) {
+                  <button type="button" class="plain" (click)="links.go({kind:'map', id:''+flow.assignedVehicle})">监控图定位 ↗</button>
+                }
+                @if (alert.level === 'error' && links.allowed('alarm')) {
+                  <button type="button" class="plain" (click)="links.go({kind:'alarm', id: flow.assignedVehicle != null ? '' + flow.assignedVehicle : ''})">查看报警 ↗</button>
+                }
+              </div>
+            </div>
+          }
 
           @if (diagram(); as graph) {
             <div class="chart-bg branches">
               <div class="section-label">
-                @if(flow.assignedVehicle && flow.scope!=='History' && (flow.scope!=='Business' || flow.linkState==='Verified') && links.allowed('map')) {
-                  <button type="button" class="link" [disabled]="sending() || old() || !!error()" (click)="links.go({kind:'map',id:''+flow.assignedVehicle})">定位车辆 ↗</button>
-                }
-                <h3>{{flow.scope === 'Business' ? '业务链路' : '执行流程'}} <small> {{flow.steps.length}} 个节点</small></h3>
-                <div class="legend" aria-label="节点图例">
-                  <span data-state="Done">完成</span>
-                  <span data-state="Current">执行</span>
+                <h3>
+                  执行进度
+                  <small>{{archivedComplete(flow) ? '已完结归档' : graph.count + ' 个阶段'}}</small>
+                  @if (flow.flowPattern) {
+                    <span class="pattern-pill">{{flow.flowPattern}}</span>
+                  }
+                </h3>
+                <div class="legend" aria-label="阶段图例">
+                  <span data-state="Done">已完成</span>
+                  <span data-state="Current">执行中</span>
                   <span data-state="Waiting">等待</span>
                   <span data-state="Error">异常</span>
                   <span data-state="Pending">待执行</span>
                 </div>
-                @if (graph.current) {
+                @if (graph.current && !archivedComplete(flow)) {
                   <button type="button" class="link" (click)="focusActive()">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4m12 0h4M12 2v4m0 12v4"/><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></svg>
-                    {{flow.scope === 'History' ? '定位记录节点' : '定位当前节点'}}</button>
+                    定位当前阶段
+                  </button>
                 }
               </div>
 
-              <div #track class="viewport" tabindex="0" role="group" aria-label="阶段图，选中节点查看依据，超宽时可左右滚动">
+              <div #track class="viewport" tabindex="0" role="group" aria-label="任务进度图，点击任意阶段可查看明细">
                 <div class="plane" [style.--stages]="graph.count || 1" [style.--center]="graph.center+'%'">
-                  <ol class="track" aria-label="按内核返回顺序排列">
-                    @for (stage of flow.steps; track stage.id; let i = $index; let last = $last) {
-                      <li [attr.data-state]="stage.state" [class.at]="graph.current?.id === stage.id">
+                  <ol class="track">
+                    @for (stage of graph.steps; track stage.id; let last = $last) {
+                      <li [attr.data-state]="stage.state" [class.archived-node]="stage.archived" [class.at]="!archivedComplete(flow) && graph.current?.id === stage.id">
                         @if (!last) {
                           <svg class="rail" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">
                             <path d="M0 6H100" vector-effect="non-scaling-stroke"/>
                           </svg>
                           <span aria-hidden="true" class="direction"></span>
                         }
-                        <button #stageButton type="button" class="node" [attr.aria-current]="graph.current?.id === stage.id ? 'step' : null"
-                          [attr.aria-pressed]="expanded() && chosenStep()?.id === stage.id" (click)="inspect(stage,stageButton)"
-                          [attr.title]="stage.title+' · '+labels[stage.state]+' · '+stamp(stage.finishedAtUtc || stage.beganAtUtc,true)">
+                        <button #stageButton type="button" class="node"
+                          [attr.aria-current]="!archivedComplete(flow) && graph.current?.id === stage.id ? 'step' : null"
+                          [attr.aria-pressed]="expanded() && chosenStep()?.id === stage.id"
+                          (click)="inspect(stage, stageButton)"
+                          [attr.title]="stage.title + ' · ' + labels[stage.state]">
                           <strong>{{stage.title}}</strong>
-                          <small>{{labels[stage.state]}}@if (stage.beganAtUtc || stage.finishedAtUtc) { <time>{{stamp(stage.finishedAtUtc || stage.beganAtUtc)}}</time> }</small>
+                          <small>
+                            @if (stage.archived) {
+                              <time>{{stage.localTime || '过程已归档'}}</time>
+                            } @else {
+                              {{labels[stage.state]}}
+                              @if (stepClock(stage); as clock) {
+                                <time>{{clock}}</time>
+                              }
+                              @if (stepDur(stage); as dur) {
+                                <em class="step-dur">{{dur}}</em>
+                              }
+                            }
+                          </small>
                           <span class="orb" aria-hidden="true">
                             <svg viewBox="0 0 24 24">
                               @switch (stage.state) {
@@ -173,151 +273,245 @@
                           </span>
                         </button>
                       </li>
-                    } @empty { <li class="empty">未提供节点记录，无法还原执行顺序。</li> }
+                    } @empty {
+                      <li class="empty">暂无阶段记录。</li>
+                    }
                   </ol>
+
                   @if (flow.blocker; as block) {
-                    <section class="blocked" aria-label="阻挡关系" [class.unanchored]="!graph.anchored">
-                      @if(graph.anchored) {
+                    <section class="blocked" aria-label="巷道阻挡关系" [class.unanchored]="!graph.anchored">
+                      @if (graph.anchored) {
                         <svg class="stem" viewBox="0 0 1000 64" preserveAspectRatio="none" aria-hidden="true">
                           <path [attr.d]="graph.stem" vector-effect="non-scaling-stroke"/>
                         </svg>
                       }
                       <div class="branch-group">
-                      <div class="cause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10l5 5v10l-5 5H7l-5-5V7zM8 12h8"/></svg><span>{{block.reason || '阻挡原因未知'}}</span>
-                        @if (block.cellCode) { <b>{{block.cellCode}}</b> }
-                      </div>
-                      @if (graph.links.length) {
-                        <div class="fork">
-                          <svg viewBox="0 0 1000 42" preserveAspectRatio="none" aria-hidden="true">
-                            <path [attr.d]="graph.trunk" vector-effect="non-scaling-stroke"/>
-                            @for (arm of graph.links; track $index) {
-                              <path [attr.d]="arm.path" vector-effect="non-scaling-stroke"/>
-                            }
-                          </svg>
-                          @for (arm of graph.links; track $index) {
-                            <span class="blocker" [style.left.%]="arm.x">
-                              <svg class="shuttle" aria-hidden="true"><use href="#kf-shuttle"/></svg>
-                              <strong>{{arm.label}}</strong>
-                            </span>
-                          }
+                        <div class="cause">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10l5 5v10l-5 5H7l-5-5V7zM8 12h8"/></svg>
+                          <span>{{block.reason || '前方通道占用'}}</span>
+                          @if (block.cellCode) { <b>{{point(block.cellCode)}}</b> }
                         </div>
-                      }
-                      <span class="reason" [class.sr]="!!block.blockerIds.length && block.blockerIds.length < 4">{{block.blockerIds.length ? block.blockerIds.join('、') + ' 号车' : '对象未明确'}}</span>
-                    </div>
+                        @if (graph.links.length) {
+                          <div class="fork">
+                            <svg viewBox="0 0 1000 42" preserveAspectRatio="none" aria-hidden="true">
+                              <path [attr.d]="graph.trunk" vector-effect="non-scaling-stroke"/>
+                              @for (arm of graph.links; track $index) {
+                                <path [attr.d]="arm.path" vector-effect="non-scaling-stroke"/>
+                              }
+                            </svg>
+                            @for (arm of graph.links; track $index) {
+                              <span class="blocker" [style.left.%]="arm.x">
+                                <svg class="shuttle" aria-hidden="true"><use href="#kf-shuttle"/></svg>
+                                <strong>{{arm.label}} 号车</strong>
+                              </span>
+                            }
+                          </div>
+                        }
+                        <span class="reason" [class.sr]="!!block.blockerIds.length && block.blockerIds.length < 4">
+                          {{block.blockerIds.length ? block.blockerIds.join('、') + ' 号车' : '占用车辆待确认'}}
+                        </span>
+                      </div>
                     </section>
                   }
                 </div>
               </div>
 
               <div class="readout">
-                <div class="position">
-                  @if (flow.scope === 'Business') {
-                    <small>业务完成 · 站点时间</small>
-                    <strong class="mono">{{flow.completedAtLocal?.replace('T',' ') || '未记录'}}</strong>
-                    <span>{{flow.assignedVehicle != null ? '关联车辆 '+flow.assignedVehicle : '无唯一关联车辆'}}</span>
-                    @if (flow.linkState === 'Verified' && flow.routeId && flow.lastStep != null) {
-                      <span>确认步 {{flow.confirmedStep ?? '—'}} / {{flow.lastStep}} · 许可步 {{flow.grantedStep ?? '—'}}</span>
-                    }
-                  } @else {
-                  <small>{{flow.scope === 'History' ? '记录位置' : '当前位置'}}</small>
-                  <strong class="mono">{{flow.currentCell || (flow.status === 'New' && !flow.assignedVehicle ? '尚未派车' : '未记录')}}</strong>
-                  @if (flow.confirmedStep != null || flow.grantedStep != null || flow.lastStep != null) {
-                    <span>确认步 {{flow.confirmedStep ?? '—'}} / {{flow.lastStep ?? '—'}} · 许可步 {{flow.grantedStep ?? '—'}}</span>
-                  }
-                  }
-                </div>
-                <svg class="course" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><path d="M0 2H100" vector-effect="non-scaling-stroke"/></svg>
                 @if (flow.scope === 'Business') {
-                  <span class="integrity-note">{{flow.linkState === 'Verified' ? '业务回执不代表外部系统已消费' : '关联不完整，不能据此判断设备未执行'}}</span>
-                } @else if (!flow.blocker) {<span class="clear">暂无阻挡证据</span>}
-                <div class="estimate"><small>预计到达 @if (flow.eta.target) { · {{flow.eta.target}} }</small>
-                  <strong>{{eta(flow)}}</strong>
-                  <span>{{flow.eta.reason || (flow.eta.seconds == null ? '未提供可用的时间估算' : '以快照时间为起点')}}</span>
-                </div>
+                  @if (flow.kind === 'Inbound') {
+                    <div>
+                      <small>PLC 扫码时间@if (flow.scanDevice) { · {{flow.scanDevice}} }</small>
+                      <strong class="mono">{{localStamp(flow.scannedAtLocal, true) || '未采集'}}</strong>
+                    </div>
+                  }
+                  @if (flow.status === 'Completed') {
+                    <div>
+                      <small>{{flow.kind === 'Outbound' ? '获取 WMS 时间' : 'WMS 下发时间'}}</small>
+                      <strong class="mono">{{localStamp(flow.beganAtLocal, true) || '—'}}</strong>
+                    </div>
+                    <div>
+                      <small>完成时间</small>
+                      <strong class="mono">{{localStamp(flow.completedAtLocal, true) || '—'}}</strong>
+                    </div>
+                    <div>
+                      <small>{{flow.kind === 'Inbound' && flow.scannedAtLocal ? '全程耗时（含扫码）' : '全程耗时'}}</small>
+                      <strong>{{duration(flow) || (flow.beganAtLocal ? '不足 1 秒' : '已完结')}}@if (scanToWms(flow); as sw) { <small>（扫码→WMS {{sw}}）</small> }</strong>
+                    </div>
+                    <div>
+                      <small>执行车辆</small>
+                      <strong>{{flow.assignedVehicle != null ? flow.assignedVehicle + ' 号车' : '已归档'}}</strong>
+                    </div>
+                    <div class="estimate">
+                      <small>单据状态</small>
+                      <strong class="done-text">业务已完成</strong>
+                    </div>
+                  } @else {
+                    <div>
+                      <small>{{flow.kind === 'Outbound' ? '获取 WMS 时间' : 'WMS 下发时间'}}</small>
+                      <strong class="mono">{{localStamp(flow.beganAtLocal, true) || stamp(flow.updatedAtUtc, true)}}</strong>
+                    </div>
+                    <div>
+                      <small>执行车辆</small>
+                      <strong>{{flow.assignedVehicle != null ? flow.assignedVehicle + ' 号车' : '待分配'}}</strong>
+                    </div>
+                    @if (flow.linkState === 'Verified' && flow.routeId && flow.lastStep != null) {
+                      <div>
+                        <small>路线进度</small>
+                        <strong class="mono">{{flow.confirmedStep ?? 0}} / {{flow.lastStep}} 步</strong>
+                      </div>
+                    }
+                    <div class="estimate">
+                      <small>当前阶段</small>
+                      <strong>{{node(flow)?.title || status(flow)}}</strong>
+                    </div>
+                  }
+                } @else {
+                  <div>
+                    <small>{{flow.scope === 'History' ? '最终位置' : '车辆当前位置'}}</small>
+                    <strong class="mono">{{flow.currentCell ? point(flow.currentCell) : (flow.status === 'New' && !flow.assignedVehicle ? '待分配' : '—')}}</strong>
+                  </div>
+                  @if (flow.confirmedStep != null || flow.lastStep != null) {
+                    <div>
+                      <small>路线推进</small>
+                      <strong class="mono">{{flow.confirmedStep ?? '—'}} / {{flow.lastStep ?? '—'}} 步</strong>
+                    </div>
+                  } @else if (duration(flow)) {
+                    <div>
+                      <small>作业耗时</small>
+                      <strong>{{duration(flow)}}</strong>
+                    </div>
+                  }
+                  <div class="estimate">
+                    @if (eta(flow); as remain) {
+                      <small>预计到达 · {{point(flow.eta.target || flow.destination)}}</small>
+                      <strong>{{remain}}</strong>
+                    } @else if (flow.status === 'Completed') {
+                      <small>完成时间</small>
+                      <strong class="mono">{{stamp(flow.updatedAtUtc, true)}}</strong>
+                    } @else {
+                      <small>通行状态</small>
+                      <strong>{{flow.blocker ? '等待避让' : status(flow)}}</strong>
+                    }
+                  </div>
+                }
               </div>
             </div>
           }
         </article>
-        <article class="panel recovery" [class.urgent]="offered(flow) || tone(flow) === 'error'">
-          <div class="recovery-note"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5zM12 7v5m0 4v.2"/></svg>人工介入与恢复</h3>
-            <p>{{flow.scope === 'History' ? '历史任务仅供追溯，不能发起恢复。' : flow.recovery.reason || '当前无可用恢复动作。'}}</p>
-            @if (offered(flow) && !enabled(flow) && !reading() && !sending()) {
-              <small>必须核对新的任务快照和操作记录，不能重复提交同一版本。</small>
-            }
-          </div>
-          @if (offered(flow)) {
-            <button type="button" class="primary" [disabled]="!enabled(flow)" (click)="request(flow)">{{sending() ? '等待回执' : '核对并恢复'}}</button>
-          }
-        </article>
+
+        @if (offered(flow)) {
+          <article class="panel recovery urgent">
+            <div class="recovery-note">
+              <h3>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5zM12 7v5m0 4v.2"/></svg>
+                人工介入与恢复
+              </h3>
+              <p>{{flow.recovery.reason || '现场核实安全后，可恢复当前仿真请求继续执行。'}}</p>
+              @if (!enabled(flow) && !reading() && !sending()) {
+                <small>请先刷新获取最新快照后再执行恢复。</small>
+              }
+            </div>
+            <button type="button" class="primary" [disabled]="!enabled(flow)" (click)="request(flow)">
+              {{sending() ? '等待回执' : '核对并恢复'}}
+            </button>
+          </article>
+        }
+
         <div class="panel logbook">
           <button type="button" class="disclosure" aria-controls="flow-inspector" [attr.aria-expanded]="expanded()" (click)="toggleInspector()">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-            节点详情与执行记录 <small>{{flow.events.length}} 条</small>
+            调度与协议明细
+            <small>运维排障 · {{flow.events.length}} 条记录</small>
             <span>{{expanded() ? '收起' : '展开'}}</span>
           </button>
           <div #inspector id="flow-inspector" [hidden]="!expanded()">
             <div class="inspect-actions">
-              <button type="button" class="link" (click)="focusActive()">↑ 返回当前节点</button>
-              <button type="button" class="link" (click)="toggleInspector()">收起记录</button>
+              @if (!archivedComplete(flow)) {
+                <button type="button" class="link" (click)="focusActive()">↑ 返回当前阶段</button>
+              }
+              <button type="button" class="link" (click)="toggleInspector()">收起明细</button>
             </div>
             @if (chosenStep(); as stage) {
-              <section class="evidence" aria-label="节点证据">
-                <div><strong>{{stage.title}}</strong> · {{labels[stage.state]}}</div>
-                @if(flow.blocker; as detail) { <small>阻挡类型：{{detail.kind || '未记录'}} · {{detail.blockerIds.length ? detail.blockerIds.join('、') + ' 号车' : '对象未明确'}}</small> }
-                <div class="times"><span>开始 {{stamp(stage.beganAtUtc, true)}}</span><span>结束 {{stamp(stage.finishedAtUtc, true)}}</span></div>
+              <section class="evidence" aria-label="阶段说明">
+                <div><strong>{{stage.title}}</strong> · {{stage.archived ? '已归档' : labels[stage.state]}}</div>
+                @if (flow.blocker; as detail) {
+                  <small>阻挡类型：{{detail.kind || '—'}} · {{detail.blockerIds.length ? detail.blockerIds.join('、') + ' 号车' : '对象待确认'}}</small>
+                }
+                <div class="times">
+                  <span>开始 {{stepStart(stage, true) || (stage.id === 'management' ? (localStamp(flow.beganAtLocal, true) || '—') : '—')}}</span>
+                  <span>结束 {{stepEnd(stage, true) || (stage.id === 'receipt' ? (localStamp(flow.completedAtLocal, true) || '—') : '—')}}</span>
+                  @if (stepDur(stage); as dur) {
+                    <span>本段耗时 {{dur}}</span>
+                  }
+                </div>
                 @if (stage.reason) { <p>{{stage.reason}}</p> }
-                <small>依据：{{stage.evidence || '内核未提供证据'}}</small>
+                <small>数据依据：{{stage.evidence || '系统实时快照'}}</small>
               </section>
             }
-        <article class="trace">
-          <h3>执行记录 <small>{{flow.events.length}} 条 · 本机时间</small></h3>
-          <dl>
-            <div><dt>任务流</dt><dd>{{flow.flowId}}</dd></div>
-            @if (flow.scope === 'Business') {
-              <div><dt>来源</dt><dd>{{flow.originTable}} · {{flow.controlStatus ?? '未知'}}</dd></div>
-              <div><dt>作业号</dt><dd>{{flow.jobId || '无唯一关联'}}</dd></div>
-            }
-            <div><dt>请求号</dt><dd>{{flow.requestId || '未记录'}}</dd></div>
-            <div><dt>路线号</dt><dd>{{flow.routeId || '未记录'}}</dd></div>
-            <div><dt>更新时间</dt><dd>{{stamp(flow.updatedAtUtc, true)}}</dd></div>
-          </dl>
-          <ol class="timeline">
-            @for (event of flow.events; track $index) {
-              <li><time>{{stamp(event.atUtc, true)}}</time><strong>{{event.type}}</strong><span>{{event.message}}</span></li>
-            } @empty { <p class="empty">没有可追溯的事件。</p> }
-          </ol>
-        </article>
+            <article class="trace">
+              <h3>技术标识与执行日志 <small>{{flow.events.length}} 条</small></h3>
+              <dl>
+                <div><dt>追踪标识</dt><dd>{{flow.flowId}}</dd></div>
+                @if (flow.scope === 'Business') {
+                  <div><dt>数据来源</dt><dd>{{flow.originTable}} · 状态码 {{flow.controlStatus ?? '—'}}（{{origins[flow.linkState]}}）</dd></div>
+                  <div><dt>关联作业</dt><dd>{{flow.jobId || '未保留（已归档或未派车）'}}</dd></div>
+                  @if (flow.kind === 'Inbound') {
+                    <div><dt>PLC 扫码</dt><dd>{{localStamp(flow.scannedAtLocal, true) || '未采集'}}@if (flow.scanDevice) {（站台 {{flow.scanDevice}}）}</dd></div>
+                  }
+                }
+                <div><dt>移动请求</dt><dd>{{flow.requestId || '—'}}</dd></div>
+                <div><dt>路线编号</dt><dd>{{flow.routeId || '—'}}</dd></div>
+                @if (flow.confirmedStep != null || flow.grantedStep != null) {
+                  <div><dt>协议步数</dt><dd>确认步 {{flow.confirmedStep ?? '—'}} / {{flow.lastStep ?? '—'}} · 许可步 {{flow.grantedStep ?? '—'}}</dd></div>
+                }
+                <div><dt>更新时间</dt><dd>{{localStamp(flow.completedAtLocal, true) || stamp(flow.updatedAtUtc, true)}}</dd></div>
+              </dl>
+              @if (flow.events.length) {
+                <ol class="timeline">
+                  @for (event of flow.events; track $index) {
+                    <li>
+                      <time>{{stamp(event.atUtc, true)}}</time>
+                      <strong>{{eventLabel(event.type)}}</strong>
+                      <span>{{event.message}}</span>
+                    </li>
+                  }
+                </ol>
+              } @else {
+                <p class="empty-log">暂无更细粒度的实时调度事件（历史完成单可切换「车辆作业」查看底层移动记录）。</p>
+              }
+            </article>
           </div>
         </div>
       } @else {
         <article class="panel blank">
           <svg aria-hidden="true" viewBox="0 0 48 48"><path d="M5 20h11v9H5zm27-14h11v9H32zm0 27h11v9H32zM16 24h8m8-14h-4q-4 0-4 4v20q0 4 4 4h4"/></svg>
-          <h2>{{reading() ? '读取中' : error() ? '无法读取任务' : selected() ? '此任务已不在本次快照内' : '没有可显示的任务'}}</h2>
-          <p>{{visible().length ? '请从列表选择任务。' : '只展示当前来源真实返回的记录，未按时间或车号拼接。'}}</p>
+          <h2>{{reading() ? '正在加载任务追踪…' : error() ? '任务数据读取失败' : selected() ? '该任务已移出当前列表' : '暂无可展示的任务'}}</h2>
+          <p>{{visible().length ? '请在左侧列表选择一条任务查看详情。' : '当前视角暂无符合条件的记录，可切换顶部任务视图或重置筛选。'}}</p>
         </article>
       }
     </section>
   </div>
 </main>
+
 <dialog #confirmation (cancel)="$event.preventDefault(); dismiss()" aria-labelledby="recovery-title">
   @if (prompt(); as item) {
     <form (submit)="$event.preventDefault(); confirm()">
-      <h2 id="recovery-title">恢复 {{item.assignedVehicle}} 号车的原请求？</h2>
+      <h2 id="recovery-title">恢复 {{item.assignedVehicle}} 号车的原任务？</h2>
       <p class="mono">{{item.flowId}}</p>
-      <p>{{item.source || '未记录'}} → {{item.destination || '未记录'}}</p>
-      <p>仅恢复本次仿真请求，不重新派车，也不清除故障。请先确认已处理异常。</p>
+      <p>{{point(item.source)}} → {{point(item.destination)}}</p>
+      <p>仅恢复本次仿真请求，不重新派车，也不清除故障。请先确认现场异常已处理。</p>
       <label>人工处理记录
-        <input type="text" maxlength="160" placeholder="说明做了什么、为何可以继续" [disabled]="sending()"
+        <input type="text" maxlength="160" placeholder="说明现场处理情况及恢复原因" [disabled]="sending()"
           [value]="reason()" (input)="reason.set($any($event.target).value)" />
       </label>
       <small>填写 2–160 个字符，将随恢复请求提交。</small>
       @if (!enabled(item) && !sending()) {
-        <p role="alert">当前快照已过期或任务有变化，请重新核对。</p>
-        <button type="button" class="link" [disabled]="reading()" (click)="refresh(true)">获取最新快照</button>
+        <p role="alert">当前数据已过期或状态变化，请重新刷新核对。</p>
+        <button type="button" class="link" [disabled]="reading()" (click)="refresh(true)">刷新最新状态</button>
       }
       <footer>
         <button type="button" class="plain" [disabled]="sending()" (click)="dismiss()">取消</button>
-        <button type="submit" class="primary" [disabled]="!enabled(item) || !validReason()">{{sending() ? '等待回执' : '确认恢复原请求'}}</button>
+        <button type="submit" class="primary" [disabled]="!enabled(item) || !validReason()">{{sending() ? '等待回执' : '确认恢复'}}</button>
       </footer>
     </form>
   }
