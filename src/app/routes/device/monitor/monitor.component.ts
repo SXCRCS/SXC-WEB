@@ -31,6 +31,7 @@ import { MonitorBinComponent } from './bin/bin.component';
 import { VehicleControllerComponent } from './vehicle-controller/vehicle-controller.component'; // yzc - 车辆遥控器
 import { MoveVehicleComponent } from './move-vehicle.component';
 import { executeManualLift, ManualLiftAction } from './manual-lift';
+import { formatRegisterAllSummary } from './register-all-summary';
 import { InstructionConfig } from '../instruction/instruction.config';
 
 @Component({
@@ -1507,30 +1508,26 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
         operatorId: 'ui:monitor',
         reason: '监控页一键登记所有车'
       });
-      const message = this.registerAllSummary(res);
-      const fallback = res?.done === true ? 'routes.device.monitor.registerAllDone' : 'routes.device.monitor.registerAllFailed';
-      this._dialogService.actionAlert(message || this._i18nService.translate(fallback));
+      this.showRegisterAllResult(res, res?.done === true ? 'routes.device.monitor.registerAllDone' : 'routes.device.monitor.registerAllFailed');
     } catch (e: any) {
       const status = Number(e?.status);
       if ([401, 403, 419].includes(status)) {
         return;
       }
-      const body = e?.error;
-      const message = this.registerAllSummary(e?.error);
-      this._dialogService.actionAlert(message || this._i18nService.translate('routes.device.monitor.registerAllFailed'));
+      this.showRegisterAllResult(e?.error, 'routes.device.monitor.registerAllFailed');
     } finally {
       this.registerAllPending = false;
     }
   };
 
-  // 后端被拒时汇总在 attemptedValue（message 是空的），成功时在 message
-  private registerAllSummary(body: any): string {
-    for (const v of [body?.message, body?.attemptedValue]) {
-      if (typeof v === 'string' && v.trim()) {
-        return v.trim();
-      }
+  // 后端被拒时汇总在 attemptedValue（message 是空的），成功时在 message；汇总是中文，按当前语言重排成每台车一行
+  private showRegisterAllResult(body: any, fallbackKey: string): void {
+    const text = [body?.message, body?.attemptedValue].find(v => typeof v === 'string' && v.trim());
+    if (text) {
+      this._dialogService.alert(formatRegisterAllSummary(text, this._i18nService));
+    } else {
+      this._dialogService.actionAlert(this._i18nService.translate(fallbackKey));
     }
-    return '';
   }
 
   public forbid = async (value: boolean) => {
