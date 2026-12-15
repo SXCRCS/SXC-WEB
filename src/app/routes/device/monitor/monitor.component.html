@@ -95,6 +95,19 @@
           nz-button
           nzSize="small"
           nz-tooltip
+          type="button"
+          [nzLoading]="registerAllPending"
+          [disabled]="registerAllPending"
+          [nzTooltipTitle]="'routes.device.monitor.registerAllTip' | translate"
+          (click)="registerAllPositions()">
+          <i nz-icon nzType="aim"></i>
+          <span class="action-label">{{ 'routes.device.monitor.registerAll' | translate }}</span>
+        </button>
+
+        <button
+          nz-button
+          nzSize="small"
+          nz-tooltip
           [nzTooltipTitle]="'routes.device.monitor.error' | translate"
           (click)="error()">
           <i nz-icon nzType="warning"></i>

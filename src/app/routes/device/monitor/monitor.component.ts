@@ -155,6 +155,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   private _scopeRead = 0;
   public loadIssue = '';
   public linePending = false;
+  public registerAllPending = false;
   public liftAction: ManualLiftAction | null = null;
   private _forbidden: boolean;
   private _pendingBroadcast: any;
@@ -1487,6 +1488,50 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       this.liftAction = null;
     }
   };
+
+  // 一键登记：内核按每台车最近上报的格子登记位置，只处理卡住的车（停用/离线/正常作业/有排队请求的车后端会跳过）
+  public registerAllPositions = async (): Promise<void> => {
+    if (this.registerAllPending) {
+      return;
+    }
+    const confirmed = await this._dialogService.confirm(
+      this._i18nService.translate('routes.device.monitor.registerAllConfirm')
+    );
+    if (!confirmed) {
+      return;
+    }
+    this.registerAllPending = true;
+    try {
+      const res: any = await this._httpService.post('kernel/manual', {
+        action: 'RegisterAllPositions',
+        operatorId: 'ui:monitor',
+        reason: '监控页一键登记所有车'
+      });
+      const message = this.registerAllSummary(res);
+      const fallback = res?.done === true ? 'routes.device.monitor.registerAllDone' : 'routes.device.monitor.registerAllFailed';
+      this._dialogService.actionAlert(message || this._i18nService.translate(fallback));
+    } catch (e: any) {
+      const status = Number(e?.status);
+      if ([401, 403, 419].includes(status)) {
+        return;
+      }
+      const body = e?.error;
+      const message = this.registerAllSummary(e?.error);
+      this._dialogService.actionAlert(message || this._i18nService.translate('routes.device.monitor.registerAllFailed'));
+    } finally {
+      this.registerAllPending = false;
+    }
+  };
+
+  // 后端被拒时汇总在 attemptedValue（message 是空的），成功时在 message
+  private registerAllSummary(body: any): string {
+    for (const v of [body?.message, body?.attemptedValue]) {
+      if (typeof v === 'string' && v.trim()) {
+        return v.trim();
+      }
+    }
+    return '';
+  }
 
   public forbid = async (value: boolean) => {
     if (await this._dialogService.confirm(this._i18nService.translate('shared.notification.confirm'))) {
