@@ -276,6 +276,8 @@ export class MonitorPlan3D {
   private _flow: CanvasTexture;
   // 行驶中的车：脚下扩散光环
   private _pulses = new Set<Mesh>();
+  // 全部四向车的光环：各自独占材质，销毁时逐个释放
+  private _rings: Mesh[] = [];
 
   constructor(layout: any, theme: PlanTheme, private _onAssetReady?: () => void) {
     this._layout = layout;
@@ -823,6 +825,7 @@ export class MonitorPlan3D {
     const glow = this._quad({ x: 0, z: 0, w: 3 * w, d: 3 * d }, .08, this._hidden);
     const pulse = new Mesh(new Solid(this._light, this._dark ? .62 : .82).ring(rounded({ x: 0, z: 0, w: 1.12 * w, d: 1.12 * d }, .28 * m, 5), rounded({ x: 0, z: 0, w: w, d: d }, .25 * m, 5), .1, '#ffffff').build());
     pulse.visible = false;
+    this._rings.push(pulse);
     const chassis = new Mesh(shape.body, this._solid), number = this._quad(label, shape.deck + .1, this._carNumber(id, false));
     const led = new Mesh(new BufferGeometry(), this._solid);
     let scultaReady = false;
@@ -832,7 +835,7 @@ export class MonitorPlan3D {
     pin.className = 'plan-pin';
     pin.textContent = id;
     const unit: Unit = {
-      id, type: 'rgv', item, group, size: { w, d }, state: 'offline', floor: -1, loaded: load, pin, pulse,
+      id, type: 'rgv', item, group, size: { w, d }, state: 'offline', floor: -1, loaded: load, pin,
       paint: () => {
         // 同尺寸车辆共享几何体，每辆车独立切换状态材质。
         const color = this._stateColor(unit.state);
@@ -1704,7 +1707,7 @@ export class MonitorPlan3D {
     });
     this._lod.dispose(geometries);
     this._goods.forEach(({ mesh }) => mesh.dispose());
-    this._carsWithPins.forEach(({ unit }) => unit.pulse.material.dispose());
+    this._rings.forEach(ring => (ring.material as MeshBasicMaterial).dispose());
     this.root.traverse((object: any) => { if (object.geometry) geometries.add(object.geometry); });
     geometries.forEach(geometry => geometry.dispose());
     this.root.parent?.remove(this.root);
