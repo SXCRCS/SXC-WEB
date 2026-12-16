@@ -168,10 +168,21 @@
       <div class="monitor-canvas" [class.stashed]="!!floor" #$canvas></div>
 
       @if (floor) {
-        @if (pickMode && pickHint) { <div class="floor-hint">{{ pickHint }}</div> }
+        @if (pickMode && pickHint) {
+          <div class="floor-hint" (document:keydown.escape)="togglePickTaskMode()">
+            <div class="pick-types" role="group" [attr.aria-label]="'routes.device.monitor.pickTask' | translate">
+              @for (type of pickTypes; track type) {
+                <button type="button" [attr.aria-pressed]="pickType === type" (click)="pickType !== type && setPickType(type)">
+                  {{ ('routes.device.monitor.pickType.' + type) | translate }}
+                </button>
+              }
+            </div>
+            <span role="status">{{ pickHint }}</span>
+          </div>
+        }
         <app-monitor-floor [map]="floor" [vehicles]="floorVehicles" [loaded]="loadedCells"
-          [selected]="device?.id" [pickMode]="pickMode" [start]="pickStart"
-          (inspect)="inspectFloor($event)" (pickCell)="onCellPick($event)" (editCell)="editFloorCell($event)" />
+          [selected]="device?.id" [pickMode]="pickMode" [pickType]="pickType" [start]="pickStart"
+          (inspect)="inspectFloor($event)" (inspectCharger)="inspectCharger($event)" (pickCell)="onCellPick($event)" (editCell)="editFloorCell($event)" />
       }
 
       <footer class="map-footer" *ngIf="!floor">

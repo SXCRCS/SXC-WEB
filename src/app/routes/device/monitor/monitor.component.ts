@@ -23,6 +23,7 @@ import { mapTokens, MapColors } from './monitor.plan3d';
 import { buildFloor, FloorMap, FloorVehicle, cellId, kernelRoute, railCarPosition, vehicleDisplayState } from './floor-map';
 import { FloorComponent } from './floor.component';
 import { GalaxisFeedback } from './galaxis-feedback';
+import { allowedRgv, galaxisKind, isRgvKind, objectData, placedRgvRaw, stableVehicleState, validDeviceId } from './monitor-fleet';
 import { WarehouseCapacity } from './capacity';
 import { MonitorErrorComponent } from './error/error.component';
 import { MonitorInstructComponent } from './instruct/instruct.component';
@@ -119,7 +120,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     return true;
   };
 
-  public readonly liftFeedback = new GalaxisFeedback();
+  public readonly liftFeedback = new GalaxisFeedback(id => this._expireVehicle(id));
   public vehicleTask: {
     vehicleId: string;
     taskLabel: string;
@@ -164,9 +165,15 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   private _rgvLive: { [id: string]: any } = {};
   // yzc - 选点建任务状态
   private _pickMode: boolean;
+  public pickType: 'conveyor' | 'bin' | 'elevator' = 'conveyor';
+  public readonly pickTypes = ['conveyor', 'bin', 'elevator'] as const;
   private _pickStart: string;
   private _pickHint: string;
-  private _vehicles: { [id: string]: any } = {};
+  private _vehicles: { [id: string]: any } = Object.create(null);
+  private _scopeRgv = new Set<string>();
+  private _galaxisRgv = new Set<string>();
+  private _legacyRgv = new Set<string>();
+  private _fleetMap = new Map<number, FloorMap | null>();
   public floor: FloorMap | null = null;
   public get has3D(): boolean { return !!this._visual?.has3D; }
   public floorVehicles: FloorVehicle[] = [];
@@ -227,6 +234,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     this._pickHint = null;
     this._visual = new MonitorCanvas(_httpClient, _i18nService);
     this._visual.on('inspect', (e: any) => this.detail(e));
+    this._visual.on('charger', (cell: string) => this.inspectCharger(cell));
     // 透视图里点楼层牌，直接进入该层平面图
     this._visual.on('floorclick', (index: number) => this.layerChanged(index));
     // yzc - 状态色统一从 --state-* 读取，不再按 light/dark 写死
@@ -709,34 +717,53 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       this._layer.selected = -1;
       // 默认横向铺开：排多的地图旋转，列多的地图按原向
       this.original = !this._visual.wide;
-      this._devices = {};
-      this._vehicles = {};
-      stage = 'shared.notification.devicesReadFailed';
-      const res: any = await this._httpService.get('devices', undefined, monitorRead);
-      if (!current()) return;
-      requireItems(res);
-      const data = {};
-      for (const item of res.items) {
-        this._devices[item.id] = { type: item.type };
-        let raw = {};
-        try { raw = item.data ? JSON.parse(item.data) : {}; } catch (e) { raw = {}; }
-        data[item.id] = {
-          raw: raw,
-          loaded: item.loaded,
-          state: (item.state || 'offline').toLowerCase(),
-          error: item.error,
-          instruction: item.instruction,
-          enabled: item.enabled !== undefined ? item.enabled : true
-        };
-        if (String(item.type).toLowerCase() === 'rgv' && this._visual.deviceInfo(item.id)?.type !== 'railCar') this._vehicles[item.id] = data[item.id];
+      this._devices = Object.create(null);
+      this._vehicles = Object.create(null);
+      this._rgvLive = Object.create(null);
+      this._scopeRgv = new Set(this._visual.rgvDevices.map(d => String(d.id)));
+      this._galaxisRgv.clear();
+      this._legacyRgv.clear();
+      this._fleetMap.clear();
+      this.liftFeedback.clear();
+      for (const id of this._scopeRgv) this._vehicles[id] = { state: 'offline', enabled: false, positionUnknown: true };
+      try {
+        const res: any = await this._httpService.get('devices', undefined, monitorRead);
+        if (!current()) return;
+        requireItems(res);
+        const data = Object.create(null);
+        for (const item of res.items) {
+          if (!objectData(item) || !validDeviceId(item.id)) continue;
+          const id = String(item.id);
+          const mapType = this._visual.deviceInfo(id)?.type;
+          const rgv = mapType !== 'railCar' && (isRgvKind(item.type) || this._scopeRgv.has(id));
+          if (rgv && !this._allowsRgv(id, item.type)) continue;
+          this._devices[id] = { type: rgv ? 'Rgv' : typeof item.type === 'string' ? item.type : mapType ?? '' };
+          let raw: any = {};
+          try { raw = typeof item.data === 'string' ? JSON.parse(item.data) : item.data; } catch { /* incompatible device payload */ }
+          if (!objectData(raw)) raw = {};
+          const status = {
+            raw, loaded: item.loaded, state: typeof item.state === 'string' ? item.state.toLowerCase() : 'offline',
+            error: item.error, instruction: item.instruction, enabled: item.enabled !== undefined ? item.enabled : true
+          };
+          // Single-fork rail markers remain their own equipment type. Generic RGV snapshots are not verified rail telemetry.
+          if (mapType === 'railCar') { data[id] = { ...status, raw: {}, loaded: undefined, state: 'offline' }; continue; }
+          if (!rgv) { data[id] = status; continue; }
+          if (galaxisKind(raw)) this._galaxisRgv.add(id);
+          else if (isRgvKind(item.type)) this._legacyRgv.add(id);
+          data[id] = this._vehicles[id] = { ...status, ...this._placeRgv(raw), state: 'offline' };
+        }
+        this._visual.refresh(data, false);
+      } catch (err) {
+        if (!current()) return;
+        readIssue(err, 'shared.notification.devicesReadFailed', this._i18nService, this._dialogService);
       }
-      this._visual.refresh(data, false);
-
-      stage = 'shared.notification.mapReadFailed';
       await this.refreshCapacity();
       if (!current()) return;
-      stage = 'shared.notification.positionsReadFailed';
-      await this._applyVehiclePositions(seq);
+      try { await this._applyVehiclePositions(seq); }
+      catch (err) {
+        if (!current()) return;
+        readIssue(err, 'shared.notification.positionsReadFailed', this._i18nService, this._dialogService);
+      }
       if (!current()) return;
       stage = 'shared.notification.mapReadFailed';
 
@@ -848,6 +875,22 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     const info = vehicle ? this.vehicleDetail(id) :
       (this.floor?.railCars.find(u => u.id === id)?.data ?? this.floor?.equipment.find(u => u.id === id)?.data);
     if (info) this.detail(info);
+  }
+
+  public inspectCharger(cell: string): void {
+    if (this.pickMode || !/^\d{2}-\d{2}-\d{2}$/.test(cell)) return;
+    const tier = Number(cell.slice(0,2)) - 1;
+    const map = this.floor?.tier === tier + 1 ? this.floor :
+      buildFloor(this._visual.layout,tier,(id) => this._visual.deviceInfo(id),true);
+    const dock = map?.chargers.find(d => d.cell === cell);
+    if (!dock) return;
+    const id = dock.deviceId;
+    const kind = id && this._devices?.[id]?.type;
+    if (typeof kind === 'string' && kind.toLowerCase() === 'charger') {
+      this.detail({ id, type: 'charger', logicType: 'charger', data: this._visual.deviceInfo(id)?.data });
+      return;
+    }
+    this._dialogService.alert(this._i18nService.translate('routes.device.monitor.chargerUnlinked', {cell}));
   }
 
   public editFloorCell(id: string): void {
@@ -1142,9 +1185,15 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this._pickMode = true;
+    this.setPickType('conveyor');
+  };
+
+  // 任务类型决定点选设备还是其下方的移车坐标。切换时不能沿用上一次的起点。
+  public setPickType = (type: 'conveyor' | 'bin' | 'elevator'): void => {
+    if (!this._pickMode || !this.canPickTask) return;
+    this.pickType = type;
     this._pickStart = null;
-    this._pickHint = this._i18nService.translate('routes.device.monitor.pickStartHint');
-    this._toastService.show(this._pickHint);
+    this._pickHint = this._i18nService.translate('routes.device.monitor.pickHelp.' + type);
   };
 
   // yzc - 退出选点建任务模式
@@ -1161,10 +1210,14 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   public onCellPick = async (target: { kind: 'bin' | 'conveyor' | 'elevator', id: string }) => {
     if (!this._pickMode || !this.canPickTask || !this.floor) return;
     const id = target.id.trim();
-    if (!id || (this._pickStart && target.kind !== 'conveyor')) return;
+    if (!id || target.kind !== this.pickType) return;
+    if (target.kind === 'conveyor' && id === this._pickStart) {
+      this._toastService.show(this._i18nService.translate('routes.device.monitor.pickAnother'));
+      return;
+    }
     if (target.kind === 'bin') {
       if (!this.floor.cells.has(id)) return;
-      const vehicles = Object.keys(this._vehicles).filter(key => /^\d+$/.test(key) && Number(key) > 0).sort();
+      const vehicles = Object.keys(this._vehicles).filter(key => /^\d+$/.test(key) && Number(key) > 0 && this._devices[key] && !this._vehicles[key]?.positionUnknown).sort();
       this.cancelPickTaskMode(false);
       await this._dialogService.open(MoveVehicleComponent, {
         width: '420px', disableClose: true, data: { cell: id, vehicles }
@@ -1232,12 +1285,16 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       this._hub = await this._signalrService.connect('monitor', {
         broadcast: (data: any) => {
           if (!this._alive || this.loadIssue) return;
-          data = JSON.parse(data);
-          this.liftFeedback.accept(data);
+          try { data = typeof data === 'string' ? JSON.parse(data) : data; } catch { return; }
+          if (!objectData(data)) return;
+          // Keep only object entries. An unrecognized equipment frame is not a monitor outage.
+          data = Object.fromEntries(Object.entries(data).filter(([key, value]) => validDeviceId(key) && objectData(value)));
           if (!this._visual || this._loading) {
             // 加载期间的推送合并暂存，不能只留最后一次（否则前面推送里的车状态会丢）
             this._pendingBroadcast = this._pendingBroadcast || {};
             for (const key in data) {
+              // Never turn a merged/replayed frame into a fresh Galaxis heartbeat.
+              if (galaxisKind(data[key].raw)) continue;
               this._pendingBroadcast[key] = this._mergeDeviceData(this._pendingBroadcast[key], data[key]);
             }
             return;
@@ -1251,8 +1308,8 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       });
       if (!this._alive) { this._hub?.stop(); return; }
       if (!this._hub) { this.capacity.connected(false); return; }
-      this._hub.onreconnecting(this.liftFeedback.clear);
-      this._hub.onclose(this.liftFeedback.clear);
+      this._hub.onreconnecting(this._clearFleetPositions);
+      this._hub.onclose(this._clearFleetPositions);
       this._hub.onreconnecting(() => { this.hubReady = false; this.capacity.connected(false); });
       this._hub.onclose(() => { this.hubReady = false; this.capacity.connected(false); });
       this._hub.onreconnected(() => {
@@ -1267,38 +1324,100 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  private _allowsRgv(id: string, kind?: unknown, raw?: unknown): boolean {
+    return this._visual.deviceInfo(id)?.type !== 'railCar' && allowedRgv(this._scopeRgv, id, kind, raw);
+  }
+  private _placeRgv(raw: unknown, strict = false) {
+    return placedRgvRaw(raw, (tier, key) => {
+      if (tier < 1 || tier > (this._layer?.items?.length ?? 0)) return false;
+      if (!this._fleetMap.has(tier)) this._fleetMap.set(tier,
+        buildFloor(this._visual.layout, tier - 1, () => null, true));
+      return this._fleetMap.get(tier)?.cells.has(key) === true;
+    }, strict);
+  }
+  private _unlocatedRgv(id: string, state = 'offline'): any {
+    const prior = this._vehicles[id];
+    return { ...prior, ...placedRgvRaw(prior?.raw, () => false), state, loaded: undefined };
+  }
+  private _expireVehicle(id: string): void {
+    if (!this._alive || !this._vehicles[id] || !this._galaxisRgv.has(id)) return;
+    const data = this._unlocatedRgv(id);
+    this._vehicles[id] = data;
+    delete this._rgvLive[id];
+    this._visual?.refresh({ [id]: data }, false);
+    this.updateFloorVehicles();
+  }
+  private _clearFleetPositions = (): void => {
+    this.liftFeedback.clear();
+    if (!this._alive) return;
+    const changed = Object.create(null);
+    for (const id of Object.keys(this._vehicles)) changed[id] = this._vehicles[id] = this._unlocatedRgv(id);
+    this._rgvLive = Object.create(null);
+    this._visual?.refresh(changed, false);
+    this.updateFloorVehicles();
+  };
   private _applyBroadcast(data: any, tween: boolean): void {
     this.capacity.accept(data);
-    for (const key in data) {
-      // 坐标或载货增量未带状态时，沿用上次上报的颜色。
-      if (typeof data[key].state === 'string' && data[key].state) data[key].state = data[key].state.toLowerCase();
-      else delete data[key].state;
-
-      if (/^10\d{2}$/.test(key) && !this._devices[key]) {
-        this._devices[key] = { type: 'Rgv' };
+    const fleetFrames = Object.fromEntries(Object.entries(data).filter(([id, change]: [string, any]) =>
+      this._allowsRgv(id, this._devices[id]?.type, change.raw)));
+    const fresh = this.liftFeedback.accept(fleetFrames);
+    for (const key of Object.keys(data)) {
+      const change = data[key];
+      const reported = typeof change.state === 'string' ? change.state.trim().toLowerCase() : '';
+      if (reported) change.state = reported; else delete change.state;
+      if (typeof change.enabled === 'string') {
+        if (change.enabled === 'disable') change.enabled = false;
+        else if (change.enabled === 'enable') change.enabled = true;
+        else delete change.enabled;
       }
-
-      if ('enabled' in data[key]) {
-        const enabledStr = data[key].enabled;
-        if (typeof enabledStr === 'string') {
-          if (enabledStr === 'disable') {
-            data[key].enabled = false;
-          } else if (enabledStr === 'enable') {
-            data[key].enabled = true;
-          }
+      if (this._visual.deviceInfo(key)?.type === 'railCar') {
+        // Leave the static marker available. Rail telemetry is a separate protocol, not an RGV fallback.
+        delete data[key];
+        continue;
+      }
+      const rgv = this._scopeRgv.has(key) || isRgvKind(this._devices[key]?.type) || galaxisKind(change.raw) || !!this._vehicles[key];
+      if (!rgv) continue;
+      if (!this._allowsRgv(key, this._devices[key]?.type, change.raw)) { delete data[key]; continue; }
+      this._devices[key] ??= { type: 'Rgv' };
+      const prior = this._vehicles[key];
+      const firstGalaxis = galaxisKind(change.raw) && !this._galaxisRgv.has(key);
+      if (galaxisKind(change.raw)) this._galaxisRgv.add(key);
+      const galaxis = this._galaxisRgv.has(key);
+      let next: any;
+      if (reported === 'offline' || reported === 'disabled') {
+        next = this._unlocatedRgv(key, reported);
+      } else if (galaxis) {
+        if (!fresh.has(key)) {
+          // A seq=0 acknowledgement, duplicate and raw-less projection never advance position/liveness.
+          const seq = change.raw?.seqNo;
+          if (galaxisKind(change.raw) && seq !== 0 &&
+              (change.raw?.deviceType !== 1 || !Number.isInteger(seq) || seq < 1 || seq > 255)) {
+            next = this._unlocatedRgv(key);
+          } else if (firstGalaxis) {
+            next = this._unlocatedRgv(key);
+          } else if (typeof change.enabled === 'boolean' && prior) {
+            next = { ...prior, enabled: change.enabled };
+          } else { delete data[key]; continue; }
+        } else {
+          const pos = this._placeRgv(change.raw, true);
+          next = { ...prior, ...change, ...pos, enabled: change.enabled ?? (prior?.enabled || !this._legacyRgv.has(key)),
+            state: pos.positionUnknown ? 'offline' : stableVehicleState(change.state) };
         }
+      } else {
+        // Preserve an explicitly catalogued legacy RGV in its own scope; unknown updates are not online evidence.
+        const merged = this._mergeDeviceData(prior, change);
+        const positionFrame = objectData(change.raw) && ['Tier', 'Bay', 'Row', 'realCell', 'currentCell'].some(f => f in change.raw);
+        const point = this._placeRgv(positionFrame ? change.raw : merged.raw);
+        const canReport = positionFrame || (prior && !['offline', 'disabled'].includes(prior.state));
+        const pos = { ...point, raw: { ...merged.raw, ...point.raw } };
+        if (pos.positionUnknown) pos.raw = placedRgvRaw(pos.raw, () => false).raw;
+        next = { ...merged, ...pos, state: this._legacyRgv.has(key) && canReport && !pos.positionUnknown
+          ? stableVehicleState(merged.state) : 'offline' };
       }
-
-      if (data[key].state === 'error' && this._devices[key]?.type === 'Rgv' && data[key].raw?.ErrorList) {
-        data[key].error = data[key].raw.ErrorList.split(';');
-      }
-
-      if ((this._devices[key]?.type?.toLowerCase() === 'rgv' || this._visual.deviceInfo(key)?.type === 'rgv') &&
-          this._visual.deviceInfo(key)?.type !== 'railCar') {
-        // yzc - 推送里没有 enabled 等字段，首次推送要在已有车辆数据上合并，否则 enabled 丢失、详情面板按钮全部隐藏
-        this._rgvLive[key] = this._mergeDeviceData(this._rgvLive[key] ?? this._vehicles[key], data[key]);
-        this._vehicles[key] = this._rgvLive[key];
-      }
+      if (next.state === 'error' && typeof next.raw?.ErrorList === 'string' && next.raw.ErrorList)
+        next.error = next.raw.ErrorList.split(';');
+      this._rgvLive[key] = next;
+      this._vehicles[key] = data[key] = next;
     }
     if (this._device && data[this._device.id]) {
       const instruction = data[this._device.id].instruction;
@@ -1331,62 +1450,20 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     const res: any = await this._httpService.get('vehiclesview', undefined, monitorRead);
     if (!this._alive || seq !== this._scopeRead) return;
     requireItems(res);
-    if (!res.items.length) {
-      return;
-    }
-
-    const vehicleData: any = {};
+    const vehicleData = Object.create(null);
     for (const vehicle of res.items) {
+      if (!objectData(vehicle) || !validDeviceId(vehicle.rmsId)) continue;
       const id = String(vehicle.rmsId);
-      if (!this._devices[id]) {
-        this._devices[id] = { type: 'Rgv' };
-      }
-
-      // 收到过推送的车以推送数据为准（实时位置和状态），车表只补推送里没有的字段
-      const live = this._rgvLive[id];
-      const coords = this._vehicleCoordinate(vehicle);
-      if (!coords) {
-        if (live) {
-          vehicleData[id] = cloneDeep(live);
-          this._vehicles[id] = vehicleData[id];
-        }
-        continue;
-      }
-
+      if (!this._allowsRgv(id, 'Rgv') || this._rgvLive[id]) continue;
+      this._devices[id] ??= { type: 'Rgv' };
       const initial = this._vehicles[id];
-      // auto 只控制自动分配。非自动分配的车也能接人工任务，不能据此屏蔽状态上报。
-      const enabled = vehicle.connected == null
-        ? (initial?.enabled ?? true)
-        : Number(vehicle.connected) === 1;
-      const base: any = {
-        raw: {
-          Tier: coords.tier,
-          Bay: coords.bay,
-          Row: coords.row,
-          BatteryStatus: vehicle.battey,
-          ChargeStatus: vehicle.batteing,
-          currentCell: vehicle.currentCell,
-          realCell: vehicle.realCell
-        },
-        loaded: 0,
-        state: 'offline',
-        error: 0,
-        instruction: vehicle.taskNo || 0,
-        enabled
-      };
-      if (initial) {
-        base.state = initial.state || base.state;
-        base.loaded = initial.loaded ?? base.loaded;
-        base.instruction = initial.instruction || base.instruction;
-        base.raw = { ...initial.raw, ...base.raw };
-      }
-      vehicleData[id] = live ? this._mergeDeviceData(base, live) : base;
-      this._vehicles[id] = vehicleData[id];
+      const pos = this._placeRgv({ ...initial?.raw, BatteryStatus: vehicle.battey, ChargeStatus: vehicle.batteing,
+        currentCell: vehicle.currentCell, realCell: vehicle.realCell });
+      vehicleData[id] = this._vehicles[id] = { ...initial, ...pos, state: 'offline',
+        instruction: vehicle.taskNo || initial?.instruction || 0,
+        enabled: vehicle.connected == null ? initial?.enabled ?? true : Number(vehicle.connected) === 1 };
     }
-
-    if (Object.keys(vehicleData).length > 0) {
-      this._visual.refresh(vehicleData, false);
-    }
+    this._visual.refresh(vehicleData, false);
   }
 
   /**

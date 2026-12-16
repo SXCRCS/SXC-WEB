@@ -14,6 +14,7 @@ import { FloorMap, FloorRoute, cellId } from './floor-map';
 import type { VisualEquipment } from './equipment-telemetry';
 import { PlanNavigation, type LevelI18n } from './plan-navigation';
 import { MonitorPlan3D, PlanTheme } from './monitor.plan3d';
+import { monitorEquipment } from './monitor-fleet';
 
 /** 监控画布主题色，由组件从 --map-* / --state-* 读取后传入 */
 export interface MonitorCanvasTheme extends PlanTheme {
@@ -140,7 +141,7 @@ export class MonitorCanvas extends EventEmitter {
       line: new LineBasicMaterial({ color: theme.line }),
       font: new MeshBasicMaterial({ color: theme.font })
     };
-    this._layout = data;
+    this._layout = data.map(area => ({ ...area, device: monitorEquipment(area.device) }));
     this._host = canvas.nativeElement;
     try {
       this._three = new Three(this._host, FOV);
@@ -670,7 +671,7 @@ export class MonitorCanvas extends EventEmitter {
 
   // ---------------------------------------------------------------- 点选与提示
 
-  private _pick(e: MouseEvent | TouchEvent): { id?: string, cell?: string } {
+  private _pick(e: MouseEvent | TouchEvent): { id?: string, cell?: string, charger?: string } {
     if (!this._plan) {
       return {};
     }
@@ -681,8 +682,9 @@ export class MonitorCanvas extends EventEmitter {
   /** 单击设备看详情；拖动视角后松手不算点击 */
   private _click(e: MouseEvent): void {
     if (Math.hypot(e.clientX - this._press.x, e.clientY - this._press.y) < 5) {
-      const { id } = this._pick(e);
-      if (id) {
+      const { id, charger } = this._pick(e);
+      if (charger) this.emit('charger', charger);
+      else if (id) {
         this.emit('inspect', this._device[id]);
       }
     }
@@ -694,6 +696,8 @@ export class MonitorCanvas extends EventEmitter {
     const target = cell && this._plan.map(Number(cell.slice(0, 2)) - 1)?.cells.get(cell);
     if (target && !target.track) {
       this.emit('inspect', { logicType: 'bin', data: { id: cell } });
+    } else if (target?.charging) {
+      this.emit('floorclick', Number(cell.slice(0,2)) - 1);
     }
   }
 
@@ -708,13 +712,13 @@ export class MonitorCanvas extends EventEmitter {
 
   /** 悬浮编号跟随鼠标，靠近边缘时偏移到光标另一侧 */
   private _updateHoverTip(e: MouseEvent): void {
-    const { id, cell } = this._pick(e);
-    if (!id && !cell) {
+    const { id, cell, charger } = this._pick(e);
+    if (!id && !cell && !charger) {
       this._hideHoverTip();
       return;
     }
     const tip = this._hoverTip, rect = this._host.getBoundingClientRect(), gap = 14;
-    tip.textContent = id || cell;
+    tip.textContent = id || cell || charger;
     tip.style.display = 'block';
     const place = (at: number, size: number, limit: number) =>
       Math.max(4, Math.min(at + gap + size > limit - 4 ? at - size - gap : at + gap, limit - size - 4));

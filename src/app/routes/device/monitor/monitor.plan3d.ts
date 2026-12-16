@@ -1,11 +1,13 @@
-import { AdditiveBlending, BufferGeometry, Camera, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Object3D, Plane, Ray, Raycaster, RepeatWrapping, ShapeUtils, Vector2, Vector3 } from 'three';
+import { AdditiveBlending, BoxGeometry, BufferGeometry, Camera, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Object3D, Plane, Ray, Raycaster, RepeatWrapping, ShapeUtils, Vector2, Vector3 } from 'three';
 import { PlanLod } from './plan-lod';
 import type { FloorBadge } from './plan-navigation';
 import type { VisualEquipment } from './equipment-telemetry';
 import { EquipmentMotion } from './equipment-motion';
 import { MachineModels, TRANSFER_TOP } from './machine-model';
+import { conveyorFrames } from './conveyor-presentation';
+import { loadScultaCharger } from './sculta-machines';
 import { loadScultaCar, ScultaCarParts } from './sculta-car';
-import { loadScultaConveyor, loadScultaForkRgv, loadScultaLift, loadScultaTransfer, ScultaConveyorParts, ScultaForkRgvParts, ScultaLiftParts } from './sculta-machines';
+import { loadScultaConveyor, loadScultaForkRgv, loadScultaLift, ScultaConveyorParts, ScultaForkRgvParts, ScultaLiftParts } from './sculta-machines';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Easing, Tween } from '@tweenjs/tween.js';
 import { FloorCell, FloorMap, FloorRoute, buildFloor, carFont, cellId, pitch, vehicleDisplayState } from './floor-map';
@@ -260,7 +262,9 @@ export class MonitorPlan3D {
   private _cars = new Map<string, CarShape>();
   private _scultaCars = new Map<string, Promise<ScultaCarParts>>();
   private _scultaConveyors = new Map<string, Promise<ScultaConveyorParts>>();
-  private _scultaTransfers = new Map<string, Promise<ScultaConveyorParts>>();
+  private readonly _sharedConveyors = new Set<string>();
+  private readonly _chargerHits: Mesh[] = [];
+  private _chargerAppearance?: Promise<BufferGeometry>;
   private _scultaForkRgvs = new Map<string, Promise<ScultaForkRgvParts>>();
   private _scultaLifts = new Map<string, Promise<ScultaLiftParts>>();
   private _obsoleteGeoms = new Set<BufferGeometry>();
@@ -427,6 +431,18 @@ export class MonitorPlan3D {
       this._floors.push(floor);
       this.root.add(floor);
       this._buildFloor(i, floor);
+      this._buildChargers(i, floor);
+    }
+    for (const frame of conveyorFrames(layout)) {
+      const across = frame.alongX ? frame.depth : frame.width, depth = frame.alongX ? frame.width : frame.depth;
+      const rails = new Mesh(this._models.sharedConveyorFrame(across - .3, depth - .3), this._solid);
+      rails.rotation.y = frame.alongX ? Math.PI / 2 : 0;
+      rails.position.set(frame.x + frame.width / 2, 0, frame.y + frame.depth / 2);
+      rails.name = 'shared-conveyor-frame';
+      // Structural rails are never a separate pick target and never receive equipment commands.
+      this._floors[frame.layer]?.add(rails);
+      this._sharedConveyors.add(frame.roller);
+      this._sharedConveyors.add(frame.transfer);
     }
     for (const item of layout.device || []) {
       const id = String(item.id);
@@ -564,7 +580,6 @@ export class MonitorPlan3D {
     const silhouette = new Solid(this._light, this._dark ? .62 : .82);
     const detailed = (map?.cells.size || 0) <= 2500;
     const segments = (map?.cells.size || 0) > 4000 ? 1 : 2;
-    const pending: { at: Rect, charging: boolean }[] = [];
 
     // 方案 B：子母双轨 + 镂空轻型钢托座（全部合并进单层 1 个 BufferGeometry，零新增 Draw Call）
     const byGrid = new Map<string, FloorCell>();
@@ -591,28 +606,15 @@ export class MonitorPlan3D {
       const at = { x, z, w: size, d: size };
       const gCell = gain(x, z);
       // The distant floor uses simple prismatic silhouettes, not a scaled copy of the detailed mesh.
-      const r = size * .5, track = cell.track || cell.charging;
+      const r = size * .5, track = cell.track;
       silhouette.prism([[x+r, z+r], [x-r, z+r], [x-r, z-r], [x+r, z-r]], PLATE_TOP,
-        track && !cell.charging ? TRACK_TOP : 0, cell.charging ? c.charger : track ? c.track : c.shelf);
+        track ? TRACK_TOP : 0, track ? c.track : c.shelf);
 
       const gx = Math.round(cell.x / pitch), gz = Math.round(cell.y / pitch);
       const nxP = byGrid.get(`${gx + 1},${gz}`), nxM = byGrid.get(`${gx - 1},${gz}`);
       const nzP = byGrid.get(`${gx},${gz + 1}`), nzM = byGrid.get(`${gx},${gz - 1}`);
 
-      if (cell.charging) {
-        solid.prism(rounded({ x, z, w: .94 * step, d: .94 * step }, .045 * step, 1), PLATE_TOP, -.68, c.track, { color: c['track-rim'], width: .16, side: c['track-rim'] }, gCell);
-        if (detailed) {
-          for (const s of [-1, 1]) {
-            if (nxP || nxM) solid.prism(rectPts(x, z + s * gauge, .96 * step, railW), -.68, -.02, railTop, { color: railTop, width: .06, side: railSide }, gCell);
-            if (nzP || nzM) solid.prism(rectPts(x + s * gauge, z, railW, .96 * step), -.68, -.02, railTop, { color: railTop, width: .06, side: railSide }, gCell);
-          }
-          solid.prism(rounded({ x, z, w: .66 * step, d: .66 * step }, .06 * step, 1), -.68, -.04, c.charger, { color: '#ffffff', width: .14, side: c.charger }, gCell);
-        } else {
-          solid.prism(rounded({ x, z, w: .85 * step, d: .85 * step }, .08 * step, segments), TRACK_TOP, 0, c.charger);
-        }
-        pending.push({ at: { x, z, w: .66 * step, d: .66 * step }, charging: true });
-      }
-      else if (cell.track) {
+      if (cell.track) {
         if (detailed) {
           // 主行车道：下沉轨道槽 + 邻格自动贯通的连续双母轨（顶面 Y=-0.02 精准托住四向车轮）
           solid.prism(rounded({ x, z, w: .94 * step, d: .94 * step }, .04 * step, 1), PLATE_TOP, -.68, c.track, { color: c['track-rim'], width: .14, side: c['track-rim'] }, gCell);
@@ -657,7 +659,7 @@ export class MonitorPlan3D {
           }
           // 四角微凸精密托盘限位块 + 货位区块外角纤细立柱
           const lug = .11 * step, lugOff = .415 * step;
-          const isShelf = (nb?: FloorCell) => !!nb && !nb.track && !nb.charging;
+          const isShelf = (nb?: FloorCell) => !!nb && !nb.track;
           for (const sx of [-1, 1]) {
             for (const sz of [-1, 1]) {
               solid.prism(rectPts(x + sx * lugOff, z + sz * lugOff, lug, lug), 0, .09, lugCol, undefined, gCell);
@@ -677,14 +679,6 @@ export class MonitorPlan3D {
     const full = new Mesh(solid.build(), this._solid), coarse = new Mesh(silhouette.build(), this._solid);
     floor.add(full, coarse);
     this._lod.floor(full, coarse);
-    for (const { at } of pending) {
-      floor.add(this._quad(at, .03, this._decal('charger', 1, 1, g => {
-        g.fillStyle = '#fff';
-        g.beginPath();
-        [[22, 6], [11, 22], [19, 22], [17, 34], [29, 17], [21, 17]].forEach(([x, y]) => g.lineTo(x, y));
-        g.fill();
-      })));
-    }
     // 有货货位：每层一个实例化网格，一次绘制
     const unit = .7 * this._step;
     const goods = new InstancedMesh(this._box(unit, .45 * this._step, unit), this._solid, Math.max(1, shelves.length));
@@ -913,6 +907,32 @@ export class MonitorPlan3D {
     return load;
   }
 
+  private _buildChargers(index: number, floor: Group): void {
+    const map = this._maps[index];
+    if (!map?.chargers.length) return;
+    const s = this._cell;
+    // GLB normalization: 1 cell ≈ 1 unit, Y is up, the enclosure is on local +X.
+    this._chargerAppearance ??= loadScultaCharger(s, this._light, this._dark);
+    const hitShape = new BoxGeometry(s*.15,s*.30,s*.64);
+    const fallback = new Solid(this._light, this._dark ? .62 : .82)
+      .prism(rounded({x:s*.505,z:0,w:s*.075,d:s*.58},s*.023,2), 0, s*.22, '#164955').build();
+    for (const dock of map.chargers) {
+      const cell = map.cells.get(dock.cell), { x, z } = this._center(cell);
+      const frame = new Group(); frame.position.set(x, cell.track ? TRACK_TOP : 0, z);
+      frame.rotation.y = dock.yaw; floor.add(frame);
+      const body = new Mesh(fallback,this._solid);
+      body.name = 'sculta-side-charger'; frame.add(body);
+      this._chargerAppearance.then(geometry => {
+        if (this._disposed) { geometry.dispose(); return; }
+        this._obsoleteGeoms.add(fallback);
+        body.geometry = geometry; this._onAssetReady?.();
+      }).catch(() => { /* Keep the compact side cabinet if the GLB is unavailable. */ });
+      const hit = new Mesh(hitShape,this._hidden);
+      hit.position.set(.505*s,.14*s,0); hit.userData.charger = dock.cell; hit.userData.floor = index;
+      frame.add(hit); this._chargerHits.push(hit);
+    }
+  }
+
   private _buildConveyor(id: string, item: any): Unit {
     const index = this._floors.findIndex((_, i) => (item.layer & (1 << i)) !== 0);
     if (index < 0) return null;
@@ -923,8 +943,13 @@ export class MonitorPlan3D {
     const stripes = new Mesh(kit.stripes, this._solid);
     stripes.visible = marker.visible = false;
     const load = this._machineLoad(w, d);
-    const bed = new Mesh(kit.bed, this._solid);
+    const transfer = item.model === 'transfer', shared = this._sharedConveyors.has(id);
+    const embedded = transfer || shared;
+    const stageKit = embedded ? this._models.embeddedConveyor(w, d, transfer, shared, 0) : null;
+    const bed = new Mesh(stageKit?.[0] ?? kit.bed, this._solid);
+    const stage = stageKit?.[1] ? new Mesh(stageKit[1], this._solid) : null;
     model.add(bed, light, marker, stripes, load);
+    if (stage) { stage.name = 'embedded-transfer-static'; model.add(stage); }
     this._floors[index].add(group);
     const unit: Unit = {
       id, type: 'conveyor', item, group, size: this._rect(item), state: 'offline', floor: index, loaded: load,
@@ -932,15 +957,22 @@ export class MonitorPlan3D {
       motion: new EquipmentMotion('conveyor', id, [index + 1], () => !!this._reduce?.matches),
       paint: () => light.material = this._tint(this._stateColor(unit.state))
     };
+    if (embedded) {
+      const middle = this._models.embeddedConveyor(w, d, transfer, shared, 1);
+      const far = this._models.embeddedConveyor(w, d, transfer, shared, 2);
+      const lod: [Mesh, BufferGeometry, BufferGeometry][] = [
+        [bed, middle[0], far[0]], [light, kit.indicator, kit.indicator], [stripes, null, null]
+      ];
+      if (stage) lod.push([stage, middle[1], far[1]]);
+      this._lod.add(group, lod, () => id === this.selected || unit.state === 'error');
+      return unit;
+    }
     const preview = this._models.preview(w, d, 'belt');
     this._lod.add(group, [[bed, preview.middle, preview.far], [light, kit.indicator, kit.indicator],
       [stripes, null, null]], () => id === this.selected || unit.state === 'error');
-    const scultaKey = `${w}x${d}`;
-    const isTransfer = item.model === 'transfer';
-    const cache = isTransfer ? this._scultaTransfers : this._scultaConveyors;
-    if (!cache.has(scultaKey)) {
-      cache.set(scultaKey, (isTransfer ? loadScultaTransfer : loadScultaConveyor)(w, d, this._light, this._dark));
-    }
+    const scultaKey = w + 'x' + d;
+    const cache = this._scultaConveyors;
+    if (!cache.has(scultaKey)) cache.set(scultaKey, loadScultaConveyor(w, d, this._light, this._dark));
     cache.get(scultaKey).then(sculta => {
       if (this._disposed) {
         sculta.bed.dispose();
@@ -1265,7 +1297,15 @@ export class MonitorPlan3D {
         floor >= 1 && floor <= this._floors.length && (unit.item.layer & (1 << (floor - 1))) ? floor - 1 : null;
       unit.arrange();
     }
-    if (unit.type === 'rgv' || unit.type === 'railCar') this._moveCar(unit, change.raw, tween);
+    if (unit.type === 'rgv' && data.positionUnknown === true) {
+      if (unit.group.visible) {
+        this._moves.get(id)?.stop();
+        unit.group.visible = false;
+        this._syncLabels();
+        this._syncPins();
+      }
+      if (unit.loaded) unit.loaded.visible = false;
+    } else if (unit.type === 'rgv' || unit.type === 'railCar') this._moveCar(unit, change.raw, tween);
   }
 
   private _moveCar(unit: Unit, raw: any, tween: boolean): void {
@@ -1338,7 +1378,8 @@ export class MonitorPlan3D {
     }
     unit.loaded.visible = sample?.loaded === true;
     if (unit.marker) {
-      unit.marker.visible = directionPhase !== null;
+      // The normal longitudinal hint cannot indicate an embedded lift or cross-feed.
+      unit.marker.visible = unit.item.model !== 'transfer' && directionPhase !== null;
       unit.stripes.visible = unit.marker.visible;
       if (unit.marker.visible) {
         unit.marker.position.z = directionPhase * unit.travel;
@@ -1362,7 +1403,7 @@ export class MonitorPlan3D {
     const index = Number(id.slice(0, 2)) - 1, goods = this._goods[index];
     if (goods && typeof loaded === 'boolean') this._observed.add(index);
     const cell = this._maps[index]?.cells.get(id);
-    if (!goods || !cell || cell.track || cell.charging || goods.loaded.has(id) === !!loaded) return;
+    if (!goods || !cell || cell.track || goods.loaded.has(id) === !!loaded) return;
     loaded ? goods.loaded.add(id) : goods.loaded.delete(id);
     if (!this._goodsDirty.size) {
       Promise.resolve().then(() => this._rebuildGoods());
@@ -1620,7 +1661,7 @@ export class MonitorPlan3D {
   }
 
   /** 射线命中的设备或货格 */
-  public pick(raycaster: Raycaster): { id?: string, cell?: string } {
+  public pick(raycaster: Raycaster): { id?: string, cell?: string, charger?: string } {
     const targets = Object.values(this._units).filter(u => u.group.visible && (!this._shaft || u.id === this._shaft) && (this._solo < 0 || u.type === 'elevator' || u.floor === this._solo)).map(u => u.group);
     const hits = this._lod.intersections(raycaster, targets);
     const hit = hits.find(h => {
@@ -1628,7 +1669,10 @@ export class MonitorPlan3D {
       for (let part = h.object; part; part = part.parent) if (!part.visible) return false;
       return true;
     });
-    let near = hit?.distance ?? Infinity, cell: string;
+    const dock = !this._shaft && raycaster.intersectObjects(this._chargerHits.filter(h =>
+      this._floors[h.userData.floor]?.visible && (this._solo < 0 || h.userData.floor === this._solo)), false)[0];
+    const cabinet = dock && dock.distance < (hit?.distance ?? Infinity) ? dock : null;
+    let near = cabinet?.distance ?? hit?.distance ?? Infinity, cell: string;
     for (let i = 0; i < this._floors.length; i++) {
       if (!this._floors[i].visible || !this._maps[i]) continue;
       const point = (raycaster.ray as Ray).intersectPlane(new Plane(new Vector3(0, 1, 0), -this._y(i)), new Vector3());
@@ -1641,7 +1685,7 @@ export class MonitorPlan3D {
       cell = this._maps[i].cells.has(id) ? id : '';
     }
     if (cell !== undefined) return cell ? { cell } : {};
-    return hit ? { id: hit.object.userData.id } : {};
+    return cabinet ? { charger: cabinet.object.userData.charger } : hit ? { id: hit.object.userData.id } : {};
   }
 
   public dispose(): void {

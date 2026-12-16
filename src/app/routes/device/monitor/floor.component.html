@@ -92,11 +92,24 @@
         <rect x="4.6" width="1.9" height="6.5" fill="var(--map-conveyor-slot)" opacity=".65"/>
       </pattern>
     </defs>
+    <ng-template #transferBed let-length="length" let-width="width">
+      <g class="embedded-transfer" pointer-events="none">
+        <rect class="transfer-bed-well" x="5" y="7.5" [attr.width]="length-10" [attr.height]="width-15" rx="1.4"/>
+        @for (n of [0,1,2,3,4,5,6,7]; track n) {
+          <rect [attr.x]="5+(n+.10)*(length-10)/8" y="9" [attr.width]=".8*(length-10)/8" [attr.height]="width-18" rx=".6" fill="url(#roller-steel)"/>
+        }
+        @for (n of [2,4,6]; track n) {
+          <rect class="transfer-inset" [attr.x]="5+n*(length-10)/8-.65" y="8.3" width="1.3" [attr.height]="width-16.6" rx=".5"/>
+          <rect class="transfer-inset-cap" [attr.x]="5+n*(length-10)/8-1.02" y="7.8" width="2.04" height="2.6" rx=".45"/>
+          <rect class="transfer-inset-cap" [attr.x]="5+n*(length-10)/8-1.02" [attr.y]="width-10.4" width="2.04" height="2.6" rx=".45"/>
+        }
+      </g>
+    </ng-template>
     @if (detail === 'far') {
       <g class="overview" (click)="overviewClick($event)">
         <path class="shelves" [attr.d]="window.shelves"/>
         <path class="rails" [attr.d]="window.rails"/>
-        <path class="charger" [attr.d]="window.chargers"/>
+
         <path fill="#fff" [attr.d]="window.bolts"/>
         <path class="goods" [attr.d]="window.goods"/>
         @if (map.cells.get(start); as origin) {
@@ -115,25 +128,17 @@
       @for (cell of window.cells; track cell.id) {
         <g class="cell" [class.track]="cell.track" [class.origin]="start === cell.id"
            [attr.transform]="'translate('+cell.x+' '+cell.y+')'" (click)="cellClick(cell,$event)">
-          <title>{{ cell.id }} · {{ ('routes.device.monitor.floor.' + (cell.charging ? 'charger' : cell.track ? 'rail' : 'shelf')) | translate }}{{ loaded.has(cell.id) ? ' · ' + ('routes.device.monitor.floor.cellCargo' | translate) : '' }}</title>
+          <title>{{ cell.id }} · {{ ('routes.device.monitor.floor.' + (cell.track ? 'rail' : 'shelf')) | translate }}{{ loaded.has(cell.id) ? ' · ' + ('routes.device.monitor.floor.cellCargo' | translate) : '' }}</title>
           @if (rich) {
             <rect class="base" x="1.6" y="1.6" width="36.8" height="36.8" [attr.rx]="cell.track ? 1.8 : 2.2" />
           } @else {
             <!-- 简洁画法：底板无缝拼接，托盘沿货架方向收窄，避免四格交汇处拼成十字 -->
-            @let aisle = cell.track || cell.charging;
+            @let aisle = cell.track;
             <rect class="slab" [class.aisle]="aisle" width="40.3" height="40.3"/>
             <rect class="base" [class.aisle]="aisle" [attr.x]="!aisle && map.original ? 5.5 : 1.6" [attr.y]="!aisle && !map.original ? 5.5 : 1.6"
                   [attr.width]="!aisle && map.original ? 29 : 36.8" [attr.height]="!aisle && !map.original ? 29 : 36.8" rx="2"/>
           }
-          @if (cell.charging) {
-            @if (rich && cell.rails) {
-              <path class="rail-casing" [attr.d]="cell.rails"/>
-              <path class="rail-crown" [attr.d]="cell.rails"/>
-            }
-            <rect class="charger" x="6.6" y="6.6" width="26.8" height="26.8" rx="2.4" />
-            <rect class="charger-inner" x="8.6" y="8.6" width="22.8" height="22.8" rx="1.6" />
-            <path d="M21.6 9.8L13.5 21.4H19.4L18 30.2L26.8 18.2H21Z" fill="#fff"/>
-          } @else if (cell.track) {
+          @if (cell.track) {
             @if (rich) {
               @if (cell.rails) {
                 <path class="rail-casing" [attr.d]="cell.rails"/>
@@ -173,7 +178,7 @@
               <path d="M8 14.5H32 M17.5 7.6V14.5H22.5V7.6" fill="none" stroke="var(--map-goods-tape, #f0d7b8)" opacity=".92" stroke-width="1.55"/>
             }
           }
-          @if (detail === 'near' && !cell.charging) {
+          @if (detail === 'near') {
             <text class="cell-code" [class.on-goods]="!cell.track && loaded.has(cell.id)" x="20" [attr.y]="cell.track ? (rich ? 30.2 : 28.6) : loaded.has(cell.id) ? 25.5 : 20.6">{{cell.id.slice(3)}}</text>
           }
         </g>
@@ -225,11 +230,45 @@
         </g>
       </g>
     }
+    @for (dock of map.chargers; track dock.cell) {
+      @if (map.cells.get(dock.cell); as grid) {
+        @if (pickMode ? pickType === 'bin' : !grid.track) {
+          <g class="charger-grid" role="button" tabindex="0" [attr.aria-label]="grid.id"
+             [attr.transform]="'translate('+grid.x+' '+grid.y+')'" (click)="cellClick(grid,$event)"
+             (keydown.enter)="chargerGridKey(grid)" (keydown.space)="chargerGridSpace(grid,$event)">
+            <rect width="40" height="40" rx="3" fill="transparent"/>
+          </g>
+        }
+      }
+      <g class="dock-charger" [class.pass]="pickMode" [attr.role]="pickMode ? null : 'button'"
+         [attr.tabindex]="pickMode ? -1 : 0" [attr.aria-label]="('routes.device.types.charger.name' | translate) + ' ' + dock.cell"
+         [attr.transform]="'translate('+dock.x+' '+dock.y+') rotate('+dock.screenAngle+') translate(0 17.8)'"
+         (click)="chargerClick(dock.cell,$event)" (keydown.enter)="chargerClick(dock.cell)"
+         (keydown.space)="$event.preventDefault(); chargerClick(dock.cell)">
+        <title>{{ 'routes.device.types.charger.name' | translate }} · {{ dock.cell }}</title>
+        <rect class="dock-charger-hit" x="-11.7" y="-6.4" width="23.4" height="12.7" rx="3"/>
+        <rect class="dock-charger-body" x="-9.9" y="-4.6" width="19.8" height="9.0" rx="2.4"/>
+        <path class="dock-charger-line" d="M -7.6 -3.1 H 7.6 M -7.6 2.7 H -4.8 M 4.8 2.7 H 7.6"/>
+        <path class="dock-charger-symbol" d="M .7 -3.3 L -2.2 .4 H -.45 L -1 3.4 L 2.1 -.7 H .4 Z"/>
+      </g>
+    }
+    @for (frame of map.conveyorFrames; track frame.id) {
+      <g class="shared-conveyor-frame" pointer-events="none" aria-hidden="true"
+         [attr.transform]="'translate('+frame.x+' '+frame.y+')'">
+        <g [attr.transform]="frame.turn">
+          <rect class="shared-conveyor-shell" x="1.4" y="2.6" [attr.width]="frame.along-2.8" [attr.height]="frame.across-5.2" rx="3"/>
+          <rect class="shared-conveyor-ledger" x="4.2" y="5" [attr.width]="frame.along-8.4" height="2.6" rx="1.3"/>
+          <rect class="shared-conveyor-ledger" x="4.2" [attr.y]="frame.across-7.6" [attr.width]="frame.along-8.4" height="2.6" rx="1.3"/>
+        </g>
+      </g>
+    }
     @for (unit of map.equipment; track unit.id) {
-      <g class="unit" [class.selected]="unit.id === selected" [class.pass]="pickMode && unit.pickByCell"
+      <g class="unit" [class.selected]="pickMode ? unit.id === start : unit.id === selected"
+         [class.pick-disabled]="pickMode && unit.kind !== pickType"
+         [attr.aria-disabled]="pickMode && unit.kind !== pickType ? true : null"
          [attr.transform]="'translate('+unit.x+' '+unit.y+')'" role="button"
-         [attr.aria-label]="unit.id" [attr.tabindex]="pickMode && unit.pickByCell ? -1 : 0"
-         (keydown.enter)="deviceClick(unit)" (click)="deviceClick(unit,$event)">
+         [attr.aria-label]="unit.id" [attr.aria-description]="unit.model === 'transfer' ? ('routes.device.monitor.transferStatusUnknown' | translate) : null" [attr.tabindex]="pickMode && unit.kind !== pickType ? -1 : 0"
+         (keydown.space)="$event.preventDefault(); deviceClick(unit)" (keydown.enter)="deviceClick(unit)" (click)="deviceClick(unit,$event)">
         <title>{{ ('routes.device.types.'+unit.kind+'.name') | translate }} {{ unit.id }} · {{ ('routes.device.monitor.states.'+(unit.data?.data?.enabled === false ? 'disabled' : unit.data?.data?.state || 'offline')) | translate }}</title>
         @let lamp = 'var(--state-'+(unit.data?.data?.enabled === false ? 'disabled' : unit.data?.data?.state || 'offline')+', var(--state-offline))';
         @let status = unitState(unit);
@@ -259,38 +298,21 @@
               <g [attr.transform]="unit.turn">
                 @let frame = chamfer(1.6, 2.6, uLen-3.2, uWid-5.2, 2.2, 1);
                 <path [attr.d]="frame" transform="translate(0 1.2)" fill="#0b1a2c" opacity=".18"/>
+                @if (!unit.joined) {
                 <path class="device-hull" [attr.d]="frame"/>
                 <path [attr.d]="frame" fill="url(#deck-shade)"/>
                 <path class="edge-glow" [attr.d]="chamfer(2.7, 3.7, uLen-5.4, uWid-7.4, 2, 1)"/>
                 <path class="edge" [attr.d]="chamfer(2.7, 3.7, uLen-5.4, uWid-7.4, 2, 1)"/>
                 <path class="edge-gloss" [attr.d]="chamfer(2.7, 3.7, uLen-5.4, uWid-7.4, 2, 1)"/>
                 @if (status === 'running') { <path class="edge-flow" pathLength="100" [attr.d]="chamfer(2.7, 3.7, uLen-5.4, uWid-7.4, 2, 1)"/> }
+                }
                 <rect class="device-bed" x="6" y="8.8" [attr.width]="uLen-12" [attr.height]="uWid-17.6" rx="1"/>
-                @if (detail !== 'far') {
+                @if (detail !== 'far' && unit.model !== 'transfer') {
                   <rect x="6" y="9.3" [attr.width]="uLen-12" [attr.height]="uWid-18.6" rx="1" fill="url(#roller-bed)"/>
                   <path class="device-bolts" [attr.d]="'M8 7h.01M'+(uLen-8)+' 7h.01M8 '+(uWid-7)+'h.01M'+(uLen-8)+' '+(uWid-7)+'h.01M'+uLen/2+' 7h.01M'+uLen/2+' '+(uWid-7)+'h.01'"/>
                 }
                 @if (unit.model === 'transfer') {
-                  <!-- 嵌入式顶升移栽机：3 排精细金属链条轨 + 端头链轮帽 + 光学换向中枢 -->
-                  @for (rx of [0.22, 0.50, 0.78]; track rx) {
-                    <rect [attr.x]="uLen * rx - 1.65" y="7.4" width="3.3" [attr.height]="uWid - 14.8" rx=".7" class="transfer-chain-bar"/>
-                    <line [attr.x1]="uLen * rx" y1="9.4" [attr.x2]="uLen * rx" [attr.y2]="uWid - 9.4" class="transfer-chain-link"/>
-                    <rect [attr.x]="uLen * rx - 1.5" y="7.1" width="3.0" height="2.0" rx=".5" class="transfer-sprocket"/>
-                    <rect [attr.x]="uLen * rx - 1.5" [attr.y]="uWid - 9.1" width="3.0" height="2.0" rx=".5" class="transfer-sprocket"/>
-                  }
-                  @if (!unit.data?.data?.loaded) {
-                    <g class="conveyor-arrow-unit transfer-unit">
-                      <path class="transfer-hub" [attr.d]="chamfer(uLen/2 - 8.2, uWid/2 - 8.2, 16.4, 16.4, 3, 1)"/>
-                      <g [attr.transform]="'translate(' + uLen/2 + ' ' + uWid/2 + ')'">
-                        <path class="arrow-rail" d="M-5.6 0H3.2 M0 -3.2V3.2"/>
-                        <path class="transfer-core" d="M0 -1.5L1.5 0L0 1.5L-1.5 0Z"/>
-                        <path class="chev chev-main" style="--i:0;--n:3" d="M2.2 -2.4L4.2 -2.4L6.6 0L4.2 2.4L2.2 2.4L4.1 0Z"/>
-                        <path class="chev chev-cross" style="--i:1;--n:3" d="M-2.2 -2.8L-2.2 -4.5L0 -6.6L2.2 -4.5L2.2 -2.8L0 -4.5Z"/>
-                        <path class="chev chev-cross" style="--i:2;--n:3" d="M-2.2 2.8L-2.2 4.5L0 6.6L2.2 4.5L2.2 2.8L0 4.5Z"/>
-                        @if (status === 'disabled') { <path class="arrow-slash" d="M-5.2 -5.2L5.2 5.2"/> }
-                      </g>
-                    </g>
-                  }
+                  <ng-container *ngTemplateOutlet="transferBed; context: { length: uLen, width: uWid }"/>
                 } @else {
                   @let arrow = conveyorArrows(uLen);
                   @if (!unit.data?.data?.loaded) {
@@ -365,36 +387,21 @@
           @let cWid = unit.across;
           <g [class]="'device rich-device ' + status" [class.alarm]="isAlarm" [attr.transform]="unit.turn"
              [style.--edge]="'var(--state-' + status + ', var(--state-offline))'">
+            @if (!unit.joined) {
             <rect x="1.2" y="1.6" [attr.width]="cLen-2.4" [attr.height]="cWid-3.2" rx="2.6" [attr.fill]="frame(unit)" [attr.stroke]="frame(unit, true)" stroke-width="1.2"/>
             <rect x="6.5" y="2.6" [attr.width]="cLen-13" height="3.2" rx="1" fill="#eef5fc" opacity=".95"/>
             <rect x="6.5" [attr.y]="cWid-5.8" [attr.width]="cLen-13" height="3.2" rx="1" fill="#eef5fc" opacity=".95"/>
+            }
             <rect x="3.5" y="6.8" [attr.width]="cLen-7" [attr.height]="cWid-13.6" fill="var(--map-conveyor-slot)"/>
-            <rect x="4.8" y="8.0" [attr.width]="cLen-9.6" [attr.height]="cWid-16.0" fill="url(#rollers)" rx="1.5"/>
+            @if (unit.model !== 'transfer') {
+              <rect x="4.8" y="8.0" [attr.width]="cLen-9.6" [attr.height]="cWid-16.0" fill="url(#rollers)" rx="1.5"/>
+            }
             <!-- 两侧动态状态光轨 -->
             <line class="rich-rail-led" x1="9" y1="4.2" [attr.x2]="cLen-9" y2="4.2"/>
             <line class="rich-rail-led" x1="9" [attr.y1]="cWid-4.2" [attr.x2]="cLen-9" [attr.y2]="cWid-4.2"/>
             <!-- 滚筒床居中导流箭头 / 顶升移栽三排链条轨与光学换向中枢 -->
             @if (unit.model === 'transfer') {
-              @for (rx of [0.22, 0.50, 0.78]; track rx) {
-                <rect [attr.x]="cLen * rx - 1.85" y="6.3" width="3.7" [attr.height]="cWid - 12.6" rx=".75" class="transfer-chain-bar rich"/>
-                <line [attr.x1]="cLen * rx" y1="9.0" [attr.x2]="cLen * rx" [attr.y2]="cWid - 9.0" class="transfer-chain-link rich"/>
-                <!-- 内嵌端头琥珀链轮帽（不压盖珠光白装甲侧梁） -->
-                <rect [attr.x]="cLen * rx - 1.7" y="6.2" width="3.4" height="2.3" rx=".55" class="transfer-sprocket"/>
-                <rect [attr.x]="cLen * rx - 1.7" [attr.y]="cWid - 8.5" width="3.4" height="2.3" rx=".55" class="transfer-sprocket"/>
-              }
-              @if (!unit.data?.data?.loaded) {
-                <g class="conveyor-arrow-unit transfer-unit">
-                  <path class="transfer-hub" [attr.d]="chamfer(cLen/2 - 8.2, cWid/2 - 8.2, 16.4, 16.4, 3, 1)"/>
-                  <g [attr.transform]="'translate(' + cLen/2 + ' ' + cWid/2 + ')'">
-                    <path class="arrow-rail" d="M-5.6 0H3.2 M0 -3.2V3.2"/>
-                    <path class="transfer-core" d="M0 -1.5L1.5 0L0 1.5L-1.5 0Z"/>
-                    <path class="chev chev-main" style="--i:0;--n:3" d="M2.2 -2.4L4.2 -2.4L6.6 0L4.2 2.4L2.2 2.4L4.1 0Z"/>
-                    <path class="chev chev-cross" style="--i:1;--n:3" d="M-2.2 -2.8L-2.2 -4.5L0 -6.6L2.2 -4.5L2.2 -2.8L0 -4.5Z"/>
-                    <path class="chev chev-cross" style="--i:2;--n:3" d="M-2.2 2.8L-2.2 4.5L0 6.6L2.2 4.5L2.2 2.8L0 4.5Z"/>
-                    @if (status === 'disabled') { <path class="arrow-slash" d="M-5.2 -5.2L5.2 5.2"/> }
-                  </g>
-                </g>
-              }
+              <ng-container *ngTemplateOutlet="transferBed; context: { length: cLen, width: cWid }"/>
             } @else {
               @let arrow = conveyorArrows(cLen);
               @if (!unit.data?.data?.loaded) {
@@ -422,11 +429,13 @@
                 </g>
               }
             }
+            @if (!unit.joined) {
             <!-- 四角琥珀防撞块 -->
             <rect x="1.6" y="1.8" width="5.2" height="4.8" rx="1" fill="#ffad1f"/>
             <rect [attr.x]="cLen-6.8" y="1.8" width="5.2" height="4.8" rx="1" fill="#ffad1f"/>
             <rect x="1.6" [attr.y]="cWid-6.6" width="5.2" height="4.8" rx="1" fill="#ffad1f"/>
             <rect [attr.x]="cLen-6.8" [attr.y]="cWid-6.6" width="5.2" height="4.8" rx="1" fill="#ffad1f"/>
+            }
           </g>
         }
         @if (unit.data?.data?.loaded) {
@@ -447,6 +456,20 @@
         @if (rich) {
           <circle [attr.cx]="unit.width-5" cy="5" r="4.5" stroke="var(--surface)" stroke-width="1.5" [attr.fill]="lamp"/>
         }
+        @if (pickMode && pickType === unit.kind) {
+          <rect class="pick-footprint" [class.pick-source]="start === unit.id" rx="4"
+                [attr.width]="unit.width" [attr.height]="unit.height"/>
+          <text class="pick-id" [attr.x]="unit.width/2" [attr.y]="unit.height/2">{{ unit.id }}</text>
+        }
+      </g>
+    }
+    @for (cell of moveSlots; track cell.id) {
+      <g class="move-slot" role="button" tabindex="0" [attr.aria-label]="cell.id"
+         [attr.transform]="'translate('+cell.x+' '+cell.y+')'" (click)="cellClick(cell,$event)"
+         (keydown.enter)="pickMoveCell(cell)" (keydown.space)="$event.preventDefault(); pickMoveCell(cell)">
+        <title>{{ cell.id }}</title>
+        <rect [attr.width]="slotPitch" [attr.height]="slotPitch" rx="4"/>
+        <text class="pick-id" x="20" y="20" textLength="36" lengthAdjust="spacingAndGlyphs">{{ cell.id }}</text>
       </g>
     }
     @for (rcar of map.railCars; track rcar.id) {

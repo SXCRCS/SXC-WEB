@@ -1,3 +1,6 @@
+import { conveyorFrames } from './conveyor-presentation';
+import { ChargerEdge, ChargerMarker, chargerEdges, chargerSettings } from './charger-presentation';
+
 export type PickTarget = { kind: 'bin' | 'conveyor' | 'elevator', id: string };
 export interface GridPoint { x: number; y: number; }
 export interface FloorCell extends GridPoint {
@@ -18,6 +21,7 @@ export interface FloorEquipment extends GridPoint {
   id: string;
   kind: 'conveyor' | 'elevator';
   model?: 'transfer';
+  joined?: boolean;
   width: number;
   height: number;
   pickByCell: boolean;
@@ -63,6 +67,8 @@ export interface FloorMap {
   labels: { bottom: boolean, right: boolean };
   cells: Map<string, FloorCell>;
   equipment: FloorEquipment[];
+  chargers: ChargerMarker[];
+  conveyorFrames: { id: string; x: number; y: number; along: number; across: number; turn: string | null }[];
   railTracks: FloorRailTrack[];
   railCars: FloorRailCar[];
 }
@@ -252,6 +258,32 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
     point.x = snap(((original ? bay : row) - 1) * pitch);
     point.y = snap((original ? row - 1 : bays - bay) * pitch);
   }
+  const chargers: ChargerMarker[] = [];
+  for (const cell of cells.values()) {
+    if (!cell.charging) continue;
+    const [,bay,row] = cell.id.split('-').map(Number);
+    const { deviceId, edge } = chargerSettings(layout.view, cell.id);
+    // Without equipment orientation, use the edge facing the map exterior when known.
+    // This draws a neutral schematic; it does not determine or command docking direction.
+    const sides = ['-x','x','-y','y'] as ChargerEdge[];
+    const side = edge ?? sides.find(side => {
+      const [x,z] = chargerEdges[side];
+      return !cells.has(cellId(tier,bay+x,row+z));
+    }) ?? '-x';
+    const [x,z] = chargerEdges[side], screenX = original ? x : z, screenY = original ? z : -x;
+    chargers.push({ cell: cell.id, deviceId, x: cell.x + pitch/2, y: cell.y + pitch/2,
+      yaw: Math.atan2(-z,x), screenAngle: Math.atan2(-screenX,screenY) * 180 / Math.PI });
+  }
+  const byEquipment = new Map(equipment.map(unit => [unit.id, unit]));
+  const frames = conveyorFrames(layout).filter(frame => frame.layer === index).flatMap(frame => {
+    const a = byEquipment.get(frame.roller), b = byEquipment.get(frame.transfer);
+    if (!a || !b) return [];
+    a.joined = b.joined = true;
+    const x = Math.min(a.x,b.x), y = Math.min(a.y,b.y);
+    const w = Math.max(a.x+a.width,b.x+b.width)-x, h = Math.max(a.y+a.height,b.y+b.height)-y;
+    const across = b.across, horizontal = frame.alongX === original, along = horizontal ? w : h;
+    return [{id: b.id, x, y, along, across, turn: horizontal ? null : 'translate(' + across + ' 0) rotate(90)'}];
+  });
   // 取景只按本层设备外扩：没有库外设备的楼层仍以库区铺满，格子不会跟着缩小
   const width = (original ? bays : rows) * pitch, height = (original ? rows : bays) * pitch;
   const extras = [...equipment, ...railTracks, ...railCars];
@@ -268,8 +300,8 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
   // 与 3D 方案 B 统一：按屏幕邻格连通性预计算 2D 连续双母轨与货位区块外角立柱路径
   const byScreen = new Map<string, FloorCell>();
   for (const cell of cells.values()) byScreen.set(`${cell.x}:${cell.y}`, cell);
-  const isShelf = (c?: FloorCell) => !!c && !c.track && !c.charging;
-  const isLane = (c?: FloorCell) => !!c && (c.track || c.charging);
+  const isShelf = (c?: FloorCell) => !!c && !c.track;
+  const isLane = (c?: FloorCell) => !!c && c.track;
   for (const cell of cells.values()) {
     const L = byScreen.get(`${cell.x - pitch}:${cell.y}`);
     const R = byScreen.get(`${cell.x + pitch}:${cell.y}`);
@@ -306,7 +338,7 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
       if (ends.length) cell.ends = ends.join('');
     }
   }
-  return { tier, original, width, height, view, labels, cells, equipment, railTracks, railCars };
+  return { tier, original, width, height, view, labels, cells, equipment, chargers, conveyorFrames: frames, railTracks, railCars };
 }
 
 export interface KernelRouteStep {

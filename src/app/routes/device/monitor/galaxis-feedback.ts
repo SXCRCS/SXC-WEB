@@ -25,7 +25,9 @@ export class GalaxisFeedback {
   private readonly samples = new Map<string, Sample>();
   private readonly revision = signal(0);
 
-  accept(batch: Record<string, any>): void {
+  constructor(private readonly expired?: (id: string) => void) {}
+  accept(batch: Record<string, any>): ReadonlySet<string> {
+    const fresh = new Set<string>();
     for (const [id, data] of Object.entries(batch)) {
       const state = String(data?.state ?? '').toLowerCase();
       if (state === 'offline' || state === 'disabled') { this.drop(id); continue; }
@@ -43,9 +45,11 @@ export class GalaxisFeedback {
       const value = recent ? describeFeedback(raw.palletStatus, raw.hasRack) : UNKNOWN;
       // 仅保留这一帧的报位，不能用前面帧的合并坐标代替本次位置。
       const position = recent ? {Tier:raw.Tier, Bay:raw.Bay, Row:raw.Row, realCell:raw.realCell, currentCell:raw.currentCell, state} : undefined;
-      this.samples.set(id, { seq, at: now, value, position, expiry: setTimeout(() => this.drop(id), TIMEOUT_MS) });
+      this.samples.set(id, { seq, at: now, value, position, expiry: setTimeout(() => { this.drop(id); this.expired?.(id); }, TIMEOUT_MS) });
+      if (recent) fresh.add(id);
       if (value.deck !== old?.value.deck || value.above !== old?.value.above) this.revision.update(n => n + 1);
     }
+    return fresh;
   }
 
   read(id: string) {

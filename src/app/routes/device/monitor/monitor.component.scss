@@ -242,6 +242,26 @@
 }
 
 .floor-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  gap: 4px 10px;
+  text-align: center;
+  .pick-types { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+  button {
+    pointer-events: auto;
+    cursor: pointer;
+    padding: 4px 9px;
+    color: var(--app-text-2);
+    background: var(--app-bg-card);
+    border: 0;
+    border-radius: 8px;
+    min-height: 30px;
+    &[aria-pressed='true'] { background: var(--app-primary); color: #fff; }
+    &:focus-visible { outline: 2px solid var(--app-primary); outline-offset: 1px; }
+  }
   position: absolute;
   top: 48px;
   left: 50%;

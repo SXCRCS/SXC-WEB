@@ -24,8 +24,12 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() loaded: Set<string>;
   @Input() selected: string;
   @Input() pickMode: boolean;
+  @Input() pickType: PickTarget['kind'] = 'conveyor';
+  moveSlots: FloorCell[] = [];
+  readonly slotPitch = pitch;
   @Input() start: string;
   @Output() inspect = new EventEmitter<string>();
+  @Output() inspectCharger = new EventEmitter<string>();
   @Output() pickCell = new EventEmitter<PickTarget>();
   @Output() editCell = new EventEmitter<string>();
 
@@ -82,6 +86,7 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
       }
       this.coveredCells = [...covered];
     }
+    if (changes.map || changes.pickMode || changes.pickType) this.refreshMoveSlots();
     this.updateRoute(!!changes.map);
   }
 
@@ -323,9 +328,46 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
 
+  // 仅在移车模式中，把配置允许穿透的输送线分解为原有地图目标格；不新增货位。
+  private refreshMoveSlots(): void {
+    const slots = new Set<FloorCell>();
+    if (this.pickMode && this.pickType === 'bin') {
+      for (const unit of this.map.equipment) {
+        if (!unit.pickByCell || unit.kind !== 'conveyor') continue;
+        for (let x = pitch / 2; x < unit.width; x += pitch) {
+          for (let y = pitch / 2; y < unit.height; y += pitch) {
+            const cell = this.window.at(unit.x + x, unit.y + y);
+            if (cell) slots.add(cell);
+          }
+        }
+      }
+    }
+    this.moveSlots = [...slots];
+  }
+
+  chargerClick(cell: string, e?: MouseEvent): void {
+    if (this.pickMode || (e && (this.dragged || e.detail > 1))) return;
+    this.inspectCharger.emit(cell);
+  }
+
+  chargerGridKey(cell: FloorCell): void {
+    if (this.pickMode) this.pickMoveCell(cell);
+    else if (!cell.track) this.editCell.emit(cell.id);
+  }
+
+  chargerGridSpace(cell: FloorCell, e: Event): void {
+    if (!cell.charging) return;
+    e.preventDefault();
+    this.chargerGridKey(cell);
+  }
+
+  pickMoveCell(cell: FloorCell): void {
+    if (this.pickMode && this.pickType === 'bin') this.pickCell.emit({ kind: 'bin', id: cell.id });
+  }
+
   cellClick(cell: FloorCell, e: MouseEvent): void {
     if (this.dragged) return;
-    if (this.pickMode && e.detail <= 1) this.pickCell.emit({ kind: 'bin', id: cell.id });
+    if (e.detail <= 1) this.pickMoveCell(cell);
     if (!this.pickMode && e.detail === 2 && !cell.track) this.editCell.emit(cell.id);
   }
 
@@ -454,7 +496,7 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
   deviceClick(item: FloorEquipment, e?: MouseEvent): void {
     if (e && (this.dragged || e.detail > 1)) return;
     if (!this.pickMode) this.inspect.emit(item.id);
-    else if (!item.pickByCell) this.pickCell.emit({ kind: item.kind, id: item.id });
+    else if (item.kind === this.pickType) this.pickCell.emit({ kind: item.kind, id: item.id });
   }
 
   railCarClick(car: FloorRailCar, e?: MouseEvent): void {

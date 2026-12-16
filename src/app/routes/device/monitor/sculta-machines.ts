@@ -68,7 +68,8 @@ class BakedBatch {
     metallic: number,
     unlit: boolean,
     lightDir: Vector3,
-    dark: boolean
+    dark: boolean,
+    preserveVertexColor = false
   ): void {
     const posAttr = src.getAttribute('position');
     if (!posAttr) return;
@@ -79,6 +80,8 @@ class BakedBatch {
     }
 
     const start = this.pos.length / 3;
+    const vertexColor = preserveVertexColor ? src.getAttribute('color') : undefined;
+    const color = new Color(), tint = new Color();
     const v = new Vector3();
     const n = new Vector3();
 
@@ -86,8 +89,10 @@ class BakedBatch {
       v.fromBufferAttribute(posAttr, i).applyMatrix4(matrix);
       this.pos.push(v.x, v.y, v.z);
 
+      color.copy(baseColor);
+      if (vertexColor) color.multiply(tint.setRGB(vertexColor.getX(i),vertexColor.getY(i),vertexColor.getZ(i)));
       if (unlit) {
-        this.col.push(baseColor.r, baseColor.g, baseColor.b);
+        this.col.push(color.r, color.g, color.b);
         continue;
       }
 
@@ -100,9 +105,9 @@ class BakedBatch {
       const shade = Math.min(1.18, ambient + diffuse);
       const lift = dark ? 0.045 : 0.025;
       this.col.push(
-        Math.min(1, baseColor.r * shade + spec * 0.92 + lift * up),
-        Math.min(1, baseColor.g * shade + spec * 0.97 + lift * up * 1.15),
-        Math.min(1, baseColor.b * shade + spec * 1.05 + lift * up * 1.35)
+        Math.min(1, color.r * shade + spec * 0.92 + lift * up),
+        Math.min(1, color.g * shade + spec * 0.97 + lift * up * 1.15),
+        Math.min(1, color.b * shade + spec * 1.05 + lift * up * 1.35)
       );
     }
 
@@ -186,6 +191,22 @@ function appendSubtree(
  * Loads the Sculta smart roller conveyor GLB and maps it into Plan3D local equipment coordinates:
  * X = w, Z = d (+Z toward transfer port), feet at Y = -1.30, roller crown at Y = TRANSFER_TOP (1.12).
  */
+/** Station profile authored in Sculta. No decoded feedback is baked into its status lamp. */
+export async function loadScultaCharger(size: number, light: Vector3, dark: boolean): Promise<BufferGeometry> {
+  const root = await loadGlbRoot('assets/models/side-charger.glb');
+  const fit = new Matrix4().makeScale(size,size,size);
+  const model = new BakedBatch();
+  // Sculta describes this cabinet using GLB vertex colors, rather than separate material slots.
+  const m = new Matrix4(), normals = new Matrix3(), white = new Color(1,1,1);
+  root.traverse(node => {
+    const mesh = node as Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+    m.multiplyMatrices(fit, mesh.matrixWorld); normals.getNormalMatrix(m);
+    model.append(mesh.geometry,m,normals,white,0.1,false,light,dark,true);
+  });
+  return model.build();
+}
+
 export async function loadScultaConveyor(
   w: number,
   d: number,
