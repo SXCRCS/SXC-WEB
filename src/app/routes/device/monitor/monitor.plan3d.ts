@@ -6,7 +6,7 @@ import { EquipmentMotion } from './equipment-motion';
 import { MachineModels, TRANSFER_TOP } from './machine-model';
 import { conveyorFrames } from './conveyor-presentation';
 import { loadScultaCar, ScultaCarParts } from './sculta-car';
-import { loadScultaCharger, loadScultaConveyor, loadScultaDispenser, loadScultaForkRgv, loadScultaLift, loadScultaTransfer, ScultaConveyorParts, ScultaForkRgvParts, ScultaLiftParts } from './sculta-machines';
+import { loadScultaCharger, loadScultaConveyor, loadScultaDispenser, loadScultaForkRgv, loadScultaLift, loadScultaScanner, loadScultaTransfer, ScultaConveyorParts, ScultaForkRgvParts, ScultaLiftParts, ScultaScannerParts } from './sculta-machines';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Easing, Tween } from '@tweenjs/tween.js';
 import { FloorCell, FloorMap, FloorRoute, buildFloor, carFont, cellId, pitch, vehicleDisplayState } from './floor-map';
@@ -268,6 +268,17 @@ export class MonitorPlan3D {
   private _chargerAppearance?: Promise<BufferGeometry>;
   private _scultaForkRgvs = new Map<string, Promise<ScultaForkRgvParts>>();
   private _scultaLifts = new Map<string, Promise<ScultaLiftParts>>();
+  private _scultaScanners = new Map<string, Promise<ScultaScannerParts>>();
+  private _scanners: {
+    unit: Unit;
+    fan: Mesh;
+    beam: Mesh;
+    strobe: Mesh;
+    fanMat: MeshBasicMaterial;
+    beamMat: MeshBasicMaterial;
+    strobeMat: MeshBasicMaterial;
+    phase: number;
+  }[] = [];
   private _obsoleteGeoms = new Set<BufferGeometry>();
   private _disposed = false;
   private _moves = new Map<string, Tween<any>>();
@@ -453,7 +464,8 @@ export class MonitorPlan3D {
       const unit = item.type === 'rgv' ? this._buildCar(id, item) :
         item.type === 'railCar' ? this._buildForkRgv(id, item) :
           item.type === 'elevator' ? this._buildLift(id, item) :
-            item.type === 'conveyor' ? this._buildConveyor(id, item) : this._buildBlock(id, item);
+            item.type === 'conveyor' ? this._buildConveyor(id, item) :
+              item.type === 'scanner' ? this._buildScanner(id, item) : this._buildBlock(id, item);
       if (unit) {
         this._units[id] = unit;
         if (unit.motion) this._machines.push(unit);
@@ -1189,7 +1201,108 @@ export class MonitorPlan3D {
     return unit;
   }
 
-  /** 扫码器、充电机以及没有专门造型的设备：按地图尺寸画成状态色方块 */
+  /** 工业立柱固定式扫码器：接入 Sculta 扫码枪模型，并驱动激光光幕、扫描线与顶灯的实时扫码闪烁动画 */
+  private _buildScanner(id: string, item: any): Unit {
+    const index = this._floors.findIndex((_, i) => (item.layer & (1 << i)) !== 0);
+    if (index < 0) return null;
+    const rect = this._rect(item);
+    const group = new Group();
+    const { w, d, model } = this._machineFrame(item, group);
+
+    const fallback = new Solid(this._light, this._dark ? .62 : .82)
+      .prism(rounded({ x: 0, z: 0, w: Math.min(w, 2.2), d: Math.min(d, 2.4) }, .28, 2), PLATE_TOP, Math.max(2.6, item.size.z || 0), '#1f3652').build();
+    const body = new Mesh(fallback, this._solid);
+    body.name = 'sculta-barcode-scanner';
+    const indicator = new Mesh(new BufferGeometry(), this._hidden);
+    const fanMat = new MeshBasicMaterial({
+      color: this._dark ? '#ff243d' : '#ff1430',
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: DoubleSide,
+      ...(this._dark ? { blending: AdditiveBlending } : {})
+    });
+    const beamMat = new MeshBasicMaterial({
+      color: this._dark ? '#ff4d63' : '#ff0a28',
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: DoubleSide
+    });
+    const strobeMat = new MeshBasicMaterial({
+      color: '#ff2b3a',
+      transparent: true,
+      opacity: 0
+    });
+    const fan = new Mesh(new BufferGeometry(), fanMat);
+    const beam = new Mesh(new BufferGeometry(), beamMat);
+    const strobe = new Mesh(new BufferGeometry(), strobeMat);
+    fan.renderOrder = 4;
+    beam.renderOrder = 5;
+    strobe.renderOrder = 5;
+    fan.visible = beam.visible = strobe.visible = false;
+    // Translucent scan rays should not intercept clicks aimed at adjacent conveyors or cells.
+    fan.raycast = () => {};
+    beam.raycast = () => {};
+
+    model.add(body, indicator, fan, beam, strobe);
+    this._floors[index].add(group);
+
+    let scultaReady = false;
+    const unit: Unit = {
+      id, type: 'scanner', item, group, size: { w: rect.w, d: rect.d }, state: 'offline', floor: index,
+      paint: () => {
+        if (!scultaReady) {
+          body.material = this._tint(this._stateColor(unit.state));
+          return;
+        }
+        body.material = this._solid;
+        indicator.material = this._tint(this._stateColor(unit.state));
+        indicator.visible = unit.state !== 'disabled';
+        if (unit.state === 'disabled') {
+          fan.visible = beam.visible = strobe.visible = false;
+        }
+      }
+    };
+
+    let hash = 0;
+    for (let i = 0; i < id.length; i++) hash = ((hash * 31) + id.charCodeAt(i)) | 0;
+    const fx = { unit, fan, beam, strobe, fanMat, beamMat, strobeMat, phase: Math.abs(hash % 1000) * 1.9 };
+    this._scanners.push(fx);
+
+    const scultaKey = `${w}x${d}`;
+    if (!this._scultaScanners.has(scultaKey)) {
+      this._scultaScanners.set(scultaKey, loadScultaScanner(w, d, this._light, this._dark));
+    }
+    this._scultaScanners.get(scultaKey).then(sculta => {
+      if (this._disposed) {
+        sculta.body.dispose();
+        sculta.indicator.dispose();
+        sculta.laserFan.dispose();
+        sculta.laserBeam.dispose();
+        sculta.strobe.dispose();
+        return;
+      }
+      this._obsoleteGeoms.add(body.geometry);
+      this._obsoleteGeoms.add(indicator.geometry);
+      this._obsoleteGeoms.add(fan.geometry);
+      this._obsoleteGeoms.add(beam.geometry);
+      this._obsoleteGeoms.add(strobe.geometry);
+      body.geometry = sculta.body;
+      indicator.geometry = sculta.indicator;
+      fan.geometry = sculta.laserFan;
+      beam.geometry = sculta.laserBeam;
+      strobe.geometry = sculta.strobe;
+      scultaReady = true;
+      unit.paint();
+      this._tickScanners(performance.now());
+      this._onAssetReady?.();
+    }).catch(() => { /* Keep procedural fallback if GLB is unavailable */ });
+
+    return unit;
+  }
+
+  /** 充电机以及没有专门造型的设备：按地图尺寸画成状态色方块 */
   private _buildBlock(id: string, item: any): Unit {
     const index = this._floors.findIndex((_, i) => (item.layer & (1 << i)) !== 0);
     if (index < 0) return null;
@@ -1624,9 +1737,11 @@ export class MonitorPlan3D {
     }
   }
 
-  /** 当前有持续动画（行驶光环、路线流动） */
+  /** 当前有持续动画（行驶光环、路线流动、扫码激光闪烁） */
   public get animated(): boolean {
-    return this._pulses.size > 0 || !!this._route || this._machines.some(unit => unit.motion.animated);
+    const scanning = !this._reduce?.matches && this._scanners.some(s =>
+      s.unit.group.visible && s.unit.state !== 'disabled' && this._floors[s.unit.floor]?.visible !== false);
+    return this._pulses.size > 0 || !!this._route || scanning || this._machines.some(unit => unit.motion.animated);
   }
 
   public tick(now: number): void {
@@ -1645,6 +1760,70 @@ export class MonitorPlan3D {
     });
     if (this._flow) {
       this._flow.offset.x = -(now % 1100) / 1100;
+    }
+    if (this._scanners.length) {
+      this._tickScanners(now);
+    }
+  }
+
+  /** 扫码枪实时激光闪烁动画：运行态高频扫频双闪、就绪/离线态周期双脉冲瞄准、故障态红橙告警爆闪 */
+  private _tickScanners(now: number): void {
+    const reduced = !!this._reduce?.matches;
+    for (const s of this._scanners) {
+      if (!s.fan.geometry.getAttribute('position')) continue;
+      const state = s.unit.state;
+      if (state === 'disabled' || !s.unit.group.visible) {
+        s.fan.visible = s.beam.visible = s.strobe.visible = false;
+        continue;
+      }
+      if (reduced) {
+        s.fan.visible = s.beam.visible = s.strobe.visible = true;
+        s.beam.position.y = 0;
+        s.fanMat.opacity = this._dark ? .26 : .22;
+        s.beamMat.opacity = .88;
+        s.strobeMat.opacity = .78;
+        continue;
+      }
+      if (state === 'error') {
+        const u = ((now + s.phase) % 720) / 720;
+        const flash = (u < .18 || (u > .28 && u < .46)) ? 1 : 0.14;
+        s.fan.visible = false;
+        s.beam.visible = false;
+        s.strobe.visible = true;
+        s.strobeMat.color.set(u < .24 ? '#ff3b30' : '#ff9500');
+        s.strobeMat.opacity = flash;
+        continue;
+      }
+
+      const active = state === 'running';
+      const offline = state === 'offline';
+      const period = active ? 1080 : offline ? 2400 : 1900;
+      const u = ((now + s.phase) % period) / period;
+
+      // Industrial barcode scanner double-flash cadence: sharp burst 1 -> micro-gap -> lock-on burst 2 -> standby glow
+      let pulse = 0;
+      if (active) {
+        const burst = (u < .20 || (u > .28 && u < .54) || (u > .64 && u < .84)) ? 1 : .28;
+        const shimmer = .82 + .18 * Math.sin(u * Math.PI * 16);
+        pulse = burst * shimmer;
+      } else {
+        if (u > .04 && u < .16) pulse = Math.sin(((u - .04) / .12) * Math.PI);
+        else if (u > .22 && u < .38) pulse = Math.sin(((u - .22) / .16) * Math.PI);
+        else if (u >= .38 && u < .48) pulse = (1 - (u - .38) / .10) * .35;
+      }
+
+      const baseScale = offline ? .68 : 1;
+      const fanMax = this._dark ? .52 : .42;
+      const fanMin = this._dark ? .08 : .06;
+      s.fan.visible = true;
+      s.beam.visible = true;
+      s.strobe.visible = true;
+      s.fanMat.opacity = (fanMin + (fanMax - fanMin) * pulse) * baseScale;
+      s.beamMat.opacity = (.28 + .72 * pulse) * baseScale;
+      s.strobeMat.color.set(pulse > .72 ? '#ff6b57' : '#ff1f36');
+      s.strobeMat.opacity = (.22 + .78 * pulse) * baseScale;
+      // Subtle vertical laser scan-line sweep oscillation during active burst
+      s.beam.position.y = (active ? .13 : .08) * pulse * Math.sin(u * Math.PI * (active ? 10 : 6));
     }
   }
 
@@ -1709,6 +1888,12 @@ export class MonitorPlan3D {
     this._lod.dispose(geometries);
     this._goods.forEach(({ mesh }) => mesh.dispose());
     this._rings.forEach(ring => (ring.material as MeshBasicMaterial).dispose());
+    for (const s of this._scanners) {
+      s.fanMat.dispose();
+      s.beamMat.dispose();
+      s.strobeMat.dispose();
+    }
+    this._scanners.length = 0;
     this.root.traverse((object: any) => { if (object.geometry) geometries.add(object.geometry); });
     geometries.forEach(geometry => geometry.dispose());
     this.root.parent?.remove(this.root);

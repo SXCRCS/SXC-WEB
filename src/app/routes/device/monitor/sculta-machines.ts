@@ -23,11 +23,20 @@ export interface ScultaForkRgvParts {
   top: number;
 }
 
+export interface ScultaScannerParts {
+  body: BufferGeometry;
+  indicator: BufferGeometry;
+  laserFan: BufferGeometry;
+  laserBeam: BufferGeometry;
+  strobe: BufferGeometry;
+}
+
 const CONVEYOR_URL = 'assets/models/conveyor-line.glb';
 const TRANSFER_URL = 'assets/models/pop-up-transfer.glb';
 const DISPENSER_URL = 'assets/models/pallet-dispenser.glb';
 const FORK_RGV_URL = 'assets/models/rgv-single-fork-kit.glb';
 const LIFTER_URL = 'assets/models/vertical-lifter-kit.glb';
+const SCANNER_URL = 'assets/models/barcode-scanner.glb';
 const FLOOR_Y = -1.30;
 const SCULTA_TRANSFER_Y = 0.850;
 const SY_MACHINE = (TRANSFER_TOP - FLOOR_Y) / SCULTA_TRANSFER_Y; // 2.42 / 0.85 ≈ 2.847
@@ -153,6 +162,9 @@ function materialVisual(mat: MeshStandardMaterial | undefined, dark: boolean): {
   }
   if (name === 'hmi_glass') {
     return { color: new Color(dark ? '#0a1a2e' : '#162d47'), metallic: 0.35, unlit: false };
+  }
+  if (name === 'optical_glass') {
+    return { color: new Color(dark ? '#112842' : '#1e3c5c'), metallic: 0.45, unlit: false };
   }
   const color = new Color().copy(mat?.color ?? new Color(1, 1, 1)).convertLinearToSRGB();
   const metallic = typeof mat?.metalness === 'number' ? mat.metalness : 0.4;
@@ -555,5 +567,63 @@ export async function loadScultaLift(
     car: carBatch.build(),
     transferLamp: lampBatch.build(),
     station
+  };
+}
+
+/**
+ * Loads the Sculta fixed-mount industrial barcode scanner GLB (0.42m W x 0.48m D pedestal, 1.56m H,
+ * optical head at Z = 1.22m aiming +Y toward conveyor pallets) and splits static chassis, state LEDs,
+ * volumetric laser fan, focal scan-line beam, and strobe beacon for live scanning flash animation.
+ */
+export async function loadScultaScanner(
+  w: number,
+  d: number,
+  light: Vector3,
+  dark: boolean
+): Promise<ScultaScannerParts> {
+  const root = await loadGlbRoot(SCANNER_URL);
+  const sXZ = Math.min(Math.max(Math.min(w / 0.44, d / 0.50), 2.4), 5.6);
+  const sy = SY_MACHINE;
+
+  // Sculta +Y (scanning optical direction) maps to -Z in glTF; rotate 180 deg around Y so +Z points along item.pos.d.
+  const fit = new Matrix4()
+    .makeTranslation(0, FLOOR_Y, 0)
+    .multiply(new Matrix4().makeScale(sXZ, sy, sXZ))
+    .multiply(new Matrix4().makeRotationY(Math.PI));
+
+  const lightDir = new Vector3(light.x, 1.35, light.z).normalize();
+  const body = new BakedBatch();
+  const indicator = new BakedBatch();
+  const laserFan = new BakedBatch();
+  const laserBeam = new BakedBatch();
+  const strobe = new BakedBatch();
+
+  const indicatorGroup = root.getObjectByName('indicator');
+  const fanGroup = root.getObjectByName('laser_fan');
+  const beamGroup = root.getObjectByName('laser_beam');
+  const strobeGroup = root.getObjectByName('strobe');
+
+  appendSubtree(root, fit, lightDir, dark, (mesh, matName) => {
+    if (matName === 'laser_fan' || isUnder(mesh, fanGroup)) {
+      return { batch: laserFan, overrideWhite: true };
+    }
+    if (matName === 'laser_core' || isUnder(mesh, beamGroup)) {
+      return { batch: laserBeam, overrideWhite: true };
+    }
+    if (matName === 'scan_strobe' || isUnder(mesh, strobeGroup)) {
+      return { batch: strobe, overrideWhite: true };
+    }
+    if (matName === 'status_led' || isUnder(mesh, indicatorGroup)) {
+      return { batch: indicator, overrideWhite: true };
+    }
+    return { batch: body };
+  });
+
+  return {
+    body: body.build(),
+    indicator: indicator.build(),
+    laserFan: laserFan.build(),
+    laserBeam: laserBeam.build(),
+    strobe: strobe.build()
   };
 }
