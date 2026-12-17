@@ -507,7 +507,19 @@
           "name": "Jacking"
         },
         "railCar": {
-          "name": "Single-Fork Rail Car"
+          "name": "Single-Fork Rail Car",
+          "instructions": {
+            "move": "Move",
+            "pickup": "Pickup",
+            "send": "Send"
+          },
+          "state": {
+            "position": "Position (mm)",
+            "instruction": "Task No",
+            "fork1Loaded": "Fork 1 Loaded",
+            "fork1Middle": "Fork 1 Centered",
+            "onlineStop": "Online Stop"
+          }
         },
         "elevator": {
           "name": "Elevator",

@@ -511,7 +511,19 @@
           "name": "顶升机"
         },
         "railCar": {
-          "name": "单叉轨道车"
+          "name": "单叉轨道车",
+          "instructions": {
+            "move": "运动",
+            "pickup": "取货",
+            "send": "送货"
+          },
+          "state": {
+            "position": "当前位置 (mm)",
+            "instruction": "当前任务号",
+            "fork1Loaded": "叉1载货",
+            "fork1Middle": "叉1中位",
+            "onlineStop": "联机停车"
+          }
         },
         "elevator": {
           "name": "升降机",

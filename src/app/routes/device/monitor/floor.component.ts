@@ -98,6 +98,11 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
     return this.vehicles.find(v => v.id === this.selected);
   }
 
+  /** 供父组件在原地更新单叉轨道车坐标/状态后触发 OnPush 重绘 */
+  refreshView(): void {
+    this.change.markForCheck();
+  }
+
   toggleRich(): void {
     this.rich = !this.rich;
     localStorage.setItem('floor-rich', this.rich ? '1' : '0');

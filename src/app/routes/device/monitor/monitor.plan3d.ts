@@ -9,7 +9,7 @@ import { loadScultaCar, ScultaCarParts } from './sculta-car';
 import { loadScultaCharger, loadScultaConveyor, loadScultaDispenser, loadScultaForkRgv, loadScultaLift, loadScultaScanner, loadScultaTransfer, ScultaConveyorParts, ScultaForkRgvParts, ScultaLiftParts, ScultaScannerParts } from './sculta-machines';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Easing, Tween } from '@tweenjs/tween.js';
-import { FloorCell, FloorMap, FloorRoute, buildFloor, carFont, cellId, pitch, vehicleDisplayState } from './floor-map';
+import { FloorCell, FloorMap, FloorRoute, buildFloor, carFont, cellId, pitch, railCarWorldCenter, vehicleDisplayState } from './floor-map';
 
 /**
  * yzc - 立体平面图
@@ -1422,20 +1422,28 @@ export class MonitorPlan3D {
         this._syncPins();
       }
       if (unit.loaded) unit.loaded.visible = false;
-    } else if (unit.type === 'rgv' || unit.type === 'railCar') this._moveCar(unit, change.raw, tween);
+    } else if (unit.type === 'rgv' || unit.type === 'railCar') this._moveCar(unit, change.raw ?? data.raw, tween);
   }
 
   private _moveCar(unit: Unit, raw: any, tween: boolean): void {
-    // 有轨单叉 RGV：保持在其所属楼层轨道上，仅沿轨道轴滑动并裁剪到轨道起止区间
+    // 有轨单叉 RGV：保持在其所属楼层轨道上，按后端上报的连续 mm 坐标（或离散列号）沿轨道轴滑动并裁剪到轨道起止区间
     if (unit.item?.rail) {
       const alongX = String(unit.item.pos?.d || 'x').replace('-', '') === 'x';
-      const idx = Number(alongX ? raw?.Bay : raw?.Row);
-      if (!Number.isFinite(idx) || idx < 1) return;
       const { pos, size, rail } = unit.item;
       const k = Number(pos?.k ?? this._step), b = Number(pos?.b ?? -this._step);
       const sx = size?.x ?? this._cell, sy = size?.y ?? this._cell;
+      const center = railCarWorldCenter(raw, {
+        axis: alongX ? 'x' : 'y',
+        step: this._step,
+        slotAlong: alongX ? sx : sy,
+        k, b,
+        mmPerStep: Number(rail?.mmPerStep) > 0 ? Number(rail.mmPerStep) : undefined,
+        mmOffset: Number.isFinite(Number(rail?.mmOffset)) ? Number(rail.mmOffset) : undefined,
+        stops: Array.isArray(rail?.stops) ? rail.stops : undefined
+      });
+      if (center === null) return;
       const half = (alongX ? unit.size.w : unit.size.d) / 2;
-      const target = Math.max(rail.from + half, Math.min(rail.to - half, k * (idx + 1) + b + (alongX ? sx : sy) / 2));
+      const target = Math.max(rail.from + half, Math.min(rail.to - half, center));
       const x = alongX ? target : unit.group.position.x;
       const z = alongX ? unit.group.position.z : target;
       if (unit.x === x && unit.z === z) return;
@@ -1444,7 +1452,7 @@ export class MonitorPlan3D {
       this._moves.get(unit.id)?.stop();
       if (!tween) { unit.group.position.set(x, 0, z); return; }
       const from = unit.group.position;
-      this._moves.set(unit.id, new Tween({ x: from.x, z: from.z }).to({ x, z }, 320).easing(Easing.Quadratic.Out)
+      this._moves.set(unit.id, new Tween({ x: from.x, z: from.z }).to({ x, z }, 200).easing(Easing.Quadratic.Out)
         .onUpdate(p => unit.group.position.set(p.x, 0, p.z)).start());
       return;
     }

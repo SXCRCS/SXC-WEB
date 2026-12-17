@@ -61,9 +61,18 @@ export class MonitorInstructComponent implements OnInit {
       this._form.controls.device.setValidators([Validators.required]);
       this._form.controls.device.updateValueAndValidity();
     }
+    // 单叉轨道车手动指令：预填设备号、默认运动指令，并要求必填目标输送机号
+    else if (this.data?.type === 'railCar') {
+      this._form.patchValue({
+        type: 'railCar.move',
+        device: this.data.device || this.data.id || ''
+      });
+      this._form.controls.forward.setValidators([Validators.required]);
+      this._form.controls.forward.updateValueAndValidity();
+    }
     else {
-      if (this.data?.device) {
-        this._form.patchValue({ device: this.data.device });
+      if (this.data?.device || this.data?.id) {
+        this._form.patchValue({ device: this.data.device || this.data.id });
       }
       if (this.data?.forward) {
         this._form.patchValue({ forward: this.data.forward });
@@ -111,8 +120,13 @@ export class MonitorInstructComponent implements OnInit {
   public _hideFieldRules = {
     elevator: ['forward', 'status'], // elevator 类型：隐藏 forward 和 status（step 对应 status 字段）
     rgv: [],
+    railCar: ['original', 'destination', 'status'],
     conveyor: ['original', 'destination', 'status']
   };
+
+  public get isRailCar(): boolean {
+    return this.data?.type === 'railCar';
+  }
 
   public isFieldShow(fieldName: string): boolean {
     const currentTypeValue = this.form.controls.type.value;
@@ -123,23 +137,28 @@ export class MonitorInstructComponent implements OnInit {
   }
 
   public save = async () => {
-    const res = await (this.form.controls.type.value.split('.')[0] === 'rgv' ?
+    const rawType: string = this.form.controls.type.value || '';
+    const [typeGroup, action] = rawType.split('.');
+    const backendType = typeGroup === 'railCar'
+      ? `Rgv${action ? action.replace(action[0], action[0].toUpperCase()) : ''}`
+      : rawType.split('.').map((item: string) => item.replace(item[0], item[0].toUpperCase())).join('');
+    const res = await (typeGroup === 'rgv' ?
       this._httpService.post('rmstask', {
         id: 0,
         device: this.form.controls.forward.value,
         OriginalCoordinate: this.form.controls.original.value,
         DestinationCoordinate: this.form.controls.destination.value,
         status: this.form.controls.status.value,
-        taskKind: this.form.controls.type.value.split('.')[1],
+        taskKind: action,
         barcode: this.form.controls.barcode.value
       }) :
       this._httpService.post('instructions', {
         id: 0,
-        type: this.form.controls.type.value.split('.').map((item: string) => item.replace(item[0], item[0].toUpperCase())).join(''),
-        device: this.form.controls.device.value,
+        type: backendType,
+        device: this.form.controls.device.value || this.data?.id,
         forward: this.form.controls.forward.value,
-        original: this.form.controls.original.value,
-        destination: this.form.controls.destination.value,
+        original: this.isRailCar ? '' : this.form.controls.original.value,
+        destination: this.isRailCar ? '' : this.form.controls.destination.value,
         barcode: this.form.controls.barcode.value
       })).catch(() => undefined);
     if (res !== undefined) {

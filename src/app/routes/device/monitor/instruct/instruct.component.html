@@ -11,7 +11,7 @@
     </nz-form-item>
 
     <nz-form-item *ngIf="isFieldShow('forward')">
-      <nz-form-label>{{ (pickTaskConveyor ? 'routes.device.monitor.currentDevice' : 'routes.device.monitor.forward') | translate }}</nz-form-label>
+      <nz-form-label [nzRequired]="isRailCar">{{ (pickTaskConveyor ? 'routes.device.monitor.currentDevice' : 'routes.device.monitor.forward') | translate }}</nz-form-label>
       <nz-form-control>
         <input nz-input formControlName="forward" [nzAutocomplete]="forwardAuto">
         <nz-autocomplete #forwardAuto [nzDataSource]="forward"></nz-autocomplete>
@@ -39,7 +39,7 @@
         <input nz-input formControlName="original" [cleave]="{ delimiter: '-', blocks: [2, 2, 2], numericOnly: true, noImmediatePrefix: true }">
       </nz-form-control>
     </nz-form-item>
-    <nz-form-item *ngIf="!pickTask">
+    <nz-form-item *ngIf="!pickTask && isFieldShow('original')">
       <nz-form-label>{{ 'routes.device.vehicle.task.original' | translate }}</nz-form-label>
       <nz-form-control>
         <input nz-input formControlName="original" [cleave]="{ delimiter: '-', blocks: [2, 2, 2], numericOnly: true, noImmediatePrefix: true }">
@@ -58,7 +58,7 @@
         <input nz-input formControlName="destination" [cleave]="{ delimiter: '-', blocks: [2, 2, 2], numericOnly: true, noImmediatePrefix: true }">
       </nz-form-control>
     </nz-form-item>
-    <nz-form-item *ngIf="!pickTask">
+    <nz-form-item *ngIf="!pickTask && isFieldShow('destination')">
       <nz-form-label>{{ 'routes.device.vehicle.task.destination' | translate }}</nz-form-label>
       <nz-form-control>
         <input nz-input formControlName="destination" [cleave]="{ delimiter: '-', blocks: [2, 2, 2], numericOnly: true, noImmediatePrefix: true }">

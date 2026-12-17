@@ -49,17 +49,29 @@ export interface FloorRailTrack extends GridPoint {
   across: number;
   turn: string | null;
 }
-export interface FloorRailCar extends GridPoint {
+export interface RailStop {
+  mm: number;
+  world: number;
+}
+export interface RailMetric {
+  axis: 'x' | 'y';
+  step: number;
+  slotAlong: number;
+  k?: number;
+  b?: number;
+  mmPerStep?: number;
+  mmOffset?: number;
+  stops?: RailStop[];
+}
+export interface FloorRailCar extends GridPoint, RailMetric {
   id: string;
   width: number;
   height: number;
   along: number;
   across: number;
   turn: string | null;
-  axis: 'x' | 'y';
   railFrom: number;
   railTo: number;
-  step: number;
   bays: number;
   original: boolean;
   sizeAlong: number;
@@ -112,12 +124,51 @@ function turnOf(unit: { width: number, height: number }, axis: string, original:
     angle === 180 ? `translate(${w} ${h}) rotate(180)` : `translate(0 ${h}) rotate(-90)`;
 }
 
-/** 根据实时轨道坐标把单叉轨道车滑动到对应屏幕位置（限制在轨道起止范围内） */
-export function railCarPosition(car: FloorRailCar, worldPos: number): GridPoint {
+/**
+ * 将后端上报的轨道车遥测 raw 换算为沿轨世界中心坐标（与 3d.json 坐标系一致）。
+ * 支持：
+ *  1. 3d.json 可选 rail.stops 标定表（分段线性插值，适配现场不等距激光/条码标定）；
+ *  2. 连续 mm 测距（raw.position >= 100，默认 1000 mm = 1 格）；
+ *  3. 离散列坐标（0 < raw.position < 100）；
+ *  4. 兼容旧字段 raw.Bay / raw.Row。
+ * position == 0（离线）或无效时返回 null，保持上次位置不乱跳。
+ */
+export function railCarWorldCenter(raw: any, metric: RailMetric): number | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const k = Number.isFinite(metric.k) ? metric.k : metric.step;
+  const b = Number.isFinite(metric.b) ? metric.b : -metric.step;
+  const pos = Number(raw.position);
+  if (Number.isFinite(pos) && pos > 0) {
+    if (Array.isArray(metric.stops) && metric.stops.length >= 2) {
+      const stops = metric.stops;
+      if (pos <= stops[0].mm) return stops[0].world;
+      for (let i = 1; i < stops.length; i++) {
+        if (pos <= stops[i].mm) {
+          const a = stops[i - 1], c = stops[i];
+          const t = c.mm === a.mm ? 0 : (pos - a.mm) / (c.mm - a.mm);
+          return a.world + (c.world - a.world) * t;
+        }
+      }
+      return stops[stops.length - 1].world;
+    }
+    const mmPerStep = metric.mmPerStep > 0 ? metric.mmPerStep : 1000;
+    const mmOffset = Number.isFinite(metric.mmOffset) ? metric.mmOffset : 0;
+    const u = pos >= 100 ? (pos - mmOffset) / mmPerStep : pos;
+    return k * (u + 1) + b + metric.slotAlong / 2;
+  }
+  const idx = Number(metric.axis === 'x' ? raw.Bay : raw.Row);
+  if (Number.isFinite(idx) && idx > 0) {
+    return k * (idx + 1) + b + metric.slotAlong / 2;
+  }
+  return null;
+}
+
+/** 根据实时轨道中心坐标把单叉轨道车滑动到对应屏幕位置（中心对齐且限制在轨道起止范围内） */
+export function railCarPosition(car: FloorRailCar, worldCenter: number): GridPoint {
   const min = Math.min(car.railFrom, car.railTo);
   const max = Math.max(car.railFrom, car.railTo) - car.sizeAlong;
-  const clamped = Math.max(min, Math.min(max, worldPos));
-  const u = clamped / car.step;
+  const carOrigin = Math.max(min, Math.min(max, worldCenter - car.sizeAlong / 2));
+  const u = carOrigin / car.step;
   const span = car.along / pitch;
   if (car.axis === 'x') {
     const bay = car.original ? u : u + span - 1;
@@ -226,8 +277,17 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
     track.turn = turnOf(track, axisRaw, original);
     railTracks.push(track);
     // 2. 轨上单叉 RGV（沿轨长度与轨宽协调，保持后置电柜 + 居中双叉的清晰比例）
-    const carLenWorld = Math.min(to - from, Math.max((axis === 'x' ? sx : sy) * 1.48, (axis === 'x' ? sy : sx) * 1.02));
-    const carCenter = Number(axis === 'x' ? item.pos?.x : item.pos?.y) + (axis === 'x' ? sx : sy) / 2;
+    const slotAlong = axis === 'x' ? sx : sy;
+    const carLenWorld = Math.min(to - from, Math.max(slotAlong * 1.48, (axis === 'x' ? sy : sx) * 1.02));
+    const k = Number(item.pos?.k ?? step);
+    const b = Number(item.pos?.b ?? -step);
+    const mmPerStep = Number(item.rail?.mmPerStep) > 0 ? Number(item.rail.mmPerStep) : undefined;
+    const mmOffset = Number.isFinite(Number(item.rail?.mmOffset)) ? Number(item.rail.mmOffset) : undefined;
+    const stops: RailStop[] | undefined = Array.isArray(item.rail?.stops) ? item.rail.stops : undefined;
+    const carData = device(item.id);
+    const defaultCenter = Number(axis === 'x' ? item.pos?.x : item.pos?.y) + slotAlong / 2;
+    const liveCenter = railCarWorldCenter(carData?.data?.raw, { axis, step, slotAlong, k, b, mmPerStep, mmOffset, stops });
+    const carCenter = liveCenter ?? defaultCenter;
     const carOrigin = Math.max(from, Math.min(to - carLenWorld, carCenter - carLenWorld / 2));
     const cBay = (axis === 'x' ? carOrigin : Number(item.pos?.x ?? 0)) / step;
     const cRow = (axis === 'y' ? carOrigin : Number(item.pos?.y ?? 0)) / step;
@@ -238,8 +298,9 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
       x: cRow, y: original ? cBay : cBay + cH - 1,
       width: snap((original ? cH : cW) * pitch), height: snap((original ? cW : cH) * pitch),
       along: 0, across: 0, turn: null,
-      axis, railFrom: from, railTo: to, step, bays, original, sizeAlong: carLenWorld,
-      data: device(item.id)
+      axis, railFrom: from, railTo: to, step, slotAlong, k, b, mmPerStep, mmOffset, stops,
+      bays, original, sizeAlong: carLenWorld,
+      data: carData
     };
     car.along = level ? car.width : car.height;
     car.across = level ? car.height : car.width;

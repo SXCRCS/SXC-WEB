@@ -589,10 +589,14 @@
     animation: car-pulse 1.6s linear infinite;
   }
 }
+// 单叉轨道车仅对其 SVG 局部坐标加平滑过渡，不影响外层画布的拖动/缩放响应
+.rail-car {
+  transition: transform .16s linear;
+}
 @keyframes car-pulse { from { transform: scale(1); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
 @keyframes route-flow { from { stroke-dashoffset: 120; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .car { transition: none; }
+  .car, .rail-car { transition: none; }
   .path .flow, .car .pulse, .edge-flow, .device.alarm .edge, .device.alarm .edge-glow,
   .chev, .transfer-core, .arrow-rail, .rich-rail-led, .far-arrow-line { animation: none; }
 }

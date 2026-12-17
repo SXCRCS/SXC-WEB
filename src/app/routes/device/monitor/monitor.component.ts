@@ -20,7 +20,7 @@ import { ToastService } from '@app/core/services/toast.service';
 import { MonitorCanvas, MonitorCanvasTheme } from './monitor.canvas';
 import { monitorRead, readIssue, requireItems } from './monitor-read';
 import { mapTokens, MapColors } from './monitor.plan3d';
-import { buildFloor, FloorMap, FloorVehicle, cellId, kernelRoute, railCarPosition, vehicleDisplayState } from './floor-map';
+import { buildFloor, FloorMap, FloorVehicle, cellId, kernelRoute, railCarPosition, railCarWorldCenter, vehicleDisplayState } from './floor-map';
 import { FloorComponent } from './floor.component';
 import { GalaxisFeedback } from './galaxis-feedback';
 import { allowedRgv, galaxisKind, isRgvKind, objectData, placedRgvRaw, stableVehicleState, validDeviceId } from './monitor-fleet';
@@ -754,8 +754,8 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
             raw, loaded: item.loaded, state: typeof item.state === 'string' ? item.state.toLowerCase() : 'offline',
             error: item.error, instruction: item.instruction, enabled: item.enabled !== undefined ? item.enabled : true
           };
-          // Single-fork rail markers remain their own equipment type. Generic RGV snapshots are not verified rail telemetry.
-          if (mapType === 'railCar') { data[id] = { ...status, raw: {}, loaded: undefined, state: 'offline' }; continue; }
+          // 单叉轨道车（railCar）独立于四向车列表，但保留后端真实上报的 raw/loaded/state 供 2D/3D 视图驱动
+          if (mapType === 'railCar') { data[id] = status; continue; }
           if (!rgv) { data[id] = status; continue; }
           if (galaxisKind(raw)) this._galaxisRgv.add(id);
           else if (isRgvKind(item.type)) this._legacyRgv.add(id);
@@ -809,18 +809,20 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   private updateFloorVehicles(selectFirst = false): void {
     if (!this.floor) return;
     const map = this.floor;
-    // 单叉轨道车（type: railCar）独立于四向车列表，仅按其自身设备状态同步沿轨位置
+    // 单叉轨道车（type: railCar）独立于四向车列表，按后端上报的连续 mm 测距（或离散列号）同步沿轨位置
+    let railUpdated = false;
     for (const rcar of map.railCars) {
-      const coord = this._vehicleCoordinate(rcar.data?.data?.raw);
-      if (coord) {
-        const idx = rcar.axis === 'x' ? coord.bay : coord.row;
-        if (idx > 0) {
-          const p = railCarPosition(rcar, idx * rcar.step);
+      const center = railCarWorldCenter(rcar.data?.data?.raw, rcar);
+      if (center !== null) {
+        const p = railCarPosition(rcar, center);
+        if (rcar.x !== p.x || rcar.y !== p.y) {
           rcar.x = p.x;
           rcar.y = p.y;
         }
       }
+      railUpdated = true;
     }
+    if (railUpdated) this.floorView?.refreshView();
     this.floorFleet = [];
     this.floorVehicles = Object.keys(this._vehicles).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).flatMap(id => {
       const { raw, loaded } = this._vehicles[id] || {};
@@ -1145,12 +1147,24 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   };
 
   public instruct = () => {
+    const logicType = this._device.logicType;
+    let candidates = Object.keys(this._devices);
+    // 单叉轨道车目标站台优先列出同层输送机（11001 → 12xxx，31001 → 32xxx），方便测试点选
+    if (logicType === 'railCar') {
+      const floorPrefix = String(this._device.id || '').slice(0, 1);
+      const conveyors = candidates
+        .filter(id => id !== String(this._device.id) && (this._devices[id]?.type?.toLowerCase() === 'conveyor' || this._visual.deviceInfo(id)?.type === 'conveyor'))
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const sameFloor = floorPrefix ? conveyors.filter(id => id.startsWith(`${floorPrefix}2`)) : [];
+      candidates = sameFloor.length ? sameFloor : conveyors;
+    }
     this._dialogService.open(MonitorInstructComponent, {
       data: {
         id: this._device.id,
-        type: this._device.logicType,
-        instructions: this._instruction.instruction[this._device.logicType],
-        devices: Object.keys(this._devices)
+        device: this._device.id,
+        type: logicType,
+        instructions: this._instruction.instruction[logicType],
+        devices: candidates
       }
     });
   };
@@ -1380,8 +1394,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
         else delete change.enabled;
       }
       if (this._visual.deviceInfo(key)?.type === 'railCar') {
-        // Leave the static marker available. Rail telemetry is a separate protocol, not an RGV fallback.
-        delete data[key];
+        // 单叉轨道车（11001 / 31001）不进入四向车车队，直接透传实时状态与坐标给 2D/3D 视图刷新
         continue;
       }
       const rgv = this._scopeRgv.has(key) || isRgvKind(this._devices[key]?.type) || galaxisKind(change.raw) || !!this._vehicles[key];

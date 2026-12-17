@@ -380,6 +380,15 @@
             <i nz-icon nzType="check-square"></i>
             <span>{{ 'routes.device.monitor.ack' | translate }}</span>
           </button>
+          <button
+            nz-button
+            nzSize="small"
+            nzType="primary"
+            *ngIf="device?.data.enabled && device?.logicType === 'railCar'"
+            (click)="instruct()">
+            <i nz-icon nzType="send"></i>
+            <span>{{ 'routes.device.monitor.manual' | translate }}</span>
+          </button>
           <button nz-button nzSize="small" nz-dropdown [nzDropdownMenu]="$deviceCommand" *ngIf="device?.data.enabled">
             <i nz-icon nzType="more"></i>
             <span>{{ 'routes.device.monitor.more' | translate }}</span>
