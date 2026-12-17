@@ -40,6 +40,7 @@ interface ViewConfig {
 interface Device {
   id: string;
   type: string;
+  model?: 'transfer' | 'dispenser';
   pickByCell: boolean;
   layer: number;
   data?: any;
@@ -209,7 +210,7 @@ export class MonitorCanvas extends EventEmitter {
     this._cells.clear();
     this._device = {};
     for (const item of this.layout.device ?? []) {
-      this._device[item.id] = { id: item.id, type: item.type, pickByCell: item.pickByCell === true, layer: item.layer ?? 0 };
+      this._device[item.id] = { id: item.id, type: item.type, model: item.model, pickByCell: item.pickByCell === true, layer: item.layer ?? 0 };
     }
     if (!this._three) return;
     this._activeLayer = this._perspectiveLayer = -1;

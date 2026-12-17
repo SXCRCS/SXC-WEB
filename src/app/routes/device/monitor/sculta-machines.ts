@@ -25,6 +25,7 @@ export interface ScultaForkRgvParts {
 
 const CONVEYOR_URL = 'assets/models/conveyor-line.glb';
 const TRANSFER_URL = 'assets/models/pop-up-transfer.glb';
+const DISPENSER_URL = 'assets/models/pallet-dispenser.glb';
 const FORK_RGV_URL = 'assets/models/rgv-single-fork-kit.glb';
 const LIFTER_URL = 'assets/models/vertical-lifter-kit.glb';
 const FLOOR_Y = -1.30;
@@ -150,9 +151,20 @@ function materialVisual(mat: MeshStandardMaterial | undefined, dark: boolean): {
   if (name === 'tinted_glass') {
     return { color: new Color(dark ? '#1a324d' : '#355675'), metallic: 0.45, unlit: false };
   }
+  if (name === 'hmi_glass') {
+    return { color: new Color(dark ? '#0a1a2e' : '#162d47'), metallic: 0.35, unlit: false };
+  }
   const color = new Color().copy(mat?.color ?? new Color(1, 1, 1)).convertLinearToSRGB();
   const metallic = typeof mat?.metalness === 'number' ? mat.metalness : 0.4;
   return { color, metallic, unlit: false };
+}
+
+interface SubtreeTarget {
+  batch: BakedBatch;
+  overrideWhite?: boolean;
+  overrideColor?: Color;
+  overrideMetallic?: number;
+  overrideUnlit?: boolean;
 }
 
 function appendSubtree(
@@ -160,7 +172,7 @@ function appendSubtree(
   fit: Matrix4,
   lightDir: Vector3,
   dark: boolean,
-  route: (mesh: Mesh, matName: string) => { batch: BakedBatch; overrideWhite?: boolean } | null
+  route: (mesh: Mesh, matName: string) => SubtreeTarget | null
 ): void {
   if (!node) return;
   const world = new Matrix4();
@@ -180,6 +192,14 @@ function appendSubtree(
 
     if (target.overrideWhite) {
       target.batch.append(mesh.geometry, world, normalMat, white, 0, true, lightDir, dark);
+    } else if (target.overrideColor) {
+      target.batch.append(
+        mesh.geometry, world, normalMat,
+        target.overrideColor,
+        target.overrideMetallic ?? 0,
+        target.overrideUnlit ?? true,
+        lightDir, dark
+      );
     } else {
       const vis = materialVisual(mat, dark);
       target.batch.append(mesh.geometry, world, normalMat, vis.color, vis.metallic, vis.unlit, lightDir, dark);
@@ -207,29 +227,57 @@ export async function loadScultaCharger(size: number, light: Vector3, dark: bool
   return model.build();
 }
 
+const JOIN_POS_Z_SKIP = new Set([
+  'end_bumper_2', 'end_bumper_3', 'rubber_guard_2', 'rubber_guard_3', 'end_cross_1',
+  'gate_post_0', 'gate_post_1', 'gate_fin_0', 'gate_fin_1'
+]);
+const JOIN_NEG_Z_SKIP = new Set([
+  'end_bumper_0', 'end_bumper_1', 'rubber_guard_0', 'rubber_guard_1', 'end_cross_0'
+]);
+const DISPENSER_FIXED_GLOW = new Set([
+  'id_text_front', 'id_text_rear', 'plc_hud1', 'plc_hud2', 'beacon_cyan'
+]);
+const DISPENSER_APRON_SKIP = new Set([
+  ...CONVEYOR_SKIP,
+  ...JOIN_NEG_Z_SKIP,
+  'gate_post_0', 'gate_post_1', 'gate_fin_0', 'gate_fin_1', 'optical_lens_0', 'optical_lens_1'
+]);
+
+function isUnder(obj: Object3D, ancestor: Object3D | undefined): boolean {
+  if (!ancestor) return false;
+  for (let p: Object3D | null = obj; p; p = p.parent) {
+    if (p === ancestor) return true;
+  }
+  return false;
+}
+
 export async function loadScultaConveyor(
   w: number,
   d: number,
   light: Vector3,
-  dark: boolean
+  dark: boolean,
+  joinEnd: -1 | 0 | 1 = 0
 ): Promise<ScultaConveyorParts> {
   const root = await loadGlbRoot(CONVEYOR_URL);
+  const spanD = joinEnd ? d + 0.65 : d;
+  const shiftZ = joinEnd * 0.325;
   const sx = w / 1.42;
-  const sz = d / 2.80;
+  const sz = spanD / 2.80;
   const sy = SY_MACHINE;
 
   // Sculta +Y (docking portal end) maps to -Z in glTF; rotate 180 deg around Y so +Z points to transfer port.
   const fit = new Matrix4()
-    .makeTranslation(0, FLOOR_Y, 0)
+    .makeTranslation(0, FLOOR_Y, shiftZ)
     .multiply(new Matrix4().makeScale(sx, sy, sz))
     .multiply(new Matrix4().makeRotationY(Math.PI));
 
   const lightDir = new Vector3(light.x, 1.35, light.z).normalize();
   const bed = new BakedBatch();
   const indicator = new BakedBatch();
+  const joinSkip = joinEnd === 1 ? JOIN_POS_Z_SKIP : joinEnd === -1 ? JOIN_NEG_Z_SKIP : null;
 
   appendSubtree(root, fit, lightDir, dark, (mesh, matName) => {
-    if (CONVEYOR_SKIP.has(mesh.name)) return null;
+    if (CONVEYOR_SKIP.has(mesh.name) || joinSkip?.has(mesh.name)) return null;
     if (matName === 'led_cyan') {
       return { batch: indicator, overrideWhite: true };
     }
@@ -244,35 +292,122 @@ export async function loadScultaConveyor(
 }
 
 /**
- * Loads the Sculta embedded pop-up chain transfer GLB (1.42m W x 1.54m L, roller crown top Z = 0.850m)
- * mapped cleanly to Plan3D local equipment coordinates (feet at Y = -1.30, roller crown at TRANSFER_TOP = 1.12).
+ * Loads the Sculta embedded pop-up chain transfer GLB (1.42m W x 1.54m L, roller crown top Z = 0.850m),
+ * elevating lift_stage above the roller bed so pop-up chains, 12-tooth sprockets, and light strips read cleanly in 3D.
  */
 export async function loadScultaTransfer(
   w: number,
   d: number,
   light: Vector3,
-  dark: boolean
+  dark: boolean,
+  joinEnd: -1 | 0 | 1 = 0
 ): Promise<ScultaConveyorParts> {
   const root = await loadGlbRoot(TRANSFER_URL);
+  const spanD = joinEnd ? d + 0.65 : d;
+  const shiftZ = joinEnd * 0.325;
   const sx = w / 1.42;
-  const sz = d / 1.54;
+  const sz = spanD / 1.54;
   const sy = SY_MACHINE;
 
   const fit = new Matrix4()
-    .makeTranslation(0, FLOOR_Y, 0)
+    .makeTranslation(0, FLOOR_Y, shiftZ)
     .multiply(new Matrix4().makeScale(sx, sy, sz))
     .multiply(new Matrix4().makeRotationY(Math.PI));
+  const liftFit = new Matrix4().makeTranslation(0, 0.22, 0).multiply(fit);
 
   const lightDir = new Vector3(light.x, 1.35, light.z).normalize();
   const bed = new BakedBatch();
   const indicator = new BakedBatch();
+  const joinSkip = joinEnd === 1 ? JOIN_POS_Z_SKIP : joinEnd === -1 ? JOIN_NEG_Z_SKIP : null;
+  const cyanGlow = new Color(dark ? '#18f5ff' : '#00d8ff');
+  const amberSprocket = new Color('#ffae19');
+  const liftStage = root.getObjectByName('lift_stage');
 
-  appendSubtree(root, fit, lightDir, dark, (_mesh, matName) => {
+  appendSubtree(root, fit, lightDir, dark, (mesh, matName) => {
+    if (isUnder(mesh, liftStage) || joinSkip?.has(mesh.name)) return null;
+    if (mesh.name.startsWith('ychev_')) {
+      return { batch: bed, overrideColor: cyanGlow, overrideUnlit: true };
+    }
     if (matName === 'led_cyan') {
       return { batch: indicator, overrideWhite: true };
     }
     return { batch: bed };
   });
+
+  appendSubtree(liftStage, liftFit, lightDir, dark, mesh => {
+    if (mesh.name.startsWith('beam_led_')) {
+      return { batch: bed, overrideColor: cyanGlow, overrideUnlit: true };
+    }
+    if (mesh.name.startsWith('sprocket_') && !mesh.name.startsWith('sprocket_hub_')) {
+      return { batch: bed, overrideColor: amberSprocket, overrideMetallic: 0.4, overrideUnlit: false };
+    }
+    return { batch: bed };
+  });
+
+  return {
+    bed: bed.build(),
+    indicator: indicator.build(),
+    radius: 0.038 * sy
+  };
+}
+
+/**
+ * Loads the Sculta automatic pallet dispenser GLB (1.86m W x 1.66m D, roller crown top Z = 0.850m)
+ * placed at the rear (-Z) end of the station with its open exit facing +Z, plus a seamless
+ * front outfeed roller apron when the station depth exceeds the dispenser footprint.
+ */
+export async function loadScultaDispenser(
+  w: number,
+  d: number,
+  light: Vector3,
+  dark: boolean
+): Promise<ScultaConveyorParts> {
+  const root = await loadGlbRoot(DISPENSER_URL);
+  const sXZ = Math.min(w / 1.86, d / 1.66);
+  const sy = SY_MACHINE;
+  const dispD = 1.66 * sXZ;
+  const dispZ = -d / 2 + dispD / 2;
+
+  // Sculta -Y (open pallet exit, PD-01 plaque, gliding bottom pallet) maps to glTF +Z with zero Y rotation.
+  const dispFit = new Matrix4()
+    .makeTranslation(0, FLOOR_Y, dispZ)
+    .multiply(new Matrix4().makeScale(sXZ, sy, sXZ));
+
+  const lightDir = new Vector3(light.x, 1.35, light.z).normalize();
+  const bed = new BakedBatch();
+  const indicator = new BakedBatch();
+  const cyanGlow = new Color(dark ? '#18f5ff' : '#00d8ff');
+
+  appendSubtree(root, dispFit, lightDir, dark, (mesh, matName) => {
+    if (DISPENSER_FIXED_GLOW.has(mesh.name)) {
+      return { batch: bed, overrideColor: cyanGlow, overrideUnlit: true };
+    }
+    if (matName === 'led_cyan') {
+      return { batch: indicator, overrideWhite: true };
+    }
+    return { batch: bed };
+  });
+
+  if (d > dispD + 1.0) {
+    const conveyorRoot = await loadGlbRoot(CONVEYOR_URL);
+    const zStart = -d / 2 + dispD - 0.25;
+    const zEnd = d / 2;
+    const apronD = zEnd - zStart;
+    const apronZ = (zStart + zEnd) / 2;
+    const apronW = 1.42 * sXZ;
+    const apronFit = new Matrix4()
+      .makeTranslation(0, FLOOR_Y, apronZ)
+      .multiply(new Matrix4().makeScale(apronW / 1.42, sy, apronD / 2.80))
+      .multiply(new Matrix4().makeRotationY(Math.PI));
+
+    appendSubtree(conveyorRoot, apronFit, lightDir, dark, (mesh, matName) => {
+      if (DISPENSER_APRON_SKIP.has(mesh.name)) return null;
+      if (matName === 'led_cyan') {
+        return { batch: indicator, overrideWhite: true };
+      }
+      return { batch: bed };
+    });
+  }
 
   return {
     bed: bed.build(),

@@ -997,6 +997,7 @@
         "pickAnother": "请选择另一台输送线作为终点",
         "chargerUnlinked": "充电位 {cell}：尚未关联充电设备，不能启用或禁用。底格仍可按原规则选取。",
         "transferStatusUnknown": "内嵌顶升移载；未接入升降和横移反馈",
+        "dispenserName": "拆叠盘机",
         "pickStartHint": "点击移车目标格，或选择输送线、提升机",
         "noVehicles": "未获取到四向车，请检查设备数据",
         "movePending": "已提交，正在等待调度系统确认。请勿重复提交。",

@@ -596,6 +596,15 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     return (this._state[this.deviceStateKey()] || this._state.idle).color;
   }
 
+  public deviceTitleName(device: any): string {
+    const model = this._visual?.deviceInfo(device?.id)?.model ??
+      this.floor?.equipment.find(u => u.id === device?.id)?.model;
+    if (model === 'dispenser') {
+      return 'routes.device.monitor.dispenserName';
+    }
+    return `routes.device.types.${device?.logicType}.name`;
+  }
+
   // yzc - 设备故障码 + 协议翻译（routes.device.types.<类型>.error.<码>）
   public deviceErrorText(): string {
     const error = this._device?.data?.error;

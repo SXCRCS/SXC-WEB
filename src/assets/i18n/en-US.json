@@ -995,6 +995,7 @@
         "pickAnother": "Choose a different destination conveyor",
         "chargerUnlinked": "Charging bay {cell}: no registered charger linked. Enable/disable is unavailable; the grid remains selectable.",
         "transferStatusUnknown": "Embedded pop-up transfer; lift and cross-feed feedback unavailable",
+        "dispenserName": "Pallet Dispenser",
         "pickStartHint": "Select a target cell, conveyor or lift",
         "noVehicles": "No vehicles available. Check device data.",
         "movePending": "Waiting for the scheduler to confirm the move. Do not submit it again.",

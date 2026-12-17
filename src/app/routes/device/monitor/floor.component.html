@@ -92,19 +92,6 @@
         <rect x="4.6" width="1.9" height="6.5" fill="var(--map-conveyor-slot)" opacity=".65"/>
       </pattern>
     </defs>
-    <ng-template #transferBed let-length="length" let-width="width">
-      <g class="embedded-transfer" pointer-events="none">
-        <rect class="transfer-bed-well" x="5" y="7.5" [attr.width]="length-10" [attr.height]="width-15" rx="1.4"/>
-        @for (n of [0,1,2,3,4,5,6,7]; track n) {
-          <rect [attr.x]="5+(n+.10)*(length-10)/8" y="9" [attr.width]=".8*(length-10)/8" [attr.height]="width-18" rx=".6" fill="url(#roller-steel)"/>
-        }
-        @for (n of [2,4,6]; track n) {
-          <rect class="transfer-inset" [attr.x]="5+n*(length-10)/8-.65" y="8.3" width="1.3" [attr.height]="width-16.6" rx=".5"/>
-          <rect class="transfer-inset-cap" [attr.x]="5+n*(length-10)/8-1.02" y="7.8" width="2.04" height="2.6" rx=".45"/>
-          <rect class="transfer-inset-cap" [attr.x]="5+n*(length-10)/8-1.02" [attr.y]="width-10.4" width="2.04" height="2.6" rx=".45"/>
-        }
-      </g>
-    </ng-template>
     @if (detail === 'far') {
       <g class="overview" (click)="overviewClick($event)">
         <path class="shelves" [attr.d]="window.shelves"/>
@@ -253,13 +240,49 @@
       </g>
     }
     @for (frame of map.conveyorFrames; track frame.id) {
+      @let fLen = frame.along;
+      @let fWid = frame.across;
+      @let fState = joinedState(frame);
+      @let fAlarm = joinedAlarm(frame);
       <g class="shared-conveyor-frame" pointer-events="none" aria-hidden="true"
          [attr.transform]="'translate('+frame.x+' '+frame.y+')'">
-        <g [attr.transform]="frame.turn">
-          <rect class="shared-conveyor-shell" x="1.4" y="2.6" [attr.width]="frame.along-2.8" [attr.height]="frame.across-5.2" rx="3"/>
-          <rect class="shared-conveyor-ledger" x="4.2" y="5" [attr.width]="frame.along-8.4" height="2.6" rx="1.3"/>
-          <rect class="shared-conveyor-ledger" x="4.2" [attr.y]="frame.across-7.6" [attr.width]="frame.along-8.4" height="2.6" rx="1.3"/>
-        </g>
+        @if (!rich) {
+          <g [class]="'device ' + fState" [class.alarm]="fAlarm" [attr.transform]="frame.turn"
+             [style.--tone]="'var(--map-conveyor)'" [style.--edge]="'var(--state-' + fState + ', var(--state-offline))'">
+            @let hull = chamfer(1.6, 2.6, fLen - 3.2, fWid - 5.2, 2.2, 1);
+            <path [attr.d]="hull" transform="translate(0 1.2)" fill="#0b1a2c" opacity=".18"/>
+            <path class="device-hull" [attr.d]="hull"/>
+            <path [attr.d]="hull" fill="url(#deck-shade)"/>
+            <path class="edge-glow" [attr.d]="chamfer(2.7, 3.7, fLen - 5.4, fWid - 7.4, 2, 1)"/>
+            <path class="edge" [attr.d]="chamfer(2.7, 3.7, fLen - 5.4, fWid - 7.4, 2, 1)"/>
+            <path class="edge-gloss" [attr.d]="chamfer(2.7, 3.7, fLen - 5.4, fWid - 7.4, 2, 1)"/>
+            @if (fState === 'running') { <path class="edge-flow" pathLength="100" [attr.d]="chamfer(2.7, 3.7, fLen - 5.4, fWid - 7.4, 2, 1)"/> }
+            <rect class="device-bed" x="6" y="8.8" [attr.width]="fLen - 12" [attr.height]="fWid - 17.6" rx="1"/>
+            @if (detail !== 'far') {
+              <rect x="6" y="9.3" [attr.width]="fLen - 12" [attr.height]="fWid - 18.6" rx="1" fill="url(#roller-bed)"/>
+              <path class="device-bolts" [attr.d]="'M8 7h.01M'+(fLen-8)+' 7h.01M8 '+(fWid-7)+'h.01M'+(fLen-8)+' '+(fWid-7)+'h.01M'+fLen/2+' 7h.01M'+fLen/2+' '+(fWid-7)+'h.01'"/>
+            }
+          </g>
+        } @else if (detail === 'far') {
+          <g [attr.transform]="frame.turn">
+            <rect x="1.5" y="1.5" [attr.width]="fLen - 3" [attr.height]="fWid - 3" rx="2.8"
+                  [attr.fill]="joinedFrameColor(frame)" [attr.stroke]="joinedFrameColor(frame, true)" stroke-width="1.4"/>
+          </g>
+        } @else {
+          <g [class]="'device rich-device ' + fState" [class.alarm]="fAlarm" [attr.transform]="frame.turn"
+             [style.--edge]="'var(--state-' + fState + ', var(--state-offline))'">
+            <rect x="1.2" y="1.6" [attr.width]="fLen - 2.4" [attr.height]="fWid - 3.2" rx="2.6"
+                  [attr.fill]="joinedFrameColor(frame)" [attr.stroke]="joinedFrameColor(frame, true)" stroke-width="1.2"/>
+            <rect x="6.5" y="2.6" [attr.width]="fLen - 13" height="3.2" rx="1" fill="#eef5fc" opacity=".95"/>
+            <rect x="6.5" [attr.y]="fWid - 5.8" [attr.width]="fLen - 13" height="3.2" rx="1" fill="#eef5fc" opacity=".95"/>
+            <rect x="3.5" y="6.8" [attr.width]="fLen - 7" [attr.height]="fWid - 13.6" fill="var(--map-conveyor-slot)"/>
+            <rect x="4.8" y="8.0" [attr.width]="fLen - 9.6" [attr.height]="fWid - 16.0" fill="url(#rollers)" rx="1.5"/>
+            <rect x="1.6" y="1.8" width="5.2" height="4.8" rx="1" fill="#ffad1f"/>
+            <rect [attr.x]="fLen - 6.8" y="1.8" width="5.2" height="4.8" rx="1" fill="#ffad1f"/>
+            <rect x="1.6" [attr.y]="fWid - 6.6" width="5.2" height="4.8" rx="1" fill="#ffad1f"/>
+            <rect [attr.x]="fLen - 6.8" [attr.y]="fWid - 6.6" width="5.2" height="4.8" rx="1" fill="#ffad1f"/>
+          </g>
+        }
       </g>
     }
     @for (unit of map.equipment; track unit.id) {
@@ -269,7 +292,10 @@
          [attr.transform]="'translate('+unit.x+' '+unit.y+')'" role="button"
          [attr.aria-label]="unit.id" [attr.aria-description]="unit.model === 'transfer' ? ('routes.device.monitor.transferStatusUnknown' | translate) : null" [attr.tabindex]="pickMode && unit.kind !== pickType ? -1 : 0"
          (keydown.space)="$event.preventDefault(); deviceClick(unit)" (keydown.enter)="deviceClick(unit)" (click)="deviceClick(unit,$event)">
-        <title>{{ ('routes.device.types.'+unit.kind+'.name') | translate }} {{ unit.id }} · {{ ('routes.device.monitor.states.'+(unit.data?.data?.enabled === false ? 'disabled' : unit.data?.data?.state || 'offline')) | translate }}</title>
+        <title>{{ (unit.model === 'dispenser' ? 'routes.device.monitor.dispenserName' : 'routes.device.types.'+unit.kind+'.name') | translate }} {{ unit.id }} · {{ ('routes.device.monitor.states.'+(unit.data?.data?.enabled === false ? 'disabled' : unit.data?.data?.state || 'offline')) | translate }}</title>
+        @if (unit.joined) {
+          <rect x="0" y="0" [attr.width]="unit.width" [attr.height]="unit.height" fill="transparent"/>
+        }
         @let lamp = 'var(--state-'+(unit.data?.data?.enabled === false ? 'disabled' : unit.data?.data?.state || 'offline')+', var(--state-offline))';
         @let status = unitState(unit);
         @let isAlarm = status === 'error' && +unit.data?.data?.error > 0;
@@ -296,23 +322,66 @@
               <path class="device-arrow" [attr.transform]="'translate('+unit.width/2+' '+unit.height/2+')'" d="M-4.6 -3.4L0 -8L4.6 -3.4M-4.6 3.4L0 8L4.6 3.4"/>
             } @else {
               <g [attr.transform]="unit.turn">
-                @let frame = chamfer(1.6, 2.6, uLen-3.2, uWid-5.2, 2.2, 1);
-                <path [attr.d]="frame" transform="translate(0 1.2)" fill="#0b1a2c" opacity=".18"/>
                 @if (!unit.joined) {
-                <path class="device-hull" [attr.d]="frame"/>
-                <path [attr.d]="frame" fill="url(#deck-shade)"/>
-                <path class="edge-glow" [attr.d]="chamfer(2.7, 3.7, uLen-5.4, uWid-7.4, 2, 1)"/>
-                <path class="edge" [attr.d]="chamfer(2.7, 3.7, uLen-5.4, uWid-7.4, 2, 1)"/>
-                <path class="edge-gloss" [attr.d]="chamfer(2.7, 3.7, uLen-5.4, uWid-7.4, 2, 1)"/>
-                @if (status === 'running') { <path class="edge-flow" pathLength="100" [attr.d]="chamfer(2.7, 3.7, uLen-5.4, uWid-7.4, 2, 1)"/> }
+                  @let frame = chamfer(1.6, 2.6, uLen-3.2, uWid-5.2, 2.2, 1);
+                  <path [attr.d]="frame" transform="translate(0 1.2)" fill="#0b1a2c" opacity=".18"/>
+                  <path class="device-hull" [attr.d]="frame"/>
+                  <path [attr.d]="frame" fill="url(#deck-shade)"/>
+                  <path class="edge-glow" [attr.d]="chamfer(2.7, 3.7, uLen-5.4, uWid-7.4, 2, 1)"/>
+                  <path class="edge" [attr.d]="chamfer(2.7, 3.7, uLen-5.4, uWid-7.4, 2, 1)"/>
+                  <path class="edge-gloss" [attr.d]="chamfer(2.7, 3.7, uLen-5.4, uWid-7.4, 2, 1)"/>
+                  @if (status === 'running') { <path class="edge-flow" pathLength="100" [attr.d]="chamfer(2.7, 3.7, uLen-5.4, uWid-7.4, 2, 1)"/> }
+                  <rect class="device-bed" x="6" y="8.8" [attr.width]="uLen-12" [attr.height]="uWid-17.6" rx="1"/>
+                  @if (detail !== 'far') {
+                    <rect x="6" y="9.3" [attr.width]="uLen-12" [attr.height]="uWid-18.6" rx="1" fill="url(#roller-bed)"/>
+                    <path class="device-bolts" [attr.d]="'M8 7h.01M'+(uLen-8)+' 7h.01M8 '+(uWid-7)+'h.01M'+(uLen-8)+' '+(uWid-7)+'h.01M'+uLen/2+' 7h.01M'+uLen/2+' '+(uWid-7)+'h.01'"/>
+                  }
                 }
-                <rect class="device-bed" x="6" y="8.8" [attr.width]="uLen-12" [attr.height]="uWid-17.6" rx="1"/>
-                @if (detail !== 'far' && unit.model !== 'transfer') {
-                  <rect x="6" y="9.3" [attr.width]="uLen-12" [attr.height]="uWid-18.6" rx="1" fill="url(#roller-bed)"/>
-                  <path class="device-bolts" [attr.d]="'M8 7h.01M'+(uLen-8)+' 7h.01M8 '+(uWid-7)+'h.01M'+(uLen-8)+' '+(uWid-7)+'h.01M'+uLen/2+' 7h.01M'+uLen/2+' '+(uWid-7)+'h.01'"/>
-                }
-                @if (unit.model === 'transfer') {
-                  <ng-container *ngTemplateOutlet="transferBed; context: { length: uLen, width: uWid }"/>
+                @if (unit.model === 'dispenser') {
+                  <!-- 拆叠盘机（简洁画法）：后置四柱盘仓 + 蓝白条纹托盘顶视 + 双侧抱叉 + 龙门桥架 + 前段出盘滚筒床 -->
+                  @let magLen = uLen * 0.56 < uWid * 0.90 ? uLen * 0.56 : uWid * 0.90;
+                  @let apronX = magLen + 2;
+                  @let apronMid = (apronX + uLen - 4) / 2;
+                  <g class="dispenser-unit">
+                    <rect class="dispenser-frame" x="2.6" y="4.2" [attr.width]="magLen - 2.6" [attr.height]="uWid - 8.4" rx="2"/>
+                    <rect class="dispenser-cap" x="2.2" y="3.8" width="4.4" height="4.4" rx=".9"/>
+                    <rect class="dispenser-cap" [attr.x]="magLen - 4.4" y="3.8" width="4.4" height="4.4" rx=".9"/>
+                    <rect class="dispenser-cap" x="2.2" [attr.y]="uWid - 8.2" width="4.4" height="4.4" rx=".9"/>
+                    <rect class="dispenser-cap" [attr.x]="magLen - 4.4" [attr.y]="uWid - 8.2" width="4.4" height="4.4" rx=".9"/>
+                    <rect class="dispenser-pallet" x="7.0" y="9.2" [attr.width]="magLen - 11.4" [attr.height]="uWid - 18.4" rx="1.2"/>
+                    <line class="dispenser-slat" x1="8.6" [attr.y1]="uWid * 0.34" [attr.x2]="magLen - 6.0" [attr.y2]="uWid * 0.34"/>
+                    <line class="dispenser-slat" x1="8.6" [attr.y1]="uWid * 0.50" [attr.x2]="magLen - 6.0" [attr.y2]="uWid * 0.50"/>
+                    <line class="dispenser-slat" x1="8.6" [attr.y1]="uWid * 0.66" [attr.x2]="magLen - 6.0" [attr.y2]="uWid * 0.66"/>
+                    <rect class="dispenser-fork" [attr.x]="magLen * 0.30" y="6.0" [attr.width]="magLen * 0.42" height="2.4" rx=".7"/>
+                    <rect class="dispenser-fork" [attr.x]="magLen * 0.30" [attr.y]="uWid - 8.4" [attr.width]="magLen * 0.42" height="2.4" rx=".7"/>
+                    <rect class="dispenser-bridge" [attr.x]="magLen * 0.50 - 3.0" y="3.6" width="6.0" [attr.height]="uWid - 7.2" rx="1"/>
+                  </g>
+                  @if (!unit.data?.data?.loaded && uLen - apronX > 12) {
+                    <g class="conveyor-arrow-unit" [attr.transform]="'translate(' + apronMid + ' ' + uWid/2 + ')'">
+                      <path class="chev" style="--i:0;--n:1" [attr.d]="chevronSm"/>
+                    </g>
+                  }
+                } @else if (unit.model === 'transfer') {
+                  <!-- 嵌入式顶升移栽机：3 排精细金属链条轨 + 端头链轮帽 + 光学换向中枢 -->
+                  @for (rx of [0.22, 0.50, 0.78]; track rx) {
+                    <rect [attr.x]="uLen * rx - 1.65" y="7.4" width="3.3" [attr.height]="uWid - 14.8" rx=".7" class="transfer-chain-bar"/>
+                    <line [attr.x1]="uLen * rx" y1="9.4" [attr.x2]="uLen * rx" [attr.y2]="uWid - 9.4" class="transfer-chain-link"/>
+                    <rect [attr.x]="uLen * rx - 1.5" y="7.1" width="3.0" height="2.0" rx=".5" class="transfer-sprocket"/>
+                    <rect [attr.x]="uLen * rx - 1.5" [attr.y]="uWid - 9.1" width="3.0" height="2.0" rx=".5" class="transfer-sprocket"/>
+                  }
+                  @if (!unit.data?.data?.loaded) {
+                    <g class="conveyor-arrow-unit transfer-unit">
+                      <path class="transfer-hub" [attr.d]="chamfer(uLen/2 - 8.2, uWid/2 - 8.2, 16.4, 16.4, 3, 1)"/>
+                      <g [attr.transform]="'translate(' + uLen/2 + ' ' + uWid/2 + ')'">
+                        <path class="arrow-rail" d="M-5.6 0H3.2 M0 -3.2V3.2"/>
+                        <path class="transfer-core" d="M0 -1.5L1.5 0L0 1.5L-1.5 0Z"/>
+                        <path class="chev chev-main" style="--i:0;--n:3" d="M2.2 -2.4L4.2 -2.4L6.6 0L4.2 2.4L2.2 2.4L4.1 0Z"/>
+                        <path class="chev chev-cross" style="--i:1;--n:3" d="M-2.2 -2.8L-2.2 -4.5L0 -6.6L2.2 -4.5L2.2 -2.8L0 -4.5Z"/>
+                        <path class="chev chev-cross" style="--i:2;--n:3" d="M-2.2 2.8L-2.2 4.5L0 6.6L2.2 4.5L2.2 2.8L0 4.5Z"/>
+                        @if (status === 'disabled') { <path class="arrow-slash" d="M-5.2 -5.2L5.2 5.2"/> }
+                      </g>
+                    </g>
+                  }
                 } @else {
                   @let arrow = conveyorArrows(uLen);
                   @if (!unit.data?.data?.loaded) {
@@ -344,9 +413,11 @@
             }
           </g>
         } @else if (detail === 'far') {
-          <rect x="1.5" y="1.5" [attr.width]="unit.width-3" [attr.height]="unit.height-3" rx="2.8"
-                [attr.fill]="unit.kind === 'elevator' ? '#1c3354' : frame(unit)"
-                [attr.stroke]="unit.kind === 'elevator' ? 'var(--map-lift)' : frame(unit, true)" stroke-width="1.4"/>
+          @if (!unit.joined || unit.kind === 'elevator') {
+            <rect x="1.5" y="1.5" [attr.width]="unit.width-3" [attr.height]="unit.height-3" rx="2.8"
+                  [attr.fill]="unit.kind === 'elevator' ? '#1c3354' : frame(unit)"
+                  [attr.stroke]="unit.kind === 'elevator' ? 'var(--map-lift)' : frame(unit, true)" stroke-width="1.4"/>
+          }
           @if (unit.kind === 'elevator') {
             <rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1" fill="#ffad1f"/>
             <rect [attr.x]="unit.width-8" y="2.5" width="5.5" height="5.5" rx="1" fill="#ffad1f"/>
@@ -354,6 +425,23 @@
             <rect [attr.x]="unit.width-8" [attr.y]="unit.height-8" width="5.5" height="5.5" rx="1" fill="#ffad1f"/>
             <path [attr.d]="'M'+(unit.width/2-9)+' '+(unit.height/2-3)+'L'+(unit.width/2)+' '+(unit.height/2-11)+'L'+(unit.width/2+9)+' '+(unit.height/2-3)+' M'+(unit.width/2-9)+' '+(unit.height/2+3)+'L'+(unit.width/2)+' '+(unit.height/2+11)+'L'+(unit.width/2+9)+' '+(unit.height/2+3)"
                   fill="none" stroke="var(--map-lift-mark)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+          } @else if (unit.model === 'dispenser') {
+            @let fLen = unit.along;
+            @let fWid = unit.across;
+            @let fMag = fLen * 0.56 < fWid * 0.90 ? fLen * 0.56 : fWid * 0.90;
+            <g [class]="'device rich-device ' + status" [class.alarm]="isAlarm" [attr.transform]="unit.turn"
+               [style.--edge]="'var(--state-' + status + ', var(--state-offline))'">
+              <rect class="dispenser-frame" x="2.6" y="4.2" [attr.width]="fMag - 2.6" [attr.height]="fWid - 8.4" rx="2"/>
+              <rect class="dispenser-pallet" x="6.6" y="8.8" [attr.width]="fMag - 10.6" [attr.height]="fWid - 17.6" rx="1.1"/>
+              <rect class="dispenser-cap" x="2.2" y="3.8" width="4.2" height="4.2" rx=".8"/>
+              <rect class="dispenser-cap" [attr.x]="fMag - 4.2" y="3.8" width="4.2" height="4.2" rx=".8"/>
+              <rect class="dispenser-cap" x="2.2" [attr.y]="fWid - 8.0" width="4.2" height="4.2" rx=".8"/>
+              <rect class="dispenser-cap" [attr.x]="fMag - 4.2" [attr.y]="fWid - 8.0" width="4.2" height="4.2" rx=".8"/>
+              <line class="far-arrow-line" [attr.x1]="fMag + 2" [attr.y1]="fWid/2" [attr.x2]="fLen - 10" [attr.y2]="fWid/2"/>
+              <g [attr.transform]="'translate(' + (fLen - 9) + ' ' + fWid/2 + ')'">
+                <path class="chev" [style.--i]="0" [style.--n]="1" [attr.d]="chevronSm"/>
+              </g>
+            </g>
           } @else {
             @let fLen = unit.along;
             @let fWid = unit.across;
@@ -388,20 +476,63 @@
           <g [class]="'device rich-device ' + status" [class.alarm]="isAlarm" [attr.transform]="unit.turn"
              [style.--edge]="'var(--state-' + status + ', var(--state-offline))'">
             @if (!unit.joined) {
-            <rect x="1.2" y="1.6" [attr.width]="cLen-2.4" [attr.height]="cWid-3.2" rx="2.6" [attr.fill]="frame(unit)" [attr.stroke]="frame(unit, true)" stroke-width="1.2"/>
-            <rect x="6.5" y="2.6" [attr.width]="cLen-13" height="3.2" rx="1" fill="#eef5fc" opacity=".95"/>
-            <rect x="6.5" [attr.y]="cWid-5.8" [attr.width]="cLen-13" height="3.2" rx="1" fill="#eef5fc" opacity=".95"/>
-            }
-            <rect x="3.5" y="6.8" [attr.width]="cLen-7" [attr.height]="cWid-13.6" fill="var(--map-conveyor-slot)"/>
-            @if (unit.model !== 'transfer') {
+              <rect x="1.2" y="1.6" [attr.width]="cLen-2.4" [attr.height]="cWid-3.2" rx="2.6" [attr.fill]="frame(unit)" [attr.stroke]="frame(unit, true)" stroke-width="1.2"/>
+              <rect x="6.5" y="2.6" [attr.width]="cLen-13" height="3.2" rx="1" fill="#eef5fc" opacity=".95"/>
+              <rect x="6.5" [attr.y]="cWid-5.8" [attr.width]="cLen-13" height="3.2" rx="1" fill="#eef5fc" opacity=".95"/>
+              <rect x="3.5" y="6.8" [attr.width]="cLen-7" [attr.height]="cWid-13.6" fill="var(--map-conveyor-slot)"/>
               <rect x="4.8" y="8.0" [attr.width]="cLen-9.6" [attr.height]="cWid-16.0" fill="url(#rollers)" rx="1.5"/>
             }
             <!-- 两侧动态状态光轨 -->
             <line class="rich-rail-led" x1="9" y1="4.2" [attr.x2]="cLen-9" y2="4.2"/>
             <line class="rich-rail-led" x1="9" [attr.y1]="cWid-4.2" [attr.x2]="cLen-9" [attr.y2]="cWid-4.2"/>
-            <!-- 滚筒床居中导流箭头 / 顶升移栽三排链条轨与光学换向中枢 -->
-            @if (unit.model === 'transfer') {
-              <ng-container *ngTemplateOutlet="transferBed; context: { length: cLen, width: cWid }"/>
+            <!-- 滚筒床居中导流箭头 / 顶升移栽三排链条轨 / 拆叠盘机四柱托盘仓 -->
+            @if (unit.model === 'dispenser') {
+              @let magLen = cLen * 0.56 < cWid * 0.90 ? cLen * 0.56 : cWid * 0.90;
+              @let apronX = magLen + 2;
+              @let apronSpan = cLen - 6 - apronX;
+              <g class="dispenser-unit rich">
+                <rect class="dispenser-frame" x="2.4" y="3.8" [attr.width]="magLen - 2.4" [attr.height]="cWid - 7.6" rx="2.2"/>
+                <rect class="dispenser-cap" x="2.0" y="3.4" width="4.6" height="4.6" rx="1"/>
+                <rect class="dispenser-cap" [attr.x]="magLen - 4.6" y="3.4" width="4.6" height="4.6" rx="1"/>
+                <rect class="dispenser-cap" x="2.0" [attr.y]="cWid - 8.0" width="4.6" height="4.6" rx="1"/>
+                <rect class="dispenser-cap" [attr.x]="magLen - 4.6" [attr.y]="cWid - 8.0" width="4.6" height="4.6" rx="1"/>
+                <rect class="dispenser-pallet" x="7.0" y="8.8" [attr.width]="magLen - 11.4" [attr.height]="cWid - 17.6" rx="1.2"/>
+                <line class="dispenser-slat" x1="8.6" [attr.y1]="cWid * 0.33" [attr.x2]="magLen - 6.0" [attr.y2]="cWid * 0.33"/>
+                <line class="dispenser-slat" x1="8.6" [attr.y1]="cWid * 0.50" [attr.x2]="magLen - 6.0" [attr.y2]="cWid * 0.50"/>
+                <line class="dispenser-slat" x1="8.6" [attr.y1]="cWid * 0.67" [attr.x2]="magLen - 6.0" [attr.y2]="cWid * 0.67"/>
+                <rect class="dispenser-fork" [attr.x]="magLen * 0.28" y="5.6" [attr.width]="magLen * 0.44" height="2.6" rx=".7"/>
+                <rect class="dispenser-fork" [attr.x]="magLen * 0.28" [attr.y]="cWid - 8.2" [attr.width]="magLen * 0.44" height="2.6" rx=".7"/>
+                <rect class="dispenser-bridge" [attr.x]="magLen * 0.50 - 3.2" y="3.2" width="6.4" [attr.height]="cWid - 6.4" rx="1.1"/>
+              </g>
+              @if (!unit.data?.data?.loaded && apronSpan > 8) {
+                <g class="conveyor-arrow-unit">
+                  <line class="arrow-rail" [attr.x1]="apronX + 2" [attr.y1]="cWid/2" [attr.x2]="cLen - 8" [attr.y2]="cWid/2"/>
+                  <g [attr.transform]="'translate(' + ((apronX + cLen - 6) / 2) + ' ' + cWid/2 + ')'">
+                    <path class="chev" style="--i:0;--n:1" [attr.d]="chevronSm"/>
+                  </g>
+                </g>
+              }
+            } @else if (unit.model === 'transfer') {
+              @for (rx of [0.22, 0.50, 0.78]; track rx) {
+                <rect [attr.x]="cLen * rx - 1.85" y="6.3" width="3.7" [attr.height]="cWid - 12.6" rx=".75" class="transfer-chain-bar rich"/>
+                <line [attr.x1]="cLen * rx" y1="9.0" [attr.x2]="cLen * rx" [attr.y2]="cWid - 9.0" class="transfer-chain-link rich"/>
+                <!-- 内嵌端头琥珀链轮帽（不压盖珠光白装甲侧梁） -->
+                <rect [attr.x]="cLen * rx - 1.7" y="6.2" width="3.4" height="2.3" rx=".55" class="transfer-sprocket"/>
+                <rect [attr.x]="cLen * rx - 1.7" [attr.y]="cWid - 8.5" width="3.4" height="2.3" rx=".55" class="transfer-sprocket"/>
+              }
+              @if (!unit.data?.data?.loaded) {
+                <g class="conveyor-arrow-unit transfer-unit">
+                  <path class="transfer-hub" [attr.d]="chamfer(cLen/2 - 8.2, cWid/2 - 8.2, 16.4, 16.4, 3, 1)"/>
+                  <g [attr.transform]="'translate(' + cLen/2 + ' ' + cWid/2 + ')'">
+                    <path class="arrow-rail" d="M-5.6 0H3.2 M0 -3.2V3.2"/>
+                    <path class="transfer-core" d="M0 -1.5L1.5 0L0 1.5L-1.5 0Z"/>
+                    <path class="chev chev-main" style="--i:0;--n:3" d="M2.2 -2.4L4.2 -2.4L6.6 0L4.2 2.4L2.2 2.4L4.1 0Z"/>
+                    <path class="chev chev-cross" style="--i:1;--n:3" d="M-2.2 -2.8L-2.2 -4.5L0 -6.6L2.2 -4.5L2.2 -2.8L0 -4.5Z"/>
+                    <path class="chev chev-cross" style="--i:2;--n:3" d="M-2.2 2.8L-2.2 4.5L0 6.6L2.2 4.5L2.2 2.8L0 4.5Z"/>
+                    @if (status === 'disabled') { <path class="arrow-slash" d="M-5.2 -5.2L5.2 5.2"/> }
+                  </g>
+                </g>
+              }
             } @else {
               @let arrow = conveyorArrows(cLen);
               @if (!unit.data?.data?.loaded) {

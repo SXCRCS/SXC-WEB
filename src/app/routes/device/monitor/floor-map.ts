@@ -20,7 +20,7 @@ export interface FloorCell extends GridPoint {
 export interface FloorEquipment extends GridPoint {
   id: string;
   kind: 'conveyor' | 'elevator';
-  model?: 'transfer';
+  model?: 'transfer' | 'dispenser';
   joined?: boolean;
   width: number;
   height: number;
@@ -30,6 +30,16 @@ export interface FloorEquipment extends GridPoint {
   across: number;
   turn: string | null;
   data: any;
+}
+export interface FloorConveyorFrame {
+  id: string;
+  x: number;
+  y: number;
+  along: number;
+  across: number;
+  turn: string | null;
+  roller: FloorEquipment;
+  transfer: FloorEquipment;
 }
 export interface FloorRailTrack extends GridPoint {
   id: string;
@@ -68,7 +78,7 @@ export interface FloorMap {
   cells: Map<string, FloorCell>;
   equipment: FloorEquipment[];
   chargers: ChargerMarker[];
-  conveyorFrames: { id: string; x: number; y: number; along: number; across: number; turn: string | null }[];
+  conveyorFrames: FloorConveyorFrame[];
   railTracks: FloorRailTrack[];
   railCars: FloorRailCar[];
 }
@@ -178,7 +188,7 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
     }
     const unit: FloorEquipment = {
       id: String(item.id), kind: item.type,
-      model: item.model === 'transfer' ? 'transfer' : undefined,
+      model: item.model === 'transfer' ? 'transfer' : item.model === 'dispenser' ? 'dispenser' : undefined,
       pickByCell: !!item.pickByCell,
       x: row, y: original ? bay : bay + h - 1,
       width: snap((original ? h : w) * pitch), height: snap((original ? w : h) * pitch),
@@ -275,14 +285,19 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
       yaw: Math.atan2(-z,x), screenAngle: Math.atan2(-screenX,screenY) * 180 / Math.PI });
   }
   const byEquipment = new Map(equipment.map(unit => [unit.id, unit]));
-  const frames = conveyorFrames(layout).filter(frame => frame.layer === index).flatMap(frame => {
+  const frames: FloorConveyorFrame[] = conveyorFrames(layout).filter(frame => frame.layer === index).flatMap(frame => {
     const a = byEquipment.get(frame.roller), b = byEquipment.get(frame.transfer);
     if (!a || !b) return [];
     a.joined = b.joined = true;
-    const x = Math.min(a.x,b.x), y = Math.min(a.y,b.y);
-    const w = Math.max(a.x+a.width,b.x+b.width)-x, h = Math.max(a.y+a.height,b.y+b.height)-y;
+    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+    const w = Math.max(a.x + a.width, b.x + b.width) - x, h = Math.max(a.y + a.height, b.y + b.height) - y;
     const across = b.across, horizontal = frame.alongX === original, along = horizontal ? w : h;
-    return [{id: b.id, x, y, along, across, turn: horizontal ? null : 'translate(' + across + ' 0) rotate(90)'}];
+    return [{
+      id: b.id, x, y, along, across,
+      turn: horizontal ? null : 'translate(' + across + ' 0) rotate(90)',
+      roller: a,
+      transfer: b
+    }];
   });
   // 取景只按本层设备外扩：没有库外设备的楼层仍以库区铺满，格子不会跟着缩小
   const width = (original ? bays : rows) * pitch, height = (original ? rows : bays) * pitch;

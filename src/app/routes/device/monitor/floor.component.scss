@@ -354,6 +354,33 @@
 }
 .transfer-sprocket { fill: #f3a622; }
 
+// 拆叠盘机 2D 顶视结构件（四柱龙门架 + 工业蓝托盘垛 + 双侧琥珀抱叉 + 顶部驱动桥）
+.dispenser-unit { pointer-events: none; }
+.dispenser-frame {
+  fill: rgba(16, 36, 62, .86);
+  stroke: #8bb6e3;
+  stroke-width: 1.1;
+}
+.dispenser-cap { fill: #ffad1f; stroke: #1a2a3f; stroke-width: .45; }
+.dispenser-pallet {
+  fill: #245ca8;
+  stroke: #9dc5f2;
+  stroke-width: .75;
+}
+.dispenser-slat {
+  stroke: #5f9be4;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  opacity: .92;
+}
+.dispenser-fork { fill: #ffb32c; stroke: #2c1e06; stroke-width: .4; }
+.dispenser-bridge {
+  fill: #1b314e;
+  stroke: #d7e6f7;
+  stroke-width: .8;
+  opacity: .94;
+}
+
 // 单叉轨道车地面精工双轨（去色块边框，呈现工业 CAD 三层拉丝工字钢轨与紧固枕木）
 .rgv-track {
   pointer-events: none;
@@ -629,11 +656,6 @@
   .underlay { stroke: var(--surface); stroke-width: 5.5; }
   .link, .ahead { stroke-dasharray: 5 4; }
 }
-.shared-conveyor-shell { fill: var(--map-conveyor-slot); stroke: var(--map-conveyor-rim); stroke-width: 2; }
-.shared-conveyor-ledger { fill: var(--map-roller-light); }
-.transfer-bed-well { fill: #112c40; }
-.transfer-inset { fill: #f4bf60; stroke: #211d17; stroke-width: .35; }
-.transfer-inset-cap { fill: #fcc868; stroke: #4f3919; stroke-width: .45; }
 .charger-grid { cursor: crosshair; }
 .charger-grid:focus-visible rect { stroke: var(--app-primary); stroke-width: 2; }
 .dock-charger { cursor: pointer; }

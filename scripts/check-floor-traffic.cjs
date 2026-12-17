@@ -29,8 +29,19 @@ function compile(name) {
   return vm.compileFunction(code, ['exports', 'require', 'document', 'setTimeout', 'clearTimeout'], { filename });
 }
 
+const conveyorPresentation = {};
+compile('conveyor-presentation')(conveyorPresentation, id => assert.fail(`意外依赖 ${id}`));
+const chargerPresentation = {};
+compile('charger-presentation')(chargerPresentation, id => assert.fail(`意外依赖 ${id}`));
+const floorMapDeps = {
+  './conveyor-presentation': conveyorPresentation,
+  './charger-presentation': chargerPresentation
+};
 const floorMap = {};
-compile('floor-map')(floorMap, id => assert.fail(`意外依赖 ${id}`));
+compile('floor-map')(floorMap, id => {
+  assert.ok(Object.hasOwn(floorMapDeps, id), `意外依赖 ${id}`);
+  return floorMapDeps[id];
+});
 const floorTraffic = {};
 compile('floor-traffic')(floorTraffic, id => {
   assert.equal(id, './floor-map');
@@ -328,13 +339,33 @@ async function checkConveyorArrows() {
   component.ngOnDestroy();
 }
 
+async function checkDispenserModel() {
+  const dispenserLayout = {
+    axis: { step: 11, cell: 10 },
+    view: { conveyorFrames: [{ roller: '12010', transfer: '12012' }] },
+    stock: [],
+    track: [[[1, 1, 5, 3]]],
+    device: [
+      { id: '12010', type: 'conveyor', model: 'dispenser', pos: { x: 66, y: -61, z: 4, d: 'y' }, size: { x: 10, y: 16, z: 1, h: 5 }, layer: 1 },
+      { id: '12012', type: 'conveyor', model: 'transfer', pos: { x: 66, y: -44, z: 4, d: 'y' }, size: { x: 10, y: 10, z: 1, h: 5 }, layer: 1 }
+    ]
+  };
+  const map = floorMap.buildFloor(dispenserLayout, 0, id => ({ id, type: 'conveyor' }), false);
+  const unit = map.equipment.find(u => u.id === '12010');
+  assert.ok(unit, '应生成 12010 设备');
+  assert.equal(unit.kind, 'conveyor', '拆叠盘机仍保持 conveyor 指令类型');
+  assert.equal(unit.model, 'dispenser', '拆叠盘机应保留 model=dispenser');
+  assert.equal(map.conveyorFrames.length, 0, '拆叠盘机不得被并入普通滚筒联框');
+}
+
 async function main() {
   for (const [name, check] of [
     ['全层和单车模式、同层选车、目标占用与旋转', checkModesAndRotation],
     ['切层、关闭和销毁时的旧响应', checkStaleResponses],
     ['路径跨层时保持断开', checkCrossLayer],
     ['空响应、错误与定时刷新', checkPolling],
-    ['输送线动态箭头尺寸与缓存约束', checkConveyorArrows]
+    ['输送线动态箭头尺寸与缓存约束', checkConveyorArrows],
+    ['拆叠盘机模型标记与联框保护', checkDispenserModel]
   ]) {
     await check();
     console.log(`通过 ${name}`);

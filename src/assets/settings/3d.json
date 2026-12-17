@@ -15,7 +15,12 @@
       "routes.device.monitor.layers.11f"
     ],
     "view": {
-      "fitPadding": 24
+      "fitPadding": 24,
+      "conveyorFrames": [
+        { "roller": "12015", "transfer": "12016" },
+        { "roller": "12011", "transfer": "12012" },
+        { "roller": "32017", "transfer": "32016" }
+      ]
     },
     "axis": {
       "step": 11,
@@ -466,7 +471,7 @@
       { "id": "12006", "type": "conveyor", "pos": { "x": 44, "y": -25, "z": 4, "d": "y" }, "size": { "x": 10, "y": 16, "z": 1, "h": 5 }, "layer": 1 },
       { "id": "12007", "type": "conveyor", "pos": { "x": 22, "y": -8, "z": 4, "d": "y" }, "size": { "x": 10, "y": 18, "z": 1, "h": 5 }, "layer": 1 },
       { "id": "12008", "type": "conveyor", "pos": { "x": 22, "y": -25, "z": 4, "d": "y" }, "size": { "x": 10, "y": 16, "z": 1, "h": 5 }, "layer": 1 },
-      { "id": "12010", "type": "conveyor", "pos": { "x": 66, "y": -61, "z": 4, "d": "y" }, "size": { "x": 10, "y": 16, "z": 1, "h": 5 }, "layer": 1 },
+      { "id": "12010", "type": "conveyor", "model": "dispenser", "pos": { "x": 66, "y": -61, "z": 4, "d": "y" }, "size": { "x": 10, "y": 16, "z": 1, "h": 5 }, "layer": 1 },
       { "id": "12014", "type": "conveyor", "pos": { "x": 33, "y": -66, "z": 4, "d": "y" }, "size": { "x": 10, "y": 21, "z": 1, "h": 5 }, "layer": 1 },
       { "id": "12015", "type": "conveyor", "pos": { "x": 33, "y": -77, "z": 4, "d": "y" }, "size": { "x": 10, "y": 10, "z": 1, "h": 5 }, "layer": 1 },
       { "id": "12016", "type": "conveyor", "model": "transfer", "pos": { "x": 33, "y": -88, "z": 4, "d": "y" }, "size": { "x": 10, "y": 10, "z": 1, "h": 5 }, "layer": 1 },
@@ -491,7 +496,7 @@
       { "id": "32007", "type": "conveyor", "pos": { "x": 22, "y": -8, "z": 24, "d": "y" }, "size": { "x": 10, "y": 18, "z": 1, "h": 5 }, "layer": 4 },
       { "id": "32008", "type": "conveyor", "pos": { "x": 22, "y": -25, "z": 24, "d": "y" }, "size": { "x": 10, "y": 16, "z": 1, "h": 5 }, "layer": 4 },
       { "id": "31001", "type": "railCar", "pos": { "x": 77, "y": -43, "z": 25, "d": "x", "k": 11, "b": -11, "l": [25] }, "size": { "x": 10, "y": 16, "z": 1, "h": 5 }, "rail": { "from": 7, "to": 113 }, "layer": 4 },
-      { "id": "32010", "type": "conveyor", "pos": { "x": 99, "y": -66, "z": 24, "d": "y" }, "size": { "x": 10, "y": 21, "z": 1, "h": 5 }, "layer": 4 },
+      { "id": "32010", "type": "conveyor", "model": "dispenser", "pos": { "x": 99, "y": -66, "z": 24, "d": "y" }, "size": { "x": 10, "y": 21, "z": 1, "h": 5 }, "layer": 4 },
       { "id": "32011", "type": "conveyor", "pos": { "x": 77, "y": -66, "z": 24, "d": "y" }, "size": { "x": 10, "y": 21, "z": 1, "h": 5 }, "layer": 4 },
       { "id": "32012", "type": "conveyor", "pos": { "x": 77, "y": -88, "z": 24, "d": "y" }, "size": { "x": 10, "y": 21, "z": 1, "h": 5 }, "layer": 4 },
       { "id": "32013", "type": "conveyor", "pos": { "x": 44, "y": -66, "z": 24, "d": "y" }, "size": { "x": 10, "y": 21, "z": 1, "h": 5 }, "layer": 4 },

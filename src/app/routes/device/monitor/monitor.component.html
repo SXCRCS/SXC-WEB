@@ -310,7 +310,7 @@
       <!-- yzc - 非车辆设备（输送线/提升机等）详情：按设备显示载货、状态、故障、PLC 字段和当前指令 -->
       <section class="panel detail-panel" *ngIf="device && device.type !== 'rgv' && device.logicType !== 'bin'">
         <header class="panel-header">
-          <h2>{{ device?.id }} {{ 'routes.device.types.' + device?.logicType + '.name' | translate }}</h2>
+          <h2>{{ device?.id }} {{ deviceTitleName(device) | translate }}</h2>
           <span
             class="vehicle-state detail-state"
             [style.color]="deviceStateColor()"

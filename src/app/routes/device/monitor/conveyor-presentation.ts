@@ -16,7 +16,7 @@ export function conveyorFrames(layout: any): ConveyorFrame[] {
     if (!spec || typeof spec.roller !== 'string' || typeof spec.transfer !== 'string' ||
         spec.roller === spec.transfer || used.has(spec.roller) || used.has(spec.transfer)) continue;
     const a = devices.get(spec.roller), b = devices.get(spec.transfer);
-    if (!a || !b || a.type !== 'conveyor' || b.type !== 'conveyor' || a.model === 'transfer' || b.model !== 'transfer') continue;
+    if (!a || !b || a.type !== 'conveyor' || b.type !== 'conveyor' || a.model === 'transfer' || a.model === 'dispenser' || b.model !== 'transfer') continue;
     if (!Number.isInteger(a.layer) || a.layer < 1 || a.layer > 2 ** 30 || (a.layer & (a.layer - 1)) !== 0 || a.layer !== b.layer) continue;
     if (![a,b].every(v => [v.pos?.x,v.pos?.y,v.pos?.z,v.size?.x,v.size?.y].every(Number.isFinite) && v.size.x > 0 && v.size.y > 0)) continue;
     const dir = axis(a);

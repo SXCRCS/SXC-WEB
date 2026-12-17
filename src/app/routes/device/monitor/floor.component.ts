@@ -1,6 +1,6 @@
 import { AfterViewInit, ChangeDetectionStrategy, ElementRef, NgZone, ViewChild, ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges } from '@angular/core';
 import { HttpService } from '@app/core/services/http.service';
-import { FloorCell, FloorEquipment, FloorMap, FloorRailCar, FloorVehicle, KernelRouteData, PickTarget, carFont, kernelRoute, pitch } from './floor-map';
+import { FloorCell, FloorConveyorFrame, FloorEquipment, FloorMap, FloorRailCar, FloorVehicle, KernelRouteData, PickTarget, carFont, kernelRoute, pitch } from './floor-map';
 import { BlockArrow, FloorBlock, FloorTraffic, VehicleRoute, blockArrows, trafficBlocks, trafficRoutes } from './floor-traffic';
 import { FloorWindow, PlanDetail, PlanPoint, PlanSize, clamp, planDetail, planProjection } from './floor-viewport';
 
@@ -384,6 +384,32 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
     const data = item.data?.data;
     const state = data?.enabled === false ? 'disabled' : data?.state || 'offline';
     return state === 'locked' ? 'idle' : state;
+  }
+
+  private static readonly joinedOrder: Record<string, number> = {
+    error: 0, running: 1, hand: 2, idle: 3, finished: 4, disabled: 5, offline: 6
+  };
+
+  /** 嵌入式移栽组合外框的汇总状态（error > running > hand > idle > finished > disabled > offline） */
+  joinedState(frame: FloorConveyorFrame): string {
+    const s1 = this.unitState(frame.roller), s2 = this.unitState(frame.transfer);
+    const order = FloorComponent.joinedOrder;
+    return (order[s1] ?? 9) <= (order[s2] ?? 9) ? s1 : s2;
+  }
+
+  /** 嵌入式移栽组合任一段存在真故障码时整体告警闪烁 */
+  joinedAlarm(frame: FloorConveyorFrame): boolean {
+    return [frame.roller, frame.transfer].some(u => this.unitState(u) === 'error' && Number(u.data?.data?.error) > 0);
+  }
+
+  /** 详尽画法组合外框底色：任一段运行或真故障取对应状态色，否则沿用输送线蓝 */
+  joinedFrameColor(frame: FloorConveyorFrame, rim = false): string {
+    for (const item of [frame.roller, frame.transfer]) {
+      const data = item.data?.data;
+      const state = data?.enabled === false ? 'disabled' : data?.state;
+      if (state === 'running' || (state === 'error' && Number(data?.error) > 0)) return `var(--state-${state})`;
+    }
+    return rim ? 'var(--map-conveyor-rim)' : 'var(--map-conveyor)';
   }
 
   /** 选中、悬停用的四角定位框 */

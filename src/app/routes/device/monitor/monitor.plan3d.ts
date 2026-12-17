@@ -5,9 +5,8 @@ import type { VisualEquipment } from './equipment-telemetry';
 import { EquipmentMotion } from './equipment-motion';
 import { MachineModels, TRANSFER_TOP } from './machine-model';
 import { conveyorFrames } from './conveyor-presentation';
-import { loadScultaCharger } from './sculta-machines';
 import { loadScultaCar, ScultaCarParts } from './sculta-car';
-import { loadScultaConveyor, loadScultaForkRgv, loadScultaLift, ScultaConveyorParts, ScultaForkRgvParts, ScultaLiftParts } from './sculta-machines';
+import { loadScultaCharger, loadScultaConveyor, loadScultaDispenser, loadScultaForkRgv, loadScultaLift, loadScultaTransfer, ScultaConveyorParts, ScultaForkRgvParts, ScultaLiftParts } from './sculta-machines';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { Easing, Tween } from '@tweenjs/tween.js';
 import { FloorCell, FloorMap, FloorRoute, buildFloor, carFont, cellId, pitch, vehicleDisplayState } from './floor-map';
@@ -262,7 +261,9 @@ export class MonitorPlan3D {
   private _cars = new Map<string, CarShape>();
   private _scultaCars = new Map<string, Promise<ScultaCarParts>>();
   private _scultaConveyors = new Map<string, Promise<ScultaConveyorParts>>();
-  private readonly _sharedConveyors = new Set<string>();
+  private _scultaTransfers = new Map<string, Promise<ScultaConveyorParts>>();
+  private _scultaDispensers = new Map<string, Promise<ScultaConveyorParts>>();
+  private readonly _joinedEnd = new Map<string, -1 | 1>();
   private readonly _chargerHits: Mesh[] = [];
   private _chargerAppearance?: Promise<BufferGeometry>;
   private _scultaForkRgvs = new Map<string, Promise<ScultaForkRgvParts>>();
@@ -435,16 +436,17 @@ export class MonitorPlan3D {
       this._buildFloor(i, floor);
       this._buildChargers(i, floor);
     }
+    const devicesById = new Map<string, any>((layout.device || []).map((d: any) => [String(d.id), d]));
     for (const frame of conveyorFrames(layout)) {
-      const across = frame.alongX ? frame.depth : frame.width, depth = frame.alongX ? frame.width : frame.depth;
-      const rails = new Mesh(this._models.sharedConveyorFrame(across - .3, depth - .3), this._solid);
-      rails.rotation.y = frame.alongX ? Math.PI / 2 : 0;
-      rails.position.set(frame.x + frame.width / 2, 0, frame.y + frame.depth / 2);
-      rails.name = 'shared-conveyor-frame';
-      // Structural rails are never a separate pick target and never receive equipment commands.
-      this._floors[frame.layer]?.add(rails);
-      this._sharedConveyors.add(frame.roller);
-      this._sharedConveyors.add(frame.transfer);
+      const a = devicesById.get(frame.roller), b = devicesById.get(frame.transfer);
+      if (!a || !b) continue;
+      const dir = frame.alongX ? 'x' : 'y';
+      const ca = Number(a.pos[dir]) + Number(a.size[dir]) / 2;
+      const cb = Number(b.pos[dir]) + Number(b.size[dir]) / 2;
+      const sa = String(a.pos?.d || 'y').startsWith('-') ? -1 : 1;
+      const sb = String(b.pos?.d || 'y').startsWith('-') ? -1 : 1;
+      this._joinedEnd.set(frame.roller, (cb > ca ? sa : -sa) as -1 | 1);
+      this._joinedEnd.set(frame.transfer, (ca > cb ? sb : -sb) as -1 | 1);
     }
     for (const item of layout.device || []) {
       const id = String(item.id);
@@ -946,13 +948,16 @@ export class MonitorPlan3D {
     const stripes = new Mesh(kit.stripes, this._solid);
     stripes.visible = marker.visible = false;
     const load = this._machineLoad(w, d);
-    const transfer = item.model === 'transfer', shared = this._sharedConveyors.has(id);
-    const embedded = transfer || shared;
-    const stageKit = embedded ? this._models.embeddedConveyor(w, d, transfer, shared, 0) : null;
-    const bed = new Mesh(stageKit?.[0] ?? kit.bed, this._solid);
-    const stage = stageKit?.[1] ? new Mesh(stageKit[1], this._solid) : null;
+    const transfer = item.model === 'transfer';
+    const dispenser = item.model === 'dispenser';
+    if (transfer) load.position.y = TRANSFER_TOP + .38;
+    if (dispenser) {
+      const dispD = 1.66 * Math.min(w / 1.86, d / 1.66);
+      if (d > dispD + 1.0) load.position.z = dispD / 2;
+    }
+    const joinEnd = this._joinedEnd.get(id) ?? 0;
+    const bed = new Mesh(kit.bed, this._solid);
     model.add(bed, light, marker, stripes, load);
-    if (stage) { stage.name = 'embedded-transfer-static'; model.add(stage); }
     this._floors[index].add(group);
     const unit: Unit = {
       id, type: 'conveyor', item, group, size: this._rect(item), state: 'offline', floor: index, loaded: load,
@@ -960,22 +965,18 @@ export class MonitorPlan3D {
       motion: new EquipmentMotion('conveyor', id, [index + 1], () => !!this._reduce?.matches),
       paint: () => light.material = this._tint(this._stateColor(unit.state))
     };
-    if (embedded) {
-      const middle = this._models.embeddedConveyor(w, d, transfer, shared, 1);
-      const far = this._models.embeddedConveyor(w, d, transfer, shared, 2);
-      const lod: [Mesh, BufferGeometry, BufferGeometry][] = [
-        [bed, middle[0], far[0]], [light, kit.indicator, kit.indicator], [stripes, null, null]
-      ];
-      if (stage) lod.push([stage, middle[1], far[1]]);
-      this._lod.add(group, lod, () => id === this.selected || unit.state === 'error');
-      return unit;
+    if (!dispenser) {
+      const preview = this._models.preview(w, d, 'belt');
+      this._lod.add(group, [[bed, preview.middle, preview.far], [light, kit.indicator, kit.indicator],
+        [stripes, null, null]], () => id === this.selected || unit.state === 'error');
     }
-    const preview = this._models.preview(w, d, 'belt');
-    this._lod.add(group, [[bed, preview.middle, preview.far], [light, kit.indicator, kit.indicator],
-      [stripes, null, null]], () => id === this.selected || unit.state === 'error');
-    const scultaKey = w + 'x' + d;
-    const cache = this._scultaConveyors;
-    if (!cache.has(scultaKey)) cache.set(scultaKey, loadScultaConveyor(w, d, this._light, this._dark));
+    const scultaKey = `${w}x${d}:${joinEnd}`;
+    const cache = dispenser ? this._scultaDispensers : transfer ? this._scultaTransfers : this._scultaConveyors;
+    if (!cache.has(scultaKey)) {
+      cache.set(scultaKey, dispenser
+        ? loadScultaDispenser(w, d, this._light, this._dark)
+        : (transfer ? loadScultaTransfer : loadScultaConveyor)(w, d, this._light, this._dark, joinEnd));
+    }
     cache.get(scultaKey).then(sculta => {
       if (this._disposed) {
         sculta.bed.dispose();
@@ -1381,8 +1382,8 @@ export class MonitorPlan3D {
     }
     unit.loaded.visible = sample?.loaded === true;
     if (unit.marker) {
-      // The normal longitudinal hint cannot indicate an embedded lift or cross-feed.
-      unit.marker.visible = unit.item.model !== 'transfer' && directionPhase !== null;
+      // The normal longitudinal hint cannot indicate an embedded lift, cross-feed, or pallet dispenser.
+      unit.marker.visible = unit.item.model !== 'transfer' && unit.item.model !== 'dispenser' && directionPhase !== null;
       unit.stripes.visible = unit.marker.visible;
       if (unit.marker.visible) {
         unit.marker.position.z = directionPhase * unit.travel;
