@@ -5,6 +5,7 @@ import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzModalRef } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
+import { NzSwitchModule } from 'ng-zorro-antd/switch';
 
 export interface CreateEquipmentTaskDialogData {
   devices: string[];
@@ -30,10 +31,14 @@ const TYPE_GROUPS = [
   { group: 'railCar', label: '单叉轨道车 · 放货 (RgvSend)', value: 'RgvSend' }
 ] as const;
 
+/** 手动换层可选目标层（托盘库 1~11 层） */
+const CHANGE_LAYER_TYPE = 'ElevatorChangeLayer';
+const LAYERS = Array.from({ length: 11 }, (_, i) => i + 1);
+
 @Component({
   selector: 'app-create-equipment-task-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, NzButtonModule, NzFormModule, NzInputModule, NzSelectModule],
+  imports: [ReactiveFormsModule, NzButtonModule, NzFormModule, NzInputModule, NzSelectModule, NzSwitchModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="dlg-wrap">
@@ -76,7 +81,34 @@ const TYPE_GROUPS = [
           </nz-form-item>
         }
 
-        @if (showCoords) {
+        @if (isChangeLayer) {
+          <p class="hint">执行设备填四向车号。不指定目标格时，系统按层均衡的选点规则在目标层选停车格（离提升机最近的空闲自由避让点）。</p>
+          <nz-form-item>
+            <nz-form-label>人工指定目标格</nz-form-label>
+            <nz-form-control>
+              <nz-switch formControlName="manualCell" />
+            </nz-form-control>
+          </nz-form-item>
+          @if (form.value.manualCell) {
+            <nz-form-item>
+              <nz-form-label nzRequired>目标格</nz-form-label>
+              <nz-form-control nzErrorTip="请填写 8 位目标格码">
+                <input nz-input formControlName="destination" placeholder="8 位格码，如 02020300" />
+              </nz-form-control>
+            </nz-form-item>
+          } @else {
+            <nz-form-item>
+              <nz-form-label nzRequired>目标层</nz-form-label>
+              <nz-form-control nzErrorTip="请选择目标层">
+                <nz-select formControlName="layer" nzPlaceHolder="选择目标层">
+                  @for (l of layers; track l) {
+                    <nz-option [nzValue]="l" [nzLabel]="l + ' 层'" />
+                  }
+                </nz-select>
+              </nz-form-control>
+            </nz-form-item>
+          }
+        } @else if (showCoords) {
           <div class="two-cols">
             <nz-form-item>
               <nz-form-label>起始坐标</nz-form-label>
@@ -117,6 +149,7 @@ export class CreateEquipmentTaskDialogComponent {
 
   @Input() data!: CreateEquipmentTaskDialogData;
   readonly options = TYPE_GROUPS;
+  readonly layers = LAYERS;
 
   saving = false;
   readonly form = this.fb.group({
@@ -125,8 +158,30 @@ export class CreateEquipmentTaskDialogComponent {
     forward: [''],
     original: [''],
     destination: [''],
-    barcode: ['']
+    barcode: [''],
+    /** 手动换层：开 = 人工填目标格；关（默认）= 只选目标层，系统选停车格 */
+    manualCell: [false],
+    layer: [null as number | null]
   });
+
+  constructor() {
+    // 手动换层的必填项随类型 / 开关切换：关时目标层必填，开时 8 位目标格必填；其他类型不校验这两项
+    this.form.controls.type.valueChanges.subscribe(() => this.syncChangeLayerValidators());
+    this.form.controls.manualCell.valueChanges.subscribe(() => this.syncChangeLayerValidators());
+  }
+
+  get isChangeLayer(): boolean {
+    return this.form.value.type === CHANGE_LAYER_TYPE;
+  }
+
+  private syncChangeLayerValidators(): void {
+    const { destination, layer, type, manualCell } = this.form.controls;
+    const changeLayer = type.value === CHANGE_LAYER_TYPE;
+    destination.setValidators(changeLayer && manualCell.value ? [Validators.required, Validators.pattern(/^\d{8}$/)] : []);
+    layer.setValidators(changeLayer && !manualCell.value ? [Validators.required] : []);
+    destination.updateValueAndValidity({ emitEvent: false });
+    layer.updateValueAndValidity({ emitEvent: false });
+  }
 
   get currentGroup(): string {
     const t = String(this.form.value.type || '');
@@ -150,12 +205,17 @@ export class CreateEquipmentTaskDialogComponent {
     this.saving = true;
     try {
       const v = this.form.value;
+      const changeLayer = v.type === CHANGE_LAYER_TYPE;
+      // 手动换层：开关关时 destination 只填层号（后端按目标层转内核系统选停车格），开时填 8 位目标格；起始坐标不用
+      const destination = changeLayer
+        ? (v.manualCell ? String(v.destination || '').trim() : String(v.layer ?? ''))
+        : String(v.destination || '');
       const ok = await this.data?.submitFn({
         type: String(v.type || ''),
         device: String(v.device || ''),
         forward: String(v.forward || ''),
-        original: String(v.original || ''),
-        destination: String(v.destination || ''),
+        original: changeLayer ? '' : String(v.original || ''),
+        destination,
         barcode: String(v.barcode || '')
       });
       if (ok) this.modal.close(true);
