@@ -802,8 +802,26 @@ button {
   button:first-child, button:last-child { font-size: 14px; padding: 0; }
 }
 
+.task-pin {
+  fill: none;
+  stroke-width: 2.5;
+  &.start { stroke: var(--app-success, #52c41a); }
+  &.end { stroke: var(--app-primary, #1677ff); stroke-dasharray: 5 3; }
+}
+
+// 嵌入模式（调度台右栏实景窗）不带底部工具条，地图占满容器
+.surface.embedded {
+  min-height: 0;
+  .plan {
+    inset: 8px;
+    width: calc(100% - 16px);
+    height: calc(100% - 16px);
+  }
+}
+
 // 小屏保留可拖动区域与缩放控件，不改图元和视图坐标，也不隐藏格子图例。
 @media (max-width: 1024px), (max-height: 640px) {
   .surface { min-height: clamp(220px, 48vw, 320px); }
+  .surface.embedded { min-height: 0; }
   .zoom-bar button { height: 30px; min-width: 32px; }
 }

@@ -44,8 +44,13 @@ const MENU_ICONS: { [key: string]: string } = {
 
 // 已删除页面可能仍留在服务端菜单表中，加载导航时统一屏蔽，避免出现无路由或未翻译的菜单。
 const RETIRED_MENU_URLS = new Set([
-  '/device/applydisplay'
+  '/device/applydisplay',
+  '/device/vinstruction',
+  '/device/kernel-flow'
 ]);
+
+// 任务中心分组：四向车调度、业务任务、固定设备任务，按此顺序展示
+const TASK_MENU_URLS = ['/device/vtask', '/device/vcontrol', '/device/instruction'];
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -183,6 +188,7 @@ export class AdminComponent implements OnDestroy {
   private buildGroups(): { key: string, items: RouterItem[] }[] {
     const result = [
       { key: 'monitor', items: [] as RouterItem[] },
+      { key: 'tasks', items: [] as RouterItem[] },
       { key: 'device', items: [] as RouterItem[] },
       { key: 'system', items: [] as RouterItem[] }
     ];
@@ -198,6 +204,9 @@ export class AdminComponent implements OnDestroy {
       group && group.items.push(item);
     });
     if (alarm) result.find(group => group.key === 'device').items.push(alarm);
+    // 任务中心三页按固定顺序展示，不依赖服务端菜单顺序
+    const tasks = result.find(group => group.key === 'tasks');
+    tasks.items.sort((a, b) => TASK_MENU_URLS.indexOf(this.firstUrl(a)) - TASK_MENU_URLS.indexOf(this.firstUrl(b)));
     return result.filter(group => group.items.length);
   }
 
@@ -205,6 +214,9 @@ export class AdminComponent implements OnDestroy {
     const url = this.firstUrl(item);
     if (/\/device\/monitor/.test(url)) {
       return 'monitor';
+    }
+    if (TASK_MENU_URLS.includes(url)) {
+      return 'tasks';
     }
     if (/\/device/.test(url)) {
       return 'device';

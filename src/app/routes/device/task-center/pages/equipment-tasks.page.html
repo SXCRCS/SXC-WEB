@@ -1,0 +1,166 @@
+<div class="equip-shell">
+  <header class="page-topbar">
+    <div class="title-block">
+      <h2>非四向车设备段 (L2 PLC)</h2>
+      <span class="sub-tag">输送线 / 提升机 / 单叉轨道车分段指令（四向车请移步调度工作台）</span>
+    </div>
+
+    <div class="kpi-strip">
+      <div class="kpi-chip tone-blue"><span>运行/已发</span><strong>{{ store.kpis().runningCount }}</strong></div>
+      <div class="kpi-chip tone-orange"><span>等待放行</span><strong>{{ store.kpis().readyAmCount }}</strong></div>
+      <div class="kpi-chip tone-red"><span>异常</span><strong>{{ store.kpis().errorCount }}</strong></div>
+      <div class="kpi-chip"><span>已隐藏虚段</span><strong>{{ store.kpis().virtualHiddenCount }}</strong></div>
+    </div>
+
+    <div class="top-actions">
+      <app-smart-action-btn label="下发设备指令" icon="plus" tone="primary" (clicked)="openCreateDialog()" />
+      <app-smart-action-btn
+        label="刷新"
+        icon="reload"
+        tone="subtle"
+        [state]="store.refreshing() ? 'loading' : 'idle'"
+        (clicked)="store.refresh(false)" />
+      <span class="sync-stamp">{{ store.lastSyncedAt() }}</span>
+    </div>
+  </header>
+
+  <section class="filterbar">
+    <nz-select
+      class="f-select"
+      nzSize="small"
+      [ngModel]="store.stateFilter()"
+      (ngModelChange)="store.setFilters({ state: $event ?? '' })">
+      @for (opt of stateOptions; track opt.value) {
+        <nz-option [nzValue]="opt.value" [nzLabel]="opt.label" />
+      }
+    </nz-select>
+
+    <label class="virtual-toggle">
+      <nz-switch nzSize="small" [ngModel]="store.hideVirtual()" (ngModelChange)="store.hideVirtual.set($event)" />
+      <span>隐藏四向车虚段 (LanewayVirtual)</span>
+    </label>
+
+    <nz-input-wrapper class="f-search">
+      <i nz-icon nzType="search" nzInputPrefix></i>
+      <input
+        nz-input
+        nzSize="small"
+        placeholder="搜索控制单号 / 指令号 / 设备 / 条码"
+        [ngModel]="store.keyword()"
+        (ngModelChange)="store.setFilters({ keyword: $event })" />
+    </nz-input-wrapper>
+  </section>
+
+  @if (store.loadError()) {
+    <nz-alert nzType="error" [nzMessage]="store.loadError()" nzShowIcon />
+  }
+
+  <div class="table-pane">
+    <nz-table
+      class="app-card-table"
+      [nzData]="store.visibleItems()"
+      [nzLoading]="store.loading()"
+      [nzShowPagination]="false"
+      [nzFrontPagination]="false"
+      nzSize="middle">
+      <thead>
+        <tr>
+          <th>状态</th>
+          <th>关联控制单 · 指令号</th>
+          <th>指令类型</th>
+          <th>起止设备与坐标</th>
+          <th>托盘条码</th>
+          <th>异常 / 时间</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of store.visibleItems(); track row.id) {
+          <tr [class]="'row-tone-' + row.stateTone">
+            <td>
+              <span [class]="'app-status tone-' + row.stateTone">
+                @if (row.stateRunning) { <span class="app-status-dot"></span> }
+                {{ row.stateLabel }}
+                @if (store.readyAmWaitText(row); as wait) {
+                  <span class="app-status-extra">{{ wait }}</span>
+                }
+              </span>
+            </td>
+            <td>
+              <div class="col-main">
+                @if (row.task) {
+                  <button type="button" class="link-btn" (click)="store.jumpToBusinessOrder(row.task)">
+                    控制单 #{{ row.task }}
+                  </button>
+                } @else {
+                  <span>--</span>
+                }
+                <span class="sub">段 #{{ row.id }} @if (row.number) { · PLC {{ row.number }} }</span>
+              </div>
+            </td>
+            <td>
+              <strong>{{ row.typeLabel }}</strong>
+              @if (row.isLanewayVirtual) { <span class="virtual-pill">虚段</span> }
+            </td>
+            <td class="mono">
+              {{ row.originalDevice || '--' }}
+              @if (row.originalCoordinate) { ({{ row.originalCoordinate }}) }
+              →
+              {{ row.destinationDevice || '--' }}
+              @if (row.destinationCoordinate) { ({{ row.destinationCoordinate }}) }
+            </td>
+            <td class="mono">{{ row.barcode || '--' }}</td>
+            <td>
+              @if (row.errorText) {
+                <span class="err-text">{{ row.errorText }}</span>
+              } @else {
+                <span class="sub mono">生 {{ clockStr(row.generatedTime) }} · 完 {{ clockStr(row.completedTime) }}</span>
+              }
+            </td>
+            <td>
+              <div class="op-group">
+                <app-inline-confirm-btn
+                  label="重发"
+                  confirmText="确认重发？"
+                  icon="send"
+                  tone="primary"
+                  size="sm"
+                  [loading]="store.busyIds().has(row.id)"
+                  (confirmed)="store.resend(row)" />
+                <app-inline-confirm-btn
+                  label="推进完成"
+                  confirmText="强制完成？"
+                  icon="check-circle"
+                  tone="primary"
+                  size="sm"
+                  [loading]="store.busyIds().has(row.id)"
+                  (confirmed)="store.finishOrCancel(row, true)" />
+                <app-inline-confirm-btn
+                  label="取消"
+                  confirmText="确定取消？"
+                  icon="delete"
+                  tone="danger"
+                  size="sm"
+                  [loading]="store.busyIds().has(row.id)"
+                  (confirmed)="store.finishOrCancel(row, false)" />
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="7"><nz-empty nzNotFoundContent="当前筛选条件下暂无非四向车设备段指令" /></td></tr>
+        }
+      </tbody>
+    </nz-table>
+
+    <div class="pager-bar">
+      <nz-pagination
+        nzSize="small"
+        [nzPageIndex]="store.pageIndex()"
+        [nzPageSize]="store.pageSize()"
+        [nzTotal]="store.total()"
+        [nzShowSizeChanger]="true"
+        (nzPageIndexChange)="store.setFilters({ pageIndex: $event })"
+        (nzPageSizeChange)="store.setFilters({ pageSize: $event, pageIndex: 1 })" />
+    </div>
+  </div>
+</div>

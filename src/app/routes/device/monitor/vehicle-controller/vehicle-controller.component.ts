@@ -196,7 +196,6 @@ export class VehicleControllerComponent {
         this._i18nService,
         this.deviceId,
         action,
-        'ui:controller',
         reason
       );
       if (res.ok) {

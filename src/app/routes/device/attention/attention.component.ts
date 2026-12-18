@@ -3,8 +3,8 @@ import { NavigationStart, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { Observable, Subscription, map, timeout } from 'rxjs';
 import { webApis } from '@app/core/services/http.service';
-import { FlowApi } from '../kernel-flow/flow.api';
-import { FlowSnapshot } from '../kernel-flow/flow.model';
+import { FLOW_WINDOW, FlowApi } from '../task-center/api/flow.api';
+import { FlowSnapshot } from '../task-center/models/flow.model';
 import { AlarmBatch, Evidence, Fleet, Jump, Level, Observations, currentAlarmBatch, equipmentRows, flowRows, levels, policy, selectRows } from './attention.model';
 import { AttentionLink } from './attention-link';
 
@@ -113,7 +113,7 @@ export class AttentionComponent {
     clearTimeout(this.awaitNext);
     this.loading.set(true);this.notice.set('');this.readingSince=performance.now();
     const seq=++this.serial;
-    const canFlow=this.links.allowed('flow'), canAlarm=this.links.allowed('alarm');
+    const canFlow=this.links.allowed('flow'), canOrders=this.links.allowed('control'), canAlarm=this.links.allowed('alarm');
     this.canWatch.set(canFlow);
     const messages:string[]=[],notes:string[]=[],rows:Evidence[]=[];
     this.read=new Subscription();
@@ -131,6 +131,7 @@ export class AttentionComponent {
       this.blocked.set(latest.picking);
       this.points.set(points);
       if(!canFlow)notes.push('无任务菜单');
+      if(!canOrders)notes.push('无业务单据菜单');
       if(!canAlarm)notes.push('无报警菜单');
       if(!latest.connected)messages.push('监控未连接，位置待核');
       if(latest.picking)messages.push('选点中，先退出选点再定位');
@@ -157,7 +158,8 @@ export class AttentionComponent {
     };
     const advance=()=>{ if(seq===this.serial)(chain.shift()??finish)(); };
     for(const channel of (['business','legacy','current'] as const)){
-      if(channel==='current'?!canAlarm:!canFlow)continue;
+      // 每一路按后端校验的菜单放行：管理单留痕查 /device/vcontrol，内核流程查 /device/vtask。
+      if(channel==='current'?!canAlarm:channel==='business'?!canOrders:!canFlow)continue;
       chain.push(()=>{
         const label=channel==='business'?'管理单':channel==='legacy'?'内核':'当前报警';
         const request:Observable<AlarmBatch | FlowSnapshot>=channel==='current'?this.http.get<AlarmBatch>(webApis['default']+'/api/kernel/alarm-records',
@@ -177,7 +179,7 @@ export class AttentionComponent {
               });
               const times=this.watching()?this.stats[channel].accept({...frame,items:eligible},performance.now()):new Map<string,number>();
               rows.push(...flowRows(frame,times,points));
-              notes.push(label+' '+frame.items.length+'/50');
+              notes.push(label+' '+frame.items.length+'/'+FLOW_WINDOW);
             }
           },
           error:(err:any)=>{

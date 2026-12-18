@@ -3,7 +3,7 @@ import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { RouterService } from '@app/core/services/router.service';
 import { Jump } from './attention.model';
 
-const destinations={ control:'/device/vcontrol', instruction:'/device/instruction', rmstask:'/device/vtask', alarm:'/device/alarms', flow:'/device/kernel-flow', map:'/device/monitor', queue:'/device/monitor' };
+const destinations={ control:'/device/vcontrol', instruction:'/device/instruction', rmstask:'/device/vtask', alarm:'/device/alarms', flow:'/device/vtask', map:'/device/monitor', queue:'/device/monitor' };
 
 // 只移交一次定位意图，不保存响应、不写 URL、路由历史、持久化或控制命令。
 @Injectable({providedIn:'root'})

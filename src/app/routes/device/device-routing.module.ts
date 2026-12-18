@@ -1,18 +1,15 @@
 import { NgModule } from '@angular/core';
 import { Routes, RouterModule } from '@angular/router';
-import { KernelFlowComponent } from './kernel-flow/kernel-flow.component';
 import { AlarmsComponent } from './alarms/alarms.component';
 import { MonitorComponent } from './monitor/monitor.component';
-import { InstructionComponent } from './instruction/instruction.component';
-import { VehicleTaskComponent } from './vehicle/task/task.component';
-import { VehicleInstructionComponent } from './vehicle/instruction/instruction.component';
-import { VehicleControlComponent } from './vehicle/control/control.component';
+import { BusinessOrdersPage } from './task-center/pages/business-orders.page';
+import { EquipmentTasksPage } from './task-center/pages/equipment-tasks.page';
+import { ShuttleDispatchPage } from './task-center/pages/shuttle-dispatch.page';
+import { DevicerouteComponent } from './vehicle/deviceroute/deviceroute.component';
 import { VehiclesComponent } from './vehicle/vehicles/vehicles.component';
-import { DevicerouteComponent } from './vehicle/deviceroute/deviceroute.component'; 
-
 
 const routes: Routes = [
-  { path: 'kernel-flow', component: KernelFlowComponent },
+  { path: 'kernel-flow', redirectTo: 'vtask', pathMatch: 'full' },
   { path: 'alarms', component: AlarmsComponent },
   {
     path: 'monitor',
@@ -20,19 +17,20 @@ const routes: Routes = [
   },
   {
     path: 'instruction',
-    component: InstructionComponent
+    component: EquipmentTasksPage
   },
   {
     path: 'vtask',
-    component: VehicleTaskComponent
+    component: ShuttleDispatchPage
   },
   {
     path: 'vinstruction',
-    component: VehicleInstructionComponent
+    redirectTo: 'vtask',
+    pathMatch: 'full'
   },
   {
     path: 'vcontrol',
-    component: VehicleControlComponent
+    component: BusinessOrdersPage
   },
   {
     path: 'vvehicles',

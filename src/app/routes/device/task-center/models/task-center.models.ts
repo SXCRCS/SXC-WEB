@@ -1,0 +1,186 @@
+import type { Flow, FlowStep } from './flow.model';
+
+export type ShuttleTaskScope = 'active' | 'history';
+/** 调度台左栏视图：按任务列表看 / 按车队卡片看 */
+export type ShuttleViewMode = 'task' | 'fleet';
+/** 任务类别胶囊：异常受阻 / 搬运 / 充电 / 人工移车 */
+export type ShuttleKindFilter = 'all' | 'alert' | 'transport' | 'charge' | 'manual';
+/** 右侧详情子页签 */
+export type ShuttleDetailTab = 'route' | 'chain' | 'audit';
+export type TaskSeverity = 'active' | 'blocked' | 'error' | 'done' | 'idle';
+export type PillTone = 'gray' | 'orange' | 'purple' | 'cyan' | 'blue' | 'green' | 'red';
+
+export type ManualActionType =
+  | 'Move'
+  | 'PickUp'
+  | 'DropOff'
+  | 'CancelJob'
+  | 'CancelRoute'
+  | 'Reset'
+  | 'SelfRecover'
+  | 'PauseDispatch'
+  | 'ResumeDispatch'
+  | 'Disable'
+  | 'Enable'
+  | 'QuarantineCell'
+  | 'ReleaseCell'
+  | 'RegisterPosition'
+  | 'RegisterAllPositions';
+
+export interface ManualCommandRequest {
+  action: ManualActionType;
+  vehicle?: number;
+  cell?: string;
+  jobId?: string;
+  backMm?: number;
+  immediate?: boolean;
+  reason?: string;
+}
+
+export interface CommandReceipt {
+  outcome: 'ok' | 'refused' | 'unconfirmed';
+  silent?: boolean;
+  message: string;
+  operationId?: string | null;
+  code?: string;
+}
+
+export interface ShuttleTaskBlocker {
+  rmsId?: number;
+  blockerIds: number[];
+  kind: string;
+  reason: string;
+  cellCode: string | null;
+}
+
+export interface ShuttleTaskView {
+  id: string;
+  flowId: string;
+  jobId: string | null;
+  controlId: string | null;
+  barcode: string | null;
+  kind: string;
+  kindLabel: string;
+  status: string;
+  statusLabel: string;
+  tone: PillTone;
+  severity: TaskSeverity;
+  isManual: boolean;
+  scope: 'Live' | 'History';
+  assignedVehicle: number | null;
+  tier: number | null;
+  sourceCell: string | null;
+  destCell: string | null;
+  currentCell: string | null;
+  confirmedStep: number | null;
+  grantedStep: number | null;
+  lastStep: number | null;
+  startedAt: string | null;
+  updatedAt: string | null;
+  errorText: string | null;
+  blocker: ShuttleTaskBlocker | null;
+  etaText: string | null;
+  steps: FlowStep[];
+  events: { atUtc: string; type: string; message: string }[];
+  recovery: { allowed: boolean; action: string | null; reason: string; revision: string | null };
+  canRecoverFlow: boolean;
+  canCancelJob: boolean;
+  canCancelRoute: boolean;
+  cancelBlockedReason: string;
+  rawFlow: Flow | null;
+}
+
+/** 四向车物理动作帧（GET /api/kernel/device-tasks 的一行）。 */
+export interface KernelDeviceTaskItem {
+  taskId: string;
+  /** 帧类型 */
+  kind: string;
+  state: string;
+  active: boolean;
+  seq: number;
+  fromCell: string | null;
+  toCell: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+/** 人工操作留痕（GET /api/kernel/user-ops 的一行），车号/格号/作业号由 targetType+targetId 解析。 */
+export interface KernelUserOpItem {
+  id: string;
+  action: string;
+  actionLabel: string;
+  vehicleId: number | null;
+  cell: string | null;
+  jobId: string | null;
+  operatorId: string | null;
+  reason: string | null;
+  /** authorizationState === 'Done'；否则（Rejected）按失败展示 */
+  done: boolean;
+  createdAt: string;
+}
+
+/** 内核车辆快照（GET /api/kernel/vehicles 的一行）。 */
+/** 站点运行态（GET /api/kernel/site-runtime），用于顶栏内核状态胶囊与暂停派车。 */
+export interface KernelSiteRuntime {
+  siteId: string;
+  runState: string;
+  paused: boolean;
+}
+
+export interface KernelVehicleSummary {
+  rmsId: number;
+  state: string;
+  tier: number | null;
+  currentCell: string | null;
+  online: boolean;
+  /** 车辆当前执行的作业与路线，用于判断作业行能否撤回路线 */
+  jobId: string | null;
+  routeId: string | null;
+  confirmedStep: number | null;
+  grantedStep: number | null;
+}
+
+export interface BusinessOrderItem {
+  controlId: string;
+  barcode: string;
+  type: string;
+  typeLabel: string;
+  typeTone: PillTone;
+  status: string;
+  statusLabel: string;
+  statusTone: PillTone;
+  startCode: string;
+  endCode: string;
+  beginTime: string | null;
+  endTime: string | null;
+  materialName: string | null;
+  goodsBarcode: string | null;
+  controlBatch: string | null;
+  remark: string | null;
+  errorText: string | null;
+  flow: Flow | null;
+}
+
+export interface EquipmentTaskItem {
+  id: number;
+  task: string;
+  number: string | null;
+  type: string;
+  typeLabel: string;
+  isLanewayVirtual: boolean;
+  state: string;
+  stateLabel: string;
+  stateTone: PillTone;
+  stateRunning: boolean;
+  originalDevice: string;
+  destinationDevice: string;
+  originalCoordinate: string;
+  destinationCoordinate: string;
+  currentLocation: string;
+  barcode: string;
+  generatedTime: string | null;
+  startedTime: string | null;
+  completedTime: string | null;
+  priority: number | null;
+  errorText: string | null;
+}

@@ -33,7 +33,6 @@ export async function executeManualLift(
   i18n: I18nService,
   vehicleId: number | string,
   action: ManualLiftAction,
-  operatorId: string,
   reason: string
 ): Promise<ManualLiftResult> {
   const vehicle = Number(vehicleId);
@@ -44,7 +43,6 @@ export async function executeManualLift(
     const result = await http.post('kernel/manual', {
       action,
       vehicle,
-      operatorId,
       reason
     }) as { done?: boolean; message?: string };
     if (result?.done === false) {

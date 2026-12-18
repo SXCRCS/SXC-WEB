@@ -200,7 +200,8 @@
       "settings": "Settings",
       "menu": {
         "monitor": "Monitoring",
-        "device": "Devices",
+        "tasks": "Task Center",
+        "device": "Devices & Troubleshooting",
         "system": "System"
       },
       "password": {
@@ -270,7 +271,39 @@
         "completed": "Completed",
         "receipt": "Status 999"
       },
-      "kernelFlow": { "title": "Task Tracking" },
+      "kernelFlow": {
+        "title": "Task Tracking",
+        "traceLoadFailed": "Failed to load process traces; flows are hidden for this page: ",
+        "pollFailed": "Refresh failed for the following data; showing the last successful result: ",
+        "targetMissed": "{id} was not found in the current tasks; it may have finished or not been dispatched yet.",
+        "deviceTasksLoadFailed": "Failed to load device frames; showing the last result: ",
+        "sources": {
+          "flows": "Task flows",
+          "jobs": "Kernel jobs",
+          "vehicles": "Vehicle states"
+        },
+        "deviceTasks": {
+          "kind": "Frame type",
+          "state": "State",
+          "path": "From → To",
+          "seq": "Seq",
+          "createdAt": "Created",
+          "finishedAt": "Finished"
+        },
+        "userOp": {
+          "done": "Succeeded",
+          "rejected": "Rejected"
+        },
+        "vehicleStates": {
+          "Unregistered": "Unregistered",
+          "Offline": "Offline",
+          "Locating": "Locating",
+          "Idle": "Idle",
+          "Working": "Working",
+          "Fault": "Fault",
+          "Maintenance": "Maintenance"
+        }
+      },
       "legacyDiagnostics": "Legacy diagnostics",
       "alarms": {
         "title": "Alarm records",
@@ -1090,7 +1123,7 @@
         "forbiddenvehicleEnable": "Forbiddenvehicle"
       },
       "instruction": {
-        "title": "Instruction",
+        "title": "Fixed Equipment Tasks",
         "task": "Task No.",
         "index": "Execution Order",
         "number": "Instruction No.",
@@ -1131,7 +1164,7 @@
       },
       "vehicle": {
         "task": {
-          "title": "WCSTask",
+          "title": "Shuttle Dispatch",
           "task": "WCSNo",
           "number": "number",
           "device": "device",
@@ -1281,7 +1314,7 @@
           }
         },
         "control": {
-          "title": "WMSTASK",
+          "title": "Business Orders",
           "controlID": "controlID",
           "barcode": "barcode",
           "types": {

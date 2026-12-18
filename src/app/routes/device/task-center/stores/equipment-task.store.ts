@@ -1,0 +1,287 @@
+import { DestroyRef, Injectable, NgZone, computed, inject, signal } from '@angular/core';
+import { DialogService } from '@app/core/services/dialog.service';
+import { I18nService } from '@app/core/services/i18n.service';
+import { RouterService } from '@app/core/services/router.service';
+import { ToastService } from '@app/core/services/toast.service';
+import { AttentionLink } from '../../attention/attention-link';
+import { InstructionConfig } from '../../device-core/instruction.config';
+import { CreateEquipmentTaskPayload, EquipmentTaskApi } from '../api/equipment-task.api';
+import { normalizeEquipmentTasks } from '../api/normalizers';
+import { formatClockTime, formatDuration } from '../models/duration.util';
+import type { EquipmentTaskItem } from '../models/task-center.models';
+
+@Injectable()
+export class EquipmentTaskStore {
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly api = inject(EquipmentTaskApi);
+  private readonly i18n = inject(I18nService);
+  private readonly toast = inject(ToastService);
+  private readonly dialog = inject(DialogService);
+  private readonly routerService = inject(RouterService);
+  private readonly attentionLink = inject(AttentionLink);
+  private readonly zone = inject(NgZone);
+  private readonly config = new InstructionConfig();
+
+  private alive = true;
+  private reqSeq = 0;
+  private pollTimer: ReturnType<typeof setTimeout> | null = null;
+  private tickTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly readyAmSince = new Map<number, number>();
+
+  readonly pageIndex = signal(1);
+  readonly pageSize = signal(30);
+  readonly total = signal(0);
+  readonly stateFilter = signal('');
+  readonly keyword = signal('');
+  readonly hideVirtual = signal(true);
+
+  readonly allItems = signal<EquipmentTaskItem[]>([]);
+  readonly devices = signal<string[]>([]);
+  readonly nowMs = signal(Date.now());
+  readonly loading = signal(true);
+  readonly refreshing = signal(false);
+  readonly loadError = signal('');
+  readonly lastSyncedAt = signal('--');
+  readonly busyIds = signal<ReadonlySet<number>>(new Set());
+
+  readonly hiddenVirtualCount = computed(() =>
+    this.allItems().filter(item => item.isLanewayVirtual).length
+  );
+
+  readonly visibleItems = computed(() => {
+    const items = this.allItems();
+    const filteredVirtual = this.hideVirtual() ? items.filter(i => !i.isLanewayVirtual) : items;
+    const kw = this.keyword().trim().toLowerCase();
+    if (!kw) return filteredVirtual;
+    return filteredVirtual.filter(i =>
+      [i.task, i.number || '', i.originalDevice, i.destinationDevice, i.barcode, i.originalCoordinate, i.destinationCoordinate]
+        .some(v => v.toLowerCase().includes(kw))
+    );
+  });
+
+  readonly kpis = computed(() => {
+    const list = this.visibleItems();
+    return {
+      total: this.total(),
+      runningCount: list.filter(i => i.state === 'Running' || i.state === 'Sent').length,
+      readyAmCount: list.filter(i => i.state === 'ReadyAm').length,
+      errorCount: list.filter(i => i.state === 'Error').length,
+      virtualHiddenCount: this.hiddenVirtualCount()
+    };
+  });
+
+  constructor() {
+    this.attentionLink.bind(['instruction'], this.destroyRef, target => {
+      this.keyword.set(target.id);
+      this.pageIndex.set(1);
+      void this.refresh(false);
+    });
+
+    const onVis = () => {
+      if (!document.hidden && this.alive) void this.refresh(false);
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVis);
+    }
+
+    this.destroyRef.onDestroy(() => {
+      this.alive = false;
+      this.reqSeq++;
+      if (this.pollTimer) clearTimeout(this.pollTimer);
+      if (this.tickTimer) clearInterval(this.tickTimer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVis);
+      }
+    });
+
+    void this.loadDevices();
+    void this.refresh(true);
+  }
+
+  readyAmWaitText(row: EquipmentTaskItem): string {
+    if (row.state !== 'ReadyAm') return '';
+    const since = this.readyAmSince.get(row.id);
+    if (!since) return '';
+    return formatDuration(Math.max(0, Math.floor((this.nowMs() - since) / 1000)));
+  }
+
+  setFilters(patch: { state?: string; keyword?: string; hideVirtual?: boolean; pageIndex?: number; pageSize?: number }): void {
+    if (patch.state !== undefined) this.stateFilter.set(patch.state);
+    if (patch.keyword !== undefined) this.keyword.set(patch.keyword);
+    if (patch.hideVirtual !== undefined) this.hideVirtual.set(patch.hideVirtual);
+    if (patch.pageIndex !== undefined) this.pageIndex.set(patch.pageIndex);
+    else if (patch.state !== undefined || patch.keyword !== undefined) this.pageIndex.set(1);
+    if (patch.pageSize !== undefined) this.pageSize.set(patch.pageSize);
+    void this.refresh(false);
+  }
+
+  async refresh(initial = false): Promise<void> {
+    if (!this.alive) return;
+    if (this.pollTimer) {
+      clearTimeout(this.pollTimer);
+      this.pollTimer = null;
+    }
+    const seq = ++this.reqSeq;
+    if (initial) this.loading.set(true);
+    else this.refreshing.set(true);
+
+    const kw = this.keyword().trim();
+    const isTaskNum = /^\d+$/.test(kw);
+
+    try {
+      const raw = await this.api.list({
+        offset: (this.pageIndex() - 1) * this.pageSize(),
+        limit: this.pageSize(),
+        state: this.stateFilter() || undefined,
+        task: isTaskNum ? kw : undefined,
+        barcode: kw && !isTaskNum ? kw : undefined
+      });
+      if (!this.alive || seq !== this.reqSeq) return;
+
+      const normalized = normalizeEquipmentTasks(raw, this.config.i18n, key => this.i18n.translate(key));
+      const activeReadyAm = new Set<number>();
+      for (const item of normalized.items) {
+        if (item.state === 'ReadyAm') {
+          activeReadyAm.add(item.id);
+          if (!this.readyAmSince.has(item.id)) {
+            this.readyAmSince.set(item.id, Date.now());
+          }
+        }
+      }
+      for (const id of [...this.readyAmSince.keys()]) {
+        if (!activeReadyAm.has(id)) this.readyAmSince.delete(id);
+      }
+      this.syncReadyAmTicker();
+
+      this.total.set(normalized.total);
+      this.allItems.set(normalized.items);
+      this.loadError.set('');
+      this.lastSyncedAt.set(formatClockTime(new Date().toISOString()));
+    } catch {
+      if (this.alive && seq === this.reqSeq) {
+        this.loadError.set('读取设备指令列表失败，请稍后重试');
+      }
+    } finally {
+      if (this.alive && seq === this.reqSeq) {
+        this.loading.set(false);
+        this.refreshing.set(false);
+        this.scheduleNext();
+      }
+    }
+  }
+
+  async create(payload: CreateEquipmentTaskPayload): Promise<boolean> {
+    try {
+      const res = await this.api.create(payload);
+      if (res !== undefined) {
+        this.toast.show('设备指令已下发');
+        this.pageIndex.set(1);
+        await this.refresh(false);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  async resend(row: EquipmentTaskItem): Promise<void> {
+    if (this.busyIds().has(row.id)) return;
+    this.setBusy(row.id, true);
+    try {
+      const res = await this.api.resend(row.id);
+      if (res !== undefined) {
+        this.toast.show('重发成功');
+        await this.refresh(false);
+      }
+    } finally {
+      this.setBusy(row.id, false);
+    }
+  }
+
+  async finishOrCancel(row: EquipmentTaskItem, forward: boolean): Promise<void> {
+    if (this.busyIds().has(row.id)) return;
+    this.setBusy(row.id, true);
+    try {
+      if (row.task) {
+        const res = (await this.api.listByTask(row.task)) as any;
+        const rows = Array.isArray(res?.items) ? res.items : [];
+        if (rows.length > 1) {
+          const progress = (100 * rows.filter((item: any) => item.number).length) / rows.length;
+          if (forward && progress < 50) {
+            const ok = await this.dialog.confirm(
+              `关联控制单进度仅 ${Math.round(progress)}%，确定直接强制推进完成整单吗？`
+            );
+            if (!ok) return;
+          } else if (!forward && progress > 50) {
+            const ok = await this.dialog.confirm(
+              `关联控制单进度已达 ${Math.round(progress)}%，确定取消并删除后续指令吗？`
+            );
+            if (!ok) return;
+          }
+        }
+      }
+      const res = await this.api.finishOrCancel(row.id, forward);
+      if (res !== undefined) {
+        this.toast.show(forward ? '已强制推进完成' : '已取消设备段指令');
+        await this.refresh(false);
+      }
+    } finally {
+      this.setBusy(row.id, false);
+    }
+  }
+
+  jumpToBusinessOrder(controlId: string): void {
+    if (!controlId) return;
+    if (this.attentionLink.allowed('control')) {
+      void this.attentionLink.go({ kind: 'control', id: controlId });
+      return;
+    }
+    void this.routerService.navigate('/device/vcontrol');
+  }
+
+  private async loadDevices(): Promise<void> {
+    try {
+      const list = await this.api.listDevices();
+      if (this.alive) this.devices.set(list);
+    } catch {
+      // Optional autocomplete device list.
+    }
+  }
+
+  private setBusy(id: number, busy: boolean): void {
+    this.busyIds.update(set => {
+      const next = new Set(set);
+      if (busy) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  /** ReadyAm 等待计时只在确实存在 ReadyAm 行时每秒走一次，且放在 zone 外只更新 signal。 */
+  private syncReadyAmTicker(): void {
+    if (this.readyAmSince.size && !this.tickTimer) {
+      this.nowMs.set(Date.now());
+      this.tickTimer = this.zone.runOutsideAngular(() => setInterval(() => {
+        if (!(typeof document !== 'undefined' && document.hidden)) this.nowMs.set(Date.now());
+      }, 1000));
+    } else if (!this.readyAmSince.size && this.tickTimer) {
+      clearInterval(this.tickTimer);
+      this.tickTimer = null;
+    }
+  }
+
+  private scheduleNext(): void {
+    if (!this.alive || this.pollTimer) return;
+    // 轮询定时器放在 zone 外：回调里只更新 signal，不触发整页变更检测。
+    this.pollTimer = this.zone.runOutsideAngular(() => setTimeout(() => {
+      this.pollTimer = null;
+      if (!this.alive) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        this.scheduleNext();
+        return;
+      }
+      void this.refresh(false);
+    }, 5000));
+  }
+}

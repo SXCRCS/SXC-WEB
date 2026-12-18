@@ -70,11 +70,14 @@ function scenario() {
     }
   };
   const modules = {
+    '@angular/common': { PercentPipe: function () {} },
     '@angular/core': angular,
+    '@ngx-translate/core': { TranslatePipe: function () {} },
     '@app/core/services/http.service': {},
     './floor-map': floorMap,
     './floor-traffic': floorTraffic,
-    './floor-viewport': floorViewport
+    './floor-viewport': floorViewport,
+    './map-key.component': { MapKeyComponent: function () {} }
   };
   const componentModule = {};
   loadFloor(componentModule, id => {

@@ -1,8 +1,11 @@
+import { PercentPipe } from '@angular/common';
 import { AfterViewInit, ChangeDetectionStrategy, ElementRef, NgZone, ViewChild, ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { HttpService } from '@app/core/services/http.service';
 import { FloorCell, FloorConveyorFrame, FloorEquipment, FloorMap, FloorRailCar, FloorVehicle, KernelRouteData, PickTarget, carFont, kernelRoute, pitch } from './floor-map';
 import { BlockArrow, FloorBlock, FloorTraffic, VehicleRoute, blockArrows, trafficBlocks, trafficRoutes } from './floor-traffic';
 import { FloorWindow, PlanDetail, PlanPoint, PlanSize, clamp, planDetail, planProjection } from './floor-viewport';
+import { MapKeyComponent } from './map-key.component';
 
 export interface ConveyorArrowSpec {
   railSpan: number;
@@ -13,7 +16,8 @@ export interface ConveyorArrowSpec {
 
 @Component({
   selector: 'app-monitor-floor',
-  standalone: false,
+  standalone: true,
+  imports: [PercentPipe, TranslatePipe, MapKeyComponent],
   templateUrl: './floor.component.html',
   styleUrls: ['./floor.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -25,6 +29,9 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() selected: string;
   @Input() pickMode: boolean;
   @Input() pickType: PickTarget['kind'] = 'conveyor';
+  @Input() mode: 'full' | 'embedded' = 'full';
+  @Input() paused = false;
+  @Input() highlightCells: { start?: string | null; end?: string | null } | null = null;
   moveSlots: FloorCell[] = [];
   readonly slotPitch = pitch;
   @Input() start: string;
@@ -87,6 +94,16 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
       this.coveredCells = [...covered];
     }
     if (changes.map || changes.pickMode || changes.pickType) this.refreshMoveSlots();
+    if (changes.paused) {
+      if (this.paused) {
+        clearTimeout(this.timer);
+        this.request++;
+        return;
+      }
+      this.key = '';
+      this.updateRoute(true);
+      return;
+    }
     this.updateRoute(!!changes.map);
   }
 
@@ -114,8 +131,14 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   private updateRoute(mapChanged = false): void {
+    if (this.paused) {
+      clearTimeout(this.timer);
+      this.request++;
+      return;
+    }
     const car = this.active;
-    const layer = this.map.tier;
+    const layer = this.map?.tier;
+    if (!layer) return;
     const key = this.routeMode === 'all' ? layer + '/all' :
       this.routeMode === 'single' && car && !['disabled', 'offline'].includes(car.state) ? layer + '/' + car.id : '';
     if (this.key !== key) {
@@ -150,7 +173,7 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   // 全层一次取齐，不跟随选中车重新请求。串行刷新，切换模式、换层和销毁均使旧请求失效。
   private async loadRoute(layer: number, id: string | null, request: number): Promise<void> {
-    if (request !== this.request) return;
+    if (this.paused || request !== this.request) return;
     if (!document.hidden) {
       try {
         if (id === null) {
@@ -176,6 +199,7 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
       }
       this.change.markForCheck();
     }
+    if (this.paused || request !== this.request) return;
     const failed = this.routeState === 'unavailable' || this.routeState === 'trafficMissing';
     this.timer = setTimeout(() => this.loadRoute(layer, id, request), failed ? 15000 : 3000);
   }
@@ -247,8 +271,10 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   private anchor(clientX: number, clientY: number): PlanPoint {
     const rect = this.surface.nativeElement.getBoundingClientRect();
-    // 与 SVG 原始 inset（top 46px / left 12px）对齐，缩放严格以指针为锚点。
-    return { x: clientX - rect.left - 12 - this.size.width / 2, y: clientY - rect.top - 46 - this.size.height / 2 };
+    // 与 SVG 原始 inset 对齐，缩放严格以指针为锚点。
+    const leftInset = this.mode === 'embedded' ? 8 : 12;
+    const topInset = this.mode === 'embedded' ? 8 : 46;
+    return { x: clientX - rect.left - leftInset - this.size.width / 2, y: clientY - rect.top - topInset - this.size.height / 2 };
   }
 
   scale(factor: number, anchor = { x: 0, y: 0 }, shiftX = 0, shiftY = 0): void {

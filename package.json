@@ -4,7 +4,8 @@
   "scripts": {
     "ng": "ng",
     "start": "SET NODE_OPTIONS=--max-old-space-size=4096 && ng serve --open",
-    "build": "SET NODE_OPTIONS=--max-old-space-size=4096 && ng build"
+    "build": "SET NODE_OPTIONS=--max-old-space-size=4096 && ng build",
+    "check:arch": "node scripts/check-task-arch.mjs"
   },
   "private": true,
   "dependencies": {

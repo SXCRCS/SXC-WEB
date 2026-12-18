@@ -1,6 +1,6 @@
 <div #surface class="surface" tabindex="0" role="group"
      [attr.aria-label]="'routes.device.monitor.floor.plan' | translate" aria-keyshortcuts="+ - 0 ArrowLeft ArrowRight ArrowUp ArrowDown"
-     (keydown)="keyboard($event)" [class.picking]="pickMode" [class.simple]="!rich" (wheel)="wheel($event)"
+     (keydown)="keyboard($event)" [class.picking]="pickMode" [class.simple]="!rich" [class.embedded]="mode === 'embedded'" (wheel)="wheel($event)"
      (pointerdown)="down($event)" (pointerup)="up($event)"
      (pointercancel)="up($event)" (lostpointercapture)="up($event)" (pointerleave)="up($event)">
   <svg #plan class="plan" [attr.viewBox]="projection.viewBox" [attr.data-lod]="detail"
@@ -850,6 +850,24 @@
         }
       }
     </g>
+    @if (highlightCells?.start || highlightCells?.end) {
+      <g class="task-markers pass" pointer-events="none" aria-hidden="true">
+        @if (highlightCells?.start && map.cells.get(highlightCells.start); as startCell) {
+          <g [attr.transform]="'translate('+startCell.x+' '+startCell.y+')'">
+            <rect class="task-pin start" x="1.5" y="1.5" width="37" height="37" rx="5"/>
+            <rect x="2" y="2" width="13" height="13" rx="3" fill="var(--app-success, #52c41a)"/>
+            <text x="8.5" y="9" fill="#fff" font-size="8.5" font-weight="700">起</text>
+          </g>
+        }
+        @if (highlightCells?.end && map.cells.get(highlightCells.end); as endCell) {
+          <g [attr.transform]="'translate('+endCell.x+' '+endCell.y+')'">
+            <rect class="task-pin end" x="1.5" y="1.5" width="37" height="37" rx="5"/>
+            <rect x="25" y="2" width="13" height="13" rx="3" fill="var(--app-primary, #1677ff)"/>
+            <text x="31.5" y="9" fill="#fff" font-size="8.5" font-weight="700">终</text>
+          </g>
+        }
+      </g>
+    }
   </svg>
 </div>
 @if (routeMode === 'all' && (routes.length || blocks.length)) {
@@ -873,17 +891,18 @@
     }
   </div>
 }
+@if (mode !== 'embedded') {
 <div class="floor-bar">
   <div class="dock-island dock-legend">
-    <app-monitor-map-key />
-    <span class="cell-cargo-key">
-      <svg class="cell-cargo" viewBox="-1.5 -1.5 15 15" width="14" height="14" aria-hidden="true">
-        <rect class="cargo-badge-halo" x="-1.2" y="-1.2" width="14.4" height="14.4" rx="3.4"/>
-        <rect class="cargo-badge-box" x="0" y="0" width="12" height="12" rx="2.6"/>
-        <path class="cargo-badge-tape" d="M1 4.4H11M4.8 1V3.4H7.2V1M4 8.2H8"/>
-      </svg>{{ 'routes.device.monitor.floor.cellCargo' | translate }}
-    </span>
-  </div>
+      <app-monitor-map-key />
+      <span class="cell-cargo-key">
+        <svg class="cell-cargo" viewBox="-1.5 -1.5 15 15" width="14" height="14" aria-hidden="true">
+          <rect class="cargo-badge-halo" x="-1.2" y="-1.2" width="14.4" height="14.4" rx="3.4"/>
+          <rect class="cargo-badge-box" x="0" y="0" width="12" height="12" rx="2.6"/>
+          <path class="cargo-badge-tape" d="M1 4.4H11M4.8 1V3.4H7.2V1M4 8.2H8"/>
+        </svg>{{ 'routes.device.monitor.floor.cellCargo' | translate }}
+      </span>
+    </div>
   <div class="dock-island dock-controls">
     <div class="route-switch" role="group" [attr.aria-label]="'routes.device.monitor.floor.routes' | translate">
       <button type="button" [attr.aria-pressed]="routeMode === 'single'" (click)="toggleRoute('single')">
@@ -923,3 +942,4 @@
     </div>
   </div>
 </div>
+}

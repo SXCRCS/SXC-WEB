@@ -1,4 +1,4 @@
-import { activeNode, originLabels, Flow, FlowSnapshot, kindLabel, Source, statusLabel, verifiedManual } from '../kernel-flow/flow.model';
+import { activeNode, originLabels, Flow, FlowSnapshot, kindLabel, Source, statusLabel, verifiedManual } from '../task-center/models/flow.model';
 
 export const policy = { sampleMs:5000, gapMs:12500, staleMs:15000, minSamples:3, minObservationMs:10000 } as const;
 export type Channel = 'business' | 'legacy' | 'current';
@@ -14,7 +14,7 @@ export interface Fleet { points:FleetPoint[]; connected:boolean; picking:boolean
 export interface AlarmBatch { source:'current'; truncated:boolean; items:{id:string | number; device:string; type?:string; code?:string|number}[]; }
 export interface Evidence {
   key:string; level:Level; label:string; title:string; detail:string; vehicle:string; cell:string; floor:number;
-  channel:Channel|'fleet'; link?:Extract<Jump,{kind:'flow'|'alarm'}>; blockers:string[]; blockedAt:string; observed?:number;
+  channel:Channel|'fleet'; link?:Extract<Jump,{kind:'flow'|'alarm'|'control'}>; blockers:string[]; blockedAt:string; observed?:number;
   cluster?:string; find:string;
 }
 const positive = (n: unknown) => typeof n === 'number' && Number.isSafeInteger(n) && n>0;
@@ -71,6 +71,12 @@ export class Observations {
   }
 }
 
+// 业务留痕的 flowId 是 CTRL:<控制单号>，调度台按 jobId 匹配；尚未拆出内核作业时跳管理单页。
+function flowLink(f:Flow, source:Source):Extract<Jump,{kind:'flow'|'control'}> {
+  if(source!=='business')return {kind:'flow',source,id:f.flowId};
+  return f.jobId ? {kind:'flow',source,id:f.jobId} : {kind:'control',id:String(f.controlId)};
+}
+
 export function flowRows(s:FlowSnapshot, times:Map<string,number>, fleet:Map<string,FleetPoint>):Evidence[] {
   const rows:Evidence[]=[];
   for(const f of s.items) {
@@ -104,7 +110,7 @@ export function flowRows(s:FlowSnapshot, times:Map<string,number>, fleet:Map<str
       f.status==='Blocked'?'内核已挂起，未确认阻挡车':
       auto && f.linkState!=='Verified'?originLabels[f.linkState]+' · '+statusLabel(f):step?.reason || statusLabel(f);
     rows.push({key:source+':'+f.flowId,channel:auto?'business':'legacy',level,label,title,detail,vehicle,cell,
-      floor:tier(cell),blockedAt,blockers,observed,cluster:group,link:{kind:'flow',source,id:f.flowId},
+      floor:tier(cell),blockedAt,blockers,observed,cluster:group,link:flowLink(f,source),
       find:[label,title,f.flowId,f.jobId,f.requestId,f.routeId,f.source,f.destination,vehicle,cell,blockedAt,...blockers].join(' ').toLowerCase()});
   }
   return rows;

@@ -70,7 +70,9 @@ app-admin {
   .menu-group-title {
     padding: 14px 24px 6px;
     color: var(--app-sider-group);
-    font-size: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .4px;
     white-space: nowrap;
   }
 
@@ -191,6 +193,24 @@ app-admin {
 
     &::after {
       border-right-color: var(--app-primary);
+    }
+  }
+
+  // 对齐原型：展开态菜单项为圆角块，选中态整块着色；折叠迷你条保持默认宽度
+  &:not(.ant-menu-inline-collapsed) {
+    .ant-menu-item,
+    .ant-menu-submenu-title {
+      width: calc(100% - 16px);
+      margin-inline: 8px;
+      border-radius: 8px;
+    }
+
+    .ant-menu-item-selected {
+      font-weight: 600;
+
+      &::after {
+        display: none;
+      }
     }
   }
 

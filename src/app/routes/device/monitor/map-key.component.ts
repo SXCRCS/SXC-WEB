@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
 /** 地图图元图例：单层平面图与透视图共用，颜色取 --map-* */
 @Component({
   selector: 'app-monitor-map-key',
-  standalone: false,
+  standalone: true,
+  imports: [TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @for (item of items; track item.name) {

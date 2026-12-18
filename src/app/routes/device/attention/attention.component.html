@@ -65,7 +65,7 @@
        <div class="links">
         @if(r.link){
           <button type="button" class="record" [disabled]="loading()||stale()" (click)="openRecord(r.link)">
-            {{r.link.kind==='alarm'?'看报警':'看流程'}} <span aria-hidden="true">↗</span>
+            {{r.link.kind==='alarm'?'看报警':r.link.kind==='control'?'看管理单':'看流程'}} <span aria-hidden="true">↗</span>
           </button>
         }
         @if(r.vehicle){

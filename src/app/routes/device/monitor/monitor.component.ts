@@ -2,7 +2,7 @@
 import { AttentionComponent } from '../attention/attention.component';
 import { AttentionLink } from '../attention/attention-link';
 import { Fleet, Jump } from '../attention/attention.model';
-import { Flow, estimate, kindLabel, statusLabel, tone, verifiedManual } from '../kernel-flow/flow.model';
+import { Flow, estimate, kindLabel, statusLabel, tone, verifiedManual } from '../task-center/models/flow.model';
 import { DestroyRef, inject, AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 // 导入网络请求工具
 import { HttpClient } from '@angular/common/http';
@@ -33,7 +33,7 @@ import { VehicleControllerComponent } from './vehicle-controller/vehicle-control
 import { MoveVehicleComponent } from './move-vehicle.component';
 import { executeManualLift, ManualLiftAction } from './manual-lift';
 import { formatRegisterAllSummary } from './register-all-summary';
-import { InstructionConfig } from '../instruction/instruction.config';
+import { InstructionConfig } from '../device-core/instruction.config';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -1576,7 +1576,6 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
         this._i18nService,
         vehicleId,
         action,
-        'ui:monitor',
         reason
       );
       if (res.ok) {
@@ -1604,7 +1603,6 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     try {
       const res: any = await this._httpService.post('kernel/manual', {
         action: 'RegisterAllPositions',
-        operatorId: 'ui:monitor',
         reason: '监控页一键登记所有车'
       });
       this.showRegisterAllResult(res, res?.done === true ? 'routes.device.monitor.registerAllDone' : 'routes.device.monitor.registerAllFailed');

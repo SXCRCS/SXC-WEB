@@ -56,7 +56,7 @@ export class MoveVehicleComponent {
     try {
       const result = await this.http.post('kernel/manual', {
         action: 'Move', vehicle: Number(this.vehicle), cell: this.data.cell,
-        operatorId: 'ui:floor', reason: '平面图指定车移车'
+        reason: '平面图指定车移车'
       }) as { done: boolean, message?: string };
       if (result?.done === false) {
         this.error = this.refusal(result);

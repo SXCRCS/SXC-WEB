@@ -1,0 +1,181 @@
+<div class="ws-shell">
+  <header class="ws-header">
+    <div class="header-l">
+      <h2 class="page-title">四向车调度</h2>
+      @if (store.siteRuntime(); as site) {
+        <span class="kernel-chip" [class.paused]="site.paused">
+          <i></i>Kernel: {{ site.runState || '--' }} · 场地 {{ site.siteId }}@if (site.paused) { · 已暂停派车 }
+        </span>
+      }
+    </div>
+    <div class="header-r">
+      @if (store.siteRuntime(); as site) {
+        <app-smart-action-btn
+          [label]="site.paused ? '▶ 恢复派车' : 'Ⅱ 暂停派车'"
+          [tone]="site.paused ? 'primary' : 'warn'"
+          size="sm"
+          [state]="store.isBusy('global:dispatch') ? 'loading' : store.isDone('global:dispatch') ? 'done' : 'idle'"
+          (clicked)="store.toggleDispatchPause()" />
+      }
+      <app-smart-action-btn label="+ 人工指令" tone="primary" size="sm" (clicked)="openManualDialog()" />
+    </div>
+  </header>
+
+  <section class="filter-strip">
+    <div class="f-left">
+      <div class="seg-pill" role="tablist">
+        <button type="button" [class.active]="store.viewMode() === 'task'" (click)="store.viewMode.set('task')">按任务看</button>
+        <button type="button" [class.active]="store.viewMode() === 'fleet'" (click)="store.viewMode.set('fleet')">按车队看</button>
+      </div>
+      @if (store.viewMode() === 'task') {
+        <div class="seg-pill" role="tablist">
+          <button type="button" [class.active]="store.scope() === 'active'" (click)="store.setScope('active')">进行中</button>
+          <button type="button" [class.active]="store.scope() === 'history'" (click)="store.setScope('history')">历史归档</button>
+        </div>
+        @for (chip of kindChips; track chip.key) {
+          <button type="button" class="chip-filter" [class.active]="store.kindFilter() === chip.key" (click)="store.kindFilter.set(chip.key)">
+            {{ chip.label }} <span class="chip-cnt">{{ store.kindCounts()[chip.key] }}</span>
+          </button>
+        }
+      } @else {
+        <span class="sub">按车号查看实时状态，点击车辆加载对应楼层图与当前作业</span>
+      }
+    </div>
+    <div class="f-right">
+      <input
+        class="input"
+        placeholder="搜单号 / 车号 / 托盘 / 货位…"
+        [ngModel]="store.keyword()"
+        (ngModelChange)="store.keyword.set($event)" />
+    </div>
+  </section>
+
+  @if (store.loadError()) {
+    <nz-alert nzType="error" [nzMessage]="store.loadError()" nzShowIcon />
+  } @else if (store.pollFailures().length) {
+    <nz-alert nzType="warning" [nzMessage]="pollFailedTpl" nzShowIcon />
+    <ng-template #pollFailedTpl>
+      {{ 'routes.device.kernelFlow.pollFailed' | translate }}
+      @for (src of store.pollFailures(); track src) {
+        <span class="poll-failed-src">{{ ('routes.device.kernelFlow.sources.' + src) | translate }}</span>
+      }
+    </ng-template>
+  }
+  @if (store.missedTargetId(); as missed) {
+    <nz-alert
+      nzType="warning"
+      nzCloseable
+      [nzMessage]="'routes.device.kernelFlow.targetMissed' | translate: { id: missed }"
+      nzShowIcon
+      (nzOnClose)="store.missedTargetId.set(null)" />
+  }
+
+  <div class="split-grid">
+    <section class="left-pane">
+      <div class="table-scroll">
+        @if (store.viewMode() === 'task') {
+          <table class="ws-card-table">
+            <thead>
+              <tr><th>状态</th><th>作业 / 楼层</th><th>路径 / 业务单</th><th>车号 / 位置</th><th>进度 / 耗时</th></tr>
+            </thead>
+            <tbody>
+              @for (row of store.filteredTasks(); track row.id) {
+                <tr [class]="'row-tone-' + row.tone" [class.selected]="store.selectedId() === row.id" (click)="store.selectTask(row)">
+                  <td>
+                    <span [class]="'app-status tone-' + row.tone">
+                      <span class="app-status-dot" [class.pulse]="row.severity === 'active'"></span>{{ row.statusLabel }}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="cell-main mono">{{ row.jobId || row.flowId }}</div>
+                    <div class="sub">{{ row.kindLabel }} · {{ row.tier != null ? row.tier + 'F' : '--' }}</div>
+                  </td>
+                  <td>
+                    <div class="mono route-text">{{ row.sourceCell || '--' }} → {{ row.destCell || '--' }}</div>
+                    <div class="sub">
+                      @if (row.controlId) {
+                        <button type="button" class="inline-link" (click)="$event.stopPropagation(); store.navigateToOrder(row.controlId!)">单 #{{ row.controlId }}</button>
+                        @if (row.barcode) { · {{ row.barcode }} }
+                      } @else {
+                        内核原生
+                      }
+                    </div>
+                  </td>
+                  <td>
+                    <div class="cell-main mono">{{ row.assignedVehicle != null ? row.assignedVehicle + ' 车' : '待派车' }}</div>
+                    <div class="sub mono">{{ row.currentCell || '--' }}</div>
+                  </td>
+                  <td>
+                    <div class="mini-prog">
+                      <div class="mini-track">
+                        <div class="mini-fill" [style.width.%]="progressPct(row)" [style.background]="toneColor(row.tone)"></div>
+                      </div>
+                      <span class="mono prog-num">{{ progressText(row) }}</span>
+                    </div>
+                    <div class="sub mono">{{ elapsedText(row) }}</div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr class="empty-row"><td colspan="5">{{ store.loading() ? '正在读取调度数据…' : '暂无匹配作业' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <div class="fleet-grid">
+            @for (v of store.filteredVehicles(); track v.rmsId) {
+              <button
+                type="button"
+                class="veh-card"
+                [class.selected]="store.selectedTask()?.assignedVehicle === v.rmsId"
+                [style.--v-accent]="toneColor(vehicleTone(v.state))"
+                (click)="store.selectVehicle(v)">
+                <div class="veh-top">
+                  <strong class="mono">{{ v.rmsId }} 车 · {{ v.tier != null ? v.tier + 'F' : '--' }}</strong>
+                  <span [class]="'app-status small tone-' + vehicleTone(v.state)">
+                    <span class="app-status-dot" [class.pulse]="v.state === 'Working'"></span>{{ ('routes.device.kernelFlow.vehicleStates.' + v.state) | translate }}
+                  </span>
+                </div>
+                <div class="sub mono">格位 {{ v.currentCell || '--' }}</div>
+                <div class="veh-note">{{ v.jobId ? '执行 ' + v.jobId : '空闲' }}</div>
+              </button>
+            } @empty {
+              <div class="empty-row">暂无车辆</div>
+            }
+          </div>
+        }
+      </div>
+    </section>
+
+    <aside class="right-pane">
+      <app-embedded-floor-preview
+        [expanded]="store.floorPreviewOpen()"
+        [paused]="store.pageHidden()"
+        [activeTier]="store.effectivePreviewTier()"
+        [floorMap]="store.previewFloorMap()"
+        [vehicles]="store.previewFloorVehicles()"
+        [loadedCells]="store.loadedCells()"
+        [selectedVehicleId]="store.selectedTask()?.assignedVehicle != null ? '' + store.selectedTask()!.assignedVehicle : null"
+        [highlightCells]="store.selectedTask() ? { start: store.selectedTask()!.sourceCell, end: store.selectedTask()!.destCell } : null"
+        [sameFloorHits]="store.sameFloorHits()"
+        [floorSwitchCount]="store.floorSwitchCount()"
+        (toggleExpand)="store.toggleFloorPreview()"
+        (openMonitor)="store.openInMonitor(store.selectedTask()?.assignedVehicle)"
+        (vehicleInspect)="onFloorVehicleInspect($event)" />
+
+      <app-task-inspector
+        [task]="store.selectedTask()"
+        [activeTab]="store.detailTab()"
+        [deviceTasks]="store.selectedDeviceTasks()"
+        [deviceTasksLoading]="store.deviceTasksLoading()"
+        [deviceTasksSupported]="store.deviceTasksSupported()"
+        [deviceTasksError]="store.deviceTasksError()"
+        [userOps]="store.selectedUserOps()"
+        [userOpsError]="store.userOpsError()"
+        [inFlightKeys]="store.inFlightKeys()"
+        [actionDoneKeys]="store.actionDoneKeys()"
+        (tabChange)="store.setDetailTab($event)"
+        (action)="handleInspectorAction($event)"
+        (jumpOrder)="store.navigateToOrder($event)" />
+    </aside>
+  </div>
+</div>

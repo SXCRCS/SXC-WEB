@@ -1,0 +1,44 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom, timeout } from 'rxjs';
+import { HttpService, webApis } from '@app/core/services/http.service';
+
+export interface BusinessOrderQuery {
+  offset?: number;
+  limit?: number;
+  sort?: string;
+  controlID?: string;
+  barcode?: string;
+  status?: string;
+  type?: string;
+  startCode?: string;
+  endCode?: string;
+}
+
+@Injectable({ providedIn: 'root' })
+export class BusinessOrderApi {
+  private readonly http = inject(HttpService);
+  private readonly httpClient = inject(HttpClient);
+
+  list(query: BusinessOrderQuery = {}): Promise<unknown> {
+    const params: Record<string, string> = {
+      sort: query.sort || '~beginTime',
+      offset: String(query.offset ?? 0),
+      limit: String(query.limit ?? 30)
+    };
+    if (query.controlID) params['controlID'] = query.controlID;
+    if (query.barcode) params['barcode'] = query.barcode;
+    if (query.status) params['status'] = query.status;
+    if (query.type) params['type'] = query.type;
+    if (query.startCode) params['startCode'] = query.startCode;
+    if (query.endCode) params['endCode'] = query.endCode;
+    // 列表轮询需要真正超时并取消请求：HttpService.get 不支持 timeout 选项，这里直接走 HttpClient。
+    return firstValueFrom(
+      this.httpClient.get<unknown>(`${webApis['default']}/api/control`, { params }).pipe(timeout(10_000))
+    );
+  }
+
+  create(device: string, barcode: string): Promise<unknown> {
+    return this.http.post('control', { device, barcode });
+  }
+}
