@@ -41,6 +41,20 @@ export function userOpLabel(action: string): string {
   return Object.hasOwn(USER_OP_LABELS, action) ? USER_OP_LABELS[action] : action || '人工操作';
 }
 
+export const JOB_KIND_LABELS: Record<string, string> = {
+  Transport: '搬运',
+  Relocation: '移位',
+  Charging: '充电',
+  Charge: '充电',
+  Move: '移车',
+  ManualMove: '人工移车',
+  Inbound: '入库',
+  Outbound: '出库',
+  Transfer: '越库',
+  ChangeLayer: '换层',
+  Reposition: '移车'
+};
+
 export const BUSINESS_TYPE_META: Record<string, { label: string; tone: PillTone }> = {
   '1': { label: '入库', tone: 'blue' },
   '2': { label: '出库', tone: 'orange' },

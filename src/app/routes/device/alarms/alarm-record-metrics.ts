@@ -1,6 +1,6 @@
 // 来自 AlarmRecordsController：内核是带时区的瞬时点；设备旧表是仓库墙钟。
 // 仅为墙钟做日历差运算借用 UTC，不把仓库时间换到浏览器本地时区。
-type AlarmSource = 'kernel' | 'current' | 'history';
+export type AlarmSource = 'kernel' | 'current' | 'history';
 type Label = (name: string) => string;
 type Moment = { display: string; seconds: number; fraction: number };
 const int32 = (n: number) => Number.isInteger(n) && n >= -2147483648 && n <= 2147483647;
@@ -36,7 +36,7 @@ function span(start: Moment, end: Moment, t: Label): string | undefined {
   return days ? days + ' ' + t('dayUnit') + ' ' + clock : clock;
 }
 
-export function alarmMetrics(source: AlarmSource, x: {at?: string; clearedAt?: string; layer?: number; cellIdx?: number}, t: Label) {
+export function alarmMetrics(source: AlarmSource, x: {at?: string; clearedAt?: string; layer?: number; cellIdx?: number; cellCode?: string; location?: string}, t: Label) {
   const kernel = source === 'kernel';
   const start = readTime(x.at, kernel);
   const end = source === 'current' ? undefined : readTime(x.clearedAt, kernel);
@@ -52,8 +52,10 @@ export function alarmMetrics(source: AlarmSource, x: {at?: string; clearedAt?: s
     } else if (start) duration = t('notTimed');
   }
   // 当时最后确认格，不是阻塞目标。原表无版本化地图，不能以当前 3d.json 反查历史坐标。
+  // 新记录自带格码（设备记录为当时位置）；旧记录只有层和格索引。
   const position = [];
-  if (kernel) {
+  if (x.cellCode || x.location) position.push(x.cellCode || x.location);
+  else if (kernel) {
     if (int32(x.layer)) position.push(x.layer + ' ' + t('floorUnit'));
     if (int32(x.cellIdx) && x.cellIdx >= 0) position.push(t('cellIndex') + ' ' + x.cellIdx);
   }

@@ -1,5 +1,7 @@
 import { AlarmAnalysisComponent } from './alarm-analysis.component';
-import { alarmMetrics, localAlarmTime } from './alarm-record-metrics';
+import { localAlarmTime, AlarmSource as Source } from './alarm-record-metrics';
+import { Alarm, AlarmBatch, alarmName, alarmSheet, formatAlarm, levelLabel, Row, Status, validBatch } from './alarm-row';
+import { ChargeStatsComponent } from './charge-stats.component';
 import { AttentionLink } from '../attention/attention-link';
 import { ChangeDetectionStrategy, DestroyRef, inject, ElementRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -9,43 +11,14 @@ import { Subscription, timeout, finalize } from 'rxjs';
 import { webApis } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { DialogService } from '@app/core/services/dialog.service';
-
-type Source = 'kernel' | 'current' | 'history';
-type Status = 'all' | 'open' | 'cleared';
-interface Alarm {
-  id: string | number;
-  device?: string;
-  siteId?: string;
-  level?: string;
-  kind?: string;
-  code?: string | number;
-  type?: string;
-  message?: string;
-  at: string;
-  clearedAt?: string;
-  routeId?: string;
-  layer?: number;
-  cellIdx?: number;
-}
-interface Batch { source: Source; truncated: boolean; items: Alarm[]; }
-interface Row extends Alarm {
-  start: string;
-  end: string;
-  point: string;
-  knownPoint: boolean;
-  duration: string;
-  measured: boolean;
-  label: string;
-  search: string;
-  status: Status;
-}
+import { ExportService } from '@app/core/services/export.service';
 
 const key = 'routes.device.alarms.';
 
 @Component({
   selector: 'app-alarms',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, AlarmAnalysisComponent],
+  imports: [FormsModule, TranslatePipe, AlarmAnalysisComponent, ChargeStatsComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './alarms.component.html',
   styleUrls: ['./alarms.component.scss']
@@ -57,7 +30,8 @@ export class AlarmsComponent implements OnInit, OnDestroy {
   private target='';
   focusNote='';
   readonly key = key;
-  analysis = false;
+  readonly views = ['records', 'analysis', 'charge'] as const;
+  view: typeof this.views[number] = 'records';
   readonly sources: Source[] = ['kernel', 'current', 'history'];
   readonly statuses: Status[] = ['all', 'open', 'cleared'];
   readonly pageSize = 15;
@@ -82,7 +56,9 @@ export class AlarmsComponent implements OnInit, OnDestroy {
   private request?: Subscription;
   private language?: Subscription;
 
-  constructor(private http: HttpClient, private i18n: I18nService, private dialogs: DialogService) {}
+  constructor(private http: HttpClient, private i18n: I18nService, private dialogs: DialogService, private exporter: ExportService) {}
+
+  private readonly t = (name: string, params?: {}) => this.i18n.translate(name, params);
 
   ngOnInit(): void {
     this.language = this.i18n.onchange.subscribe(() => {
@@ -91,7 +67,7 @@ export class AlarmsComponent implements OnInit, OnDestroy {
     });
     if (!this.links.bind(['alarm'],this.destroy,t=>{
       this.request?.unsubscribe();
-      this.analysis=false;this.source='current';this.target=t.id||'';this.rows=[];this.levels=[];this.updated='';this.truncated=false;
+      this.view='records';this.source='current';this.target=t.id||'';this.rows=[];this.levels=[];this.updated='';this.truncated=false;
       this.reset();this.refresh();
     })) this.refresh();
   }
@@ -121,13 +97,11 @@ export class AlarmsComponent implements OnInit, OnDestroy {
     const source = this.source;
     // 使用与 HttpService 一致的 HttpClient 和拦截器，保留 Token、会话与权限弹窗。
     // 订阅取消会中止底层请求，快速切换来源时旧响应不能冲掉当前表格。
-    this.request = this.http.get<Batch>(webApis['default'] + '/api/kernel/alarm-records', { params: { source } })
+    this.request = this.http.get<AlarmBatch>(webApis['default'] + '/api/kernel/alarm-records', { params: { source } })
       .pipe(timeout(12000), finalize(() => this.loading = false))
       .subscribe({
         next: batch => {
-          if (batch?.source !== source || !Array.isArray(batch.items) || typeof batch.truncated !== 'boolean' ||
-              batch.items.some(x => x?.id == null || (x.at != null && typeof x.at !== 'string') ||
-                  (x.clearedAt != null && typeof x.clearedAt !== 'string'))) {
+          if (!validBatch(batch, source)) {
             this.fail(this.i18n.translate(key + 'invalid'));
             return;
           }
@@ -176,22 +150,21 @@ export class AlarmsComponent implements OnInit, OnDestroy {
   }
 
   levelLabel(level: string): string {
-    if (!['Info','Warning','Critical','Debug'].includes(level)) return level || '—';
-    return this.i18n.translate(key + level);
+    return levelLabel(level, this.t);
+  }
+
+  kindLabel(row: Row): string {
+    return alarmName(row.code, undefined, this.t) || row.kind || '—';
   }
 
   private format(x: Alarm): Row {
-    const kernel = this.source === 'kernel';
-    const metrics = alarmMetrics(this.source, x, name => this.i18n.translate(key + name));
-    let label = x.message || x.kind || '';
-    if (!kernel) {
-      const type = x.type?.replace(/^./, c => c.toLowerCase());
-      const lookup = 'routes.device.types.' + type + '.error.' + x.code;
-      const desc = type ? this.i18n.translate(lookup) : '';
-      label = desc && desc !== lookup ? desc : this.i18n.translate(key + 'deviceError');
-    }
-    return { ...x, label, ...metrics, status: this.source !== 'current' && x.clearedAt ? 'cleared' : 'open',
-      search: [x.device, x.id, x.code, x.kind, x.siteId, x.routeId, label, metrics.point].join(' ').toLowerCase() };
+    return formatAlarm(this.source, x, this.t);
+  }
+
+  /** 导出当前筛选后的全部行，不只是本页。 */
+  export(): void {
+    const sheet = alarmSheet(this.filtered, this.t);
+    void this.exporter.save(this.t(key + 'title') + '_' + this.t(key + this.source), sheet.headers, sheet.rows, this.truncated);
   }
 
   reset(): void {

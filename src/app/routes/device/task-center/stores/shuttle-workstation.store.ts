@@ -1,6 +1,8 @@
 import { DestroyRef, Injectable, NgZone, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ToastService } from '@app/core/services/toast.service';
 import { DialogService } from '@app/core/services/dialog.service';
+import { ExportService } from '@app/core/services/export.service';
+import { I18nService } from '@app/core/services/i18n.service';
 import { RouterService } from '@app/core/services/router.service';
 import { AttentionLink } from '../../attention/attention-link';
 import { FleetRealtimeStore } from '../../device-core/fleet-realtime.store';
@@ -9,6 +11,7 @@ import { KernelCommandApi } from '../api/kernel-command.api';
 import { KernelTaskApi } from '../api/kernel-task.api';
 import { mergeShuttleTasks } from '../api/normalizers';
 import { FlowSnapshot, problem } from '../models/flow.model';
+import { historySheet } from '../models/history-export';
 import type {
   CommandReceipt,
   KernelDeviceTaskItem,
@@ -57,6 +60,8 @@ export class ShuttleWorkstationStore {
   private readonly fleetRealtime = inject(FleetRealtimeStore);
   private readonly toast = inject(ToastService);
   private readonly dialog = inject(DialogService);
+  private readonly i18n = inject(I18nService);
+  private readonly exporter = inject(ExportService);
   private readonly routerService = inject(RouterService);
   private readonly attentionLink = inject(AttentionLink);
   private readonly zone = inject(NgZone);
@@ -68,6 +73,7 @@ export class ShuttleWorkstationStore {
   private lastJobsRaw: unknown = [];
   private pollSeq = 0;
   private detailSeq = 0;
+  private fleetSeq = 0;
   private alive = true;
   private lastTrackedSelection: string | null = null;
   private lastTrackedTier: number | null = null;
@@ -89,6 +95,14 @@ export class ShuttleWorkstationStore {
   readonly deviceTasksSupported = signal(true);
   /** 物理帧读取失败原因（非 404/405/501）；失败时保留上次数据。 */
   readonly deviceTasksError = signal('');
+  /** 底部车大任务面板：最近 100 条，随主轮询刷新，折叠时不请求。 */
+  readonly fleetTasksOpen = signal(true);
+  readonly fleetTasksOnlySelected = signal(false);
+  readonly fleetTasks = signal<KernelDeviceTaskItem[]>([]);
+  readonly fleetTasksLoading = signal(true);
+  readonly fleetTasksSupported = signal(true);
+  readonly fleetTasksError = signal('');
+  readonly exporting = signal('');
   /** 从其他页面跳来的定位目标未在当前任务中找到时的目标号，页面据此提示。 */
   readonly missedTargetId = signal<string | null>(null);
 
@@ -162,6 +176,10 @@ export class ShuttleWorkstationStore {
     if (!id) return null;
     return this.allTasks().find(t => t.id === id) ?? null;
   });
+
+  /** 车大任务面板实际筛选的车号；未开启"只看选中车"或选中任务没有车时为 null（全部）。 */
+  readonly fleetTasksVehicle = computed(() =>
+    this.fleetTasksOnlySelected() ? this.selectedTask()?.assignedVehicle ?? null : null);
 
   /** 操作审计页签：只列与选中作业 / 车辆相关的人工操作。 */
   readonly selectedUserOps = computed(() => {
@@ -301,6 +319,7 @@ export class ShuttleWorkstationStore {
       }
       this.lastTrackedTier = nextTier;
     }
+    if (this.fleetTasksOnlySelected()) void this.loadFleetTasks();
   }
 
   selectPreviewTier(tier: number): void {
@@ -310,6 +329,32 @@ export class ShuttleWorkstationStore {
     }
     this.lastTrackedTier = tier;
     this.manualPreviewTier.set(tier);
+  }
+
+  toggleFleetTasks(): void {
+    this.fleetTasksOpen.update(v => !v);
+    void this.loadFleetTasks();
+  }
+
+  setFleetTasksOnlySelected(only: boolean): void {
+    this.fleetTasksOnlySelected.set(only);
+    void this.loadFleetTasks();
+  }
+
+  /** 导出车任务（task）或分段（segment）历史。 */
+  async exportHistory(detail: 'task' | 'segment', from: string, to: string): Promise<void> {
+    if (this.exporting()) return;
+    this.exporting.set(detail);
+    try {
+      const t = (key: string) => this.i18n.translate(key);
+      const batch = await this.taskApi.fetchTaskHistory(detail, from, to);
+      const sheet = historySheet(detail, batch.items, t);
+      await this.exporter.save(`${t('routes.device.kernelFlow.history.' + detail)}_${from}_${to}`, sheet.headers, sheet.rows, batch.truncated);
+    } catch (err) {
+      this.exporter.fail(err);
+    } finally {
+      this.exporting.set('');
+    }
   }
 
   toggleFloorPreview(): void {
@@ -353,6 +398,7 @@ export class ShuttleWorkstationStore {
       // 人工操作留痕只在"操作审计"子页签打开时读取。
       await Promise.all([
         this.pollTasks(seq),
+        this.loadFleetTasks(),
         this.detailTab() === 'audit' ? this.pollUserOps(seq) : Promise.resolve()
       ]);
     } finally {
@@ -451,6 +497,24 @@ export class ShuttleWorkstationStore {
     } else if (!this.selectedId() && merged.length) {
       const first = this.filteredTasks()[0];
       if (first) this.selectTask(first);
+    }
+  }
+
+  private async loadFleetTasks(): Promise<void> {
+    const seq = ++this.fleetSeq;
+    if (!this.fleetTasksOpen() || this.pageHidden()) return;
+    const rmsId = this.fleetTasksVehicle();
+    const current = () => this.alive && seq === this.fleetSeq;
+    try {
+      const res = await this.taskApi.fetchDeviceTasks({ rmsId, limit: 100 });
+      if (!current()) return;
+      this.fleetTasksSupported.set(res.supported);
+      this.fleetTasks.set(res.items);
+      this.fleetTasksError.set('');
+    } catch (err) {
+      if (current()) this.fleetTasksError.set(problem(err, false));
+    } finally {
+      if (current()) this.fleetTasksLoading.set(false);
     }
   }
 

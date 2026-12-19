@@ -7,16 +7,18 @@
     </span>
     <div class="title">
       <h1>{{key+'title' | translate}}</h1>
-      @if(analysis){ <small>{{'alarmAnalysis.subtitle'|translate}}</small> } @else {
+      @if(view!=='records'){ <small>{{(view==='charge'?'chargeStats.subtitle':'alarmAnalysis.subtitle')|translate}}</small> } @else {
       <small>{{key+(source === 'kernel' ? 'kernelNote' : source === 'current' ? 'snapshotNote' : 'deviceNote') | translate}}</small>
       }
     </div>
     <div class="alarm-switch" role="group" [attr.aria-label]="key+'title'|translate">
-      <button type="button" [attr.aria-pressed]="!analysis" (click)="analysis=false">{{'alarmAnalysis.records'|translate}}</button>
-      <button type="button" [attr.aria-pressed]="analysis" [disabled]="loading" (click)="analysis=true">{{'alarmAnalysis.analysis'|translate}}</button>
+      @for(v of views; track v){
+        <button type="button" [attr.aria-pressed]="view===v" [disabled]="v!=='records' && loading" (click)="view=v">{{'alarmAnalysis.'+v|translate}}</button>
+      }
     </div>
     @if(links.allowed('queue')){ <button type="button" (click)="links.go({kind:'queue'})">待关注 ↗</button> }
-    @if(!analysis){
+    @if(view==='records'){
+    <button type="button" [disabled]="!shown.length" (click)="export()">{{'shared.export.button' | translate}}</button>
     <button class="refresh" type="button" (click)="refresh()" [disabled]="loading">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M20 9a8.5 8.5 0 1 0 0 6M20 4v5h-5"/>
@@ -25,8 +27,10 @@
     </button>
     }
   </header>
-  @if(analysis){
+  @if(view==='analysis'){
     <app-alarm-analysis />
+  } @else if(view==='charge'){
+    <app-charge-stats />
   } @else {
   <div class="panel">
     <div class="toolbar">
@@ -146,9 +150,15 @@
               </dl>
               <dl>
                 <div><dt>{{key+'code' | translate}}</dt><dd>{{row.code ?? '—'}}</dd></div>
+                <div><dt>{{key+'cellCode' | translate}}</dt><dd>{{row.cellCode || '—'}}</dd></div>
+                <div><dt>{{key+'axis' | translate}}</dt><dd>{{row.facing || '—'}}</dd></div>
+                <div><dt>{{key+'taskNo' | translate}}</dt><dd>{{row.taskNo || '—'}}</dd></div>
+                <div><dt>{{key+'barcode' | translate}}</dt><dd>{{row.barcode || '—'}}</dd></div>
+                <div><dt>{{key+'location' | translate}}</dt><dd>{{row.location || '—'}}</dd></div>
+                <div><dt>{{key+'taskInfo' | translate}}</dt><dd>{{row.taskInfo || '—'}}</dd></div>
                 @if (source==='kernel') {
                   <div><dt>{{key+'site' | translate}}</dt><dd>{{row.siteId || '—'}}</dd></div>
-                  <div><dt>{{key+'kind' | translate}}</dt><dd>{{row.kind || '—'}}</dd></div>
+                  <div><dt>{{key+'kind' | translate}}</dt><dd>{{kindLabel(row)}}</dd></div>
                   <div><dt>{{key+'layerCell' | translate}}</dt><dd>{{row.layer ?? '—'}} / {{row.cellIdx ?? '—'}}</dd></div>
                   <div><dt>{{key+'route' | translate}}</dt><dd>{{row.routeId || '—'}}</dd></div>
                 }

@@ -1,0 +1,67 @@
+<div class="analysis" [attr.aria-busy]="loading">
+  <section class="sheet">
+    <div class="filters">
+      <div class="segment period" role="group" [attr.aria-label]="common+'range'|translate">
+        @for(p of periods; track p){
+          <button type="button" [attr.aria-pressed]="period===p" (click)="load(p)">{{common+p|translate}}</button>
+        }
+      </div>
+      <div class="calendar">
+        <button type="button" [attr.aria-label]="common+'prev'|translate" [disabled]="!data" (click)="load(period,data.previous)">‹</button>
+        <input type="date" [value]="date || today" [max]="today" [attr.aria-label]="common+'anchor'|translate"
+          (change)="load(period,$any($event.target).value)">
+        <button type="button" [attr.aria-label]="common+'next'|translate" [disabled]="!data?.hasNext" (click)="load(period,data.next)">›</button>
+        <button type="button" (click)="load(period,'')">{{common+'now'|translate}}</button>
+        <button type="button" [disabled]="loading" (click)="load()">{{common+'refresh'|translate}}</button>
+      </div>
+    </div>
+    @if (loading) {
+      <div role="status" class="message">{{key+'reading'|translate}}</div>
+    } @else if (error) {
+      <div role="alert" class="message error">{{error|translate}} <button type="button" (click)="load()">{{common+'retry'|translate}}</button></div>
+    } @else if (data; as r) {
+      <div class="scope">
+        <strong>{{r.from}}@if (r.from!==r.last) { – {{r.last}} }</strong>
+        <span>{{r.siteId}} · {{key+'note'|translate}}</span>
+        <button type="button" class="export" [disabled]="!r.vehicles.length" (click)="export('vehicles')">{{key+'exportVehicles'|translate}}</button>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr>@for(c of vehicleColumns; track c){ <th>{{key+c|translate}}</th> }</tr></thead>
+          <tbody>
+            @for(v of r.vehicles; track v.rmsId){
+              <tr>
+                <td><b>{{v.rmsId}}</b></td>
+                <td>{{soc(v.battery) || '—'}} @if(v.charging){ <em>{{key+'charging'|translate}}</em> }</td>
+                <td><b>{{v.charges}}</b></td>
+                <td><b>{{v.fullCharges}}</b></td>
+                <td>{{span(v.minutes)}}</td>
+                <td>{{time(v.lastChargeAt) || '—'}}</td>
+                <td>{{time(v.lastFullAt) || '—'}}</td>
+              </tr>
+            } @empty { <tr><td class="none" [attr.colspan]="vehicleColumns.length">{{key+'noVehicles'|translate}}</td></tr> }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+  @if(data; as r){
+    <section class="sheet">
+      <div class="scope heading">
+        <h2>{{key+'items'|translate}}</h2>
+        @if(r.truncated){ <span>{{key+'itemsCapped'|translate}}</span> }
+        <button type="button" class="export" [disabled]="!r.items.length" (click)="export('items')">{{key+'exportItems'|translate}}</button>
+      </div>
+      <div class="scroll records">
+        <table>
+          <thead><tr>@for(c of itemColumns; track c){ <th>{{key+c|translate}}</th> }</tr></thead>
+          <tbody>
+            @for(x of r.items; track x.jobId){
+              <tr>@for(cell of itemCells(x); track $index){ <td>{{cell || '—'}}</td> }</tr>
+            } @empty { <tr><td class="none" [attr.colspan]="itemColumns.length">{{key+'noItems'|translate}}</td></tr> }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>

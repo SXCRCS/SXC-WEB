@@ -93,6 +93,10 @@ export interface ShuttleTaskView {
 /** 四向车物理动作帧（GET /api/kernel/device-tasks 的一行）。 */
 export interface KernelDeviceTaskItem {
   taskId: string;
+  rmsId: number | null;
+  jobId: string | null;
+  taskNo: string | null;
+  barcode: string | null;
   /** 帧类型 */
   kind: string;
   state: string;
@@ -100,8 +104,13 @@ export interface KernelDeviceTaskItem {
   seq: number;
   fromCell: string | null;
   toCell: string | null;
+  /** 下发时刻 */
   createdAt: string;
+  /** 车确认接收、开始动的时刻 */
+  startedAt: string | null;
   finishedAt: string | null;
+  /** 整段用时（秒），未结束为空 */
+  seconds: number | null;
 }
 
 /** 人工操作留痕（GET /api/kernel/user-ops 的一行），车号/格号/作业号由 targetType+targetId 解析。 */

@@ -2,6 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
 import { HttpService, webApis } from '@app/core/services/http.service';
+import type { HistoryBatch } from '../models/history-export';
+import { normalizeHistory } from './normalizers';
 
 export interface BusinessOrderQuery {
   offset?: number;
@@ -36,6 +38,14 @@ export class BusinessOrderApi {
     return firstValueFrom(
       this.httpClient.get<unknown>(`${webApis['default']}/api/control`, { params }).pipe(timeout(10_000))
     );
+  }
+
+  /** 已完成 / 已取消控制单的历史（含首尾日期），仅导出使用。 */
+  async history(from: string, to: string): Promise<HistoryBatch> {
+    const raw = await firstValueFrom(
+      this.httpClient.get<unknown>(`${webApis['default']}/api/control/history`, { params: { from, to } }).pipe(timeout(60_000))
+    );
+    return normalizeHistory(raw);
   }
 
   create(device: string, barcode: string): Promise<unknown> {

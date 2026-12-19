@@ -178,4 +178,17 @@
         (jumpOrder)="store.navigateToOrder($event)" />
     </aside>
   </div>
+
+  <app-device-task-panel
+    [expanded]="store.fleetTasksOpen()"
+    [tasks]="store.fleetTasks()"
+    [loading]="store.fleetTasksLoading()"
+    [supported]="store.fleetTasksSupported()"
+    [error]="store.fleetTasksError()"
+    [selectedVehicle]="store.selectedTask()?.assignedVehicle ?? null"
+    [onlyVehicle]="store.fleetTasksVehicle()"
+    [exporting]="store.exporting()"
+    (toggle)="store.toggleFleetTasks()"
+    (onlySelectedChange)="store.setFleetTasksOnlySelected($event)"
+    (exportRun)="exportHistory($event)" />
 </div>

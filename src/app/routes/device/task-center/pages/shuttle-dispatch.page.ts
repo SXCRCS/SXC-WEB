@@ -6,12 +6,14 @@ import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { calcElapsedSeconds, formatDuration } from '../models/duration.util';
 import type { PillTone, ShuttleKindFilter, ShuttleTaskView } from '../models/task-center.models';
 import { ShuttleWorkstationStore } from '../stores/shuttle-workstation.store';
+import { DeviceTaskPanelComponent } from '../ui/components/device-task-panel.component';
 import { EmbeddedFloorPreviewComponent } from '../ui/components/embedded-floor-preview.component';
 import {
   ManualCommandDialogComponent,
   ManualCommandDialogData
 } from '../ui/components/manual-command-dialog.component';
 import { InspectorActionEvent, TaskInspectorComponent } from '../ui/components/task-inspector.component';
+import { ExportRangeEvent } from '../ui/controls/export-range.component';
 import { SmartActionBtnComponent } from '../ui/controls/smart-action-btn.component';
 
 const TONE_COLORS: Record<PillTone, string> = {
@@ -43,6 +45,7 @@ const VEHICLE_TONES: Record<string, PillTone> = {
     SmartActionBtnComponent,
     EmbeddedFloorPreviewComponent,
     TaskInspectorComponent,
+    DeviceTaskPanelComponent,
     TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -106,6 +109,10 @@ export class ShuttleDispatchPage {
       disableClose: true,
       data
     });
+  }
+
+  exportHistory(ev: ExportRangeEvent): void {
+    void this.store.exportHistory(ev.key as 'task' | 'segment', ev.from, ev.to);
   }
 
   handleInspectorAction(ev: InspectorActionEvent): void {

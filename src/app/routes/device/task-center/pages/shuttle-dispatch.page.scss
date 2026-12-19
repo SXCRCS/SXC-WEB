@@ -25,7 +25,7 @@
   height: 100%;
   padding: 12px 14px 14px;
   background: var(--app-bg);
-  overflow: hidden;
+  overflow: hidden auto;
   font-size: 13px;
   color: var(--app-text);
 }
@@ -201,8 +201,9 @@
 }
 
 // ===== 主布局 =====
+// 矮屏放不下时整页纵向滚动，不把详情区压没
 .split-grid {
-  flex: 1;
+  flex: 1 0 420px;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1.06fr) minmax(340px, .94fr);

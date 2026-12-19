@@ -3,9 +3,10 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
 import { webApis } from '@app/core/services/http.service';
 import type { FlowSnapshot } from '../models/flow.model';
+import type { HistoryBatch } from '../models/history-export';
 import type { KernelDeviceTaskItem, KernelSiteRuntime, KernelUserOpItem, KernelVehicleSummary } from '../models/task-center.models';
 import { FlowApi } from './flow.api';
-import { normalizeDeviceTasks, normalizeSiteRuntime, normalizeUserOps, normalizeVehicles } from './normalizers';
+import { normalizeDeviceTasks, normalizeHistory, normalizeSiteRuntime, normalizeUserOps, normalizeVehicles } from './normalizers';
 
 @Injectable({ providedIn: 'root' })
 export class KernelTaskApi {
@@ -57,6 +58,14 @@ export class KernelTaskApi {
         .pipe(timeout(10_000))
     );
     return normalizeUserOps(raw);
+  }
+
+  /** 车任务 / 分段历史（含首尾日期），仅导出使用。 */
+  async fetchTaskHistory(detail: string, from: string, to: string): Promise<HistoryBatch> {
+    const raw = await firstValueFrom(
+      this.http.get<unknown>(`${this.base}/task-history`, { params: { detail, from, to } }).pipe(timeout(60_000))
+    );
+    return normalizeHistory(raw);
   }
 
   async fetchDeviceTasks(params: {

@@ -12,9 +12,11 @@ import {
   businessStatusMeta,
   businessTypeMeta,
   equipmentStateMeta,
+  JOB_KIND_LABELS,
   severityFromFlowTone,
   userOpLabel
 } from '../models/status-meta';
+import type { HistoryBatch } from '../models/history-export';
 import type {
   KernelSiteRuntime,
   BusinessOrderItem,
@@ -41,20 +43,6 @@ function listFrom(raw: unknown): any[] {
 const TERMINAL_STATUSES = new Set([
   'Completed', 'Cancelled', 'Canceled', 'Rejected', 'Dropped', 'Superseded', 'Ended', 'Done'
 ]);
-
-const KIND_LABELS: Record<string, string> = {
-  Transport: '搬运',
-  Relocation: '移位',
-  Charging: '充电',
-  Charge: '充电',
-  Move: '移车',
-  ManualMove: '人工移车',
-  Inbound: '入库',
-  Outbound: '出库',
-  Transfer: '越库',
-  ChangeLayer: '换层',
-  Reposition: '移车'
-};
 
 const JOB_STATUS_LABELS: Record<string, string> = {
   New: '待派车',
@@ -147,6 +135,10 @@ export function normalizeUserOps(raw: unknown): KernelUserOpItem[] {
 export function normalizeDeviceTasks(raw: unknown): KernelDeviceTaskItem[] {
   return listFrom(raw).map(item => ({
     taskId: String(item.taskId),
+    rmsId: intOrNull(item.rmsId),
+    jobId: str(item.jobId),
+    taskNo: str(item.taskNo),
+    barcode: str(item.barcode),
     kind: str(item.kind) ?? '--',
     state: str(item.state) ?? '--',
     active: item.active === true,
@@ -154,8 +146,17 @@ export function normalizeDeviceTasks(raw: unknown): KernelDeviceTaskItem[] {
     fromCell: str(item.fromCell),
     toCell: str(item.toCell),
     createdAt: String(item.createdAtUtc ?? ''),
-    finishedAt: str(item.finishedAtUtc)
+    startedAt: str(item.startedAtUtc),
+    finishedAt: str(item.finishedAtUtc),
+    seconds: typeof item.seconds === 'number' ? item.seconds : null
   }));
+}
+
+/** GET /api/kernel/task-history 与 /api/control/history：只校验外形，列由 historySheet 取。 */
+export function normalizeHistory(raw: unknown): HistoryBatch {
+  const batch = raw as HistoryBatch | null;
+  if (!Array.isArray(batch?.items)) throw new Error('任务追踪数据格式不正确，未导出。');
+  return { truncated: batch.truncated === true, items: batch.items };
 }
 
 /** 合并 flows 快照与 GET /api/kernel/jobs；jobs 中未出现在 flows 里的作业单独成行。 */
@@ -274,7 +275,7 @@ export function mergeShuttleTasks(
       controlId: job.controlId != null ? String(job.controlId) : null,
       barcode: str(job.barcode),
       kind,
-      kindLabel: KIND_LABELS[kind] ?? kind,
+      kindLabel: JOB_KIND_LABELS[kind] ?? kind,
       status,
       statusLabel: JOB_STATUS_LABELS[status] ?? status,
       tone: pillTone,
