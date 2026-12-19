@@ -6,9 +6,12 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzModalRef } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzSwitchModule } from 'ng-zorro-antd/switch';
+import type { KernelVehicleSummary } from '../../models/task-center.models';
 
 export interface CreateEquipmentTaskDialogData {
   devices: string[];
+  /** 手动换层选车用：内核管理的四向车（不在普通设备列表里） */
+  loadVehicles: () => Promise<KernelVehicleSummary[]>;
   submitFn: (payload: {
     type: string;
     device: string;
@@ -24,15 +27,15 @@ const TYPE_GROUPS = [
   { group: 'conveyor', label: '输送线 · 反转 (ConveyorReverse)', value: 'ConveyorReverse' },
   { group: 'conveyor', label: '输送线 · 发送 (ConveyorSend)', value: 'ConveyorSend' },
   { group: 'elevator', label: '提升机 · 换层 (ElevatorChangeLayer)', value: 'ElevatorChangeLayer' },
-  { group: 'elevator', label: '提升机 · 取货 (ElevatorPickup)', value: 'ElevatorPickup' },
-  { group: 'elevator', label: '提升机 · 放货 (ElevatorSend)', value: 'ElevatorSend' },
   { group: 'railCar', label: '单叉轨道车 · 移动 (RgvMove)', value: 'RgvMove' },
   { group: 'railCar', label: '单叉轨道车 · 取货 (RgvPickup)', value: 'RgvPickup' },
   { group: 'railCar', label: '单叉轨道车 · 放货 (RgvSend)', value: 'RgvSend' }
 ] as const;
 
-/** 手动换层可选目标层（托盘库 1~11 层） */
 const CHANGE_LAYER_TYPE = 'ElevatorChangeLayer';
+/** 格码格式：层-排-列，各两位（同 WCS_CELL.cell_code） */
+const CELL_CODE = /^\s*\d{2}-\d{2}-\d{2}\s*$/;
+/** 手动换层可选目标层（托盘库 1~11 层） */
 const LAYERS = Array.from({ length: 11 }, (_, i) => i + 1);
 
 @Component({
@@ -57,16 +60,36 @@ const LAYERS = Array.from({ length: 11 }, (_, i) => i + 1);
           </nz-form-control>
         </nz-form-item>
 
-        <nz-form-item>
-          <nz-form-label nzRequired>执行设备编号</nz-form-label>
-          <nz-form-control nzErrorTip="请选择或输入设备编号">
-            <nz-select nzShowSearch formControlName="device" nzPlaceHolder="选择设备">
-              @for (d of data?.devices ?? []; track d) {
-                <nz-option [nzValue]="d" [nzLabel]="d" />
-              }
-            </nz-select>
-          </nz-form-control>
-        </nz-form-item>
+        @if (isChangeLayer) {
+          <nz-form-item>
+            <nz-form-label nzRequired>换层车辆</nz-form-label>
+            <nz-form-control nzErrorTip="请选择四向车">
+              <nz-select
+                nzShowSearch
+                formControlName="device"
+                nzPlaceHolder="选择四向车"
+                [nzLoading]="vehiclesLoading"
+                [nzNotFoundContent]="vehiclesFailed ? '读取车辆失败，请关闭对话框后重试' : '没有内核管理的四向车'">
+                @for (v of vehicles; track v.rmsId) {
+                  <nz-option
+                    [nzValue]="'' + v.rmsId"
+                    [nzLabel]="v.rmsId + ' 号车 (' + (v.currentCell || '--') + ' · ' + v.state + ')'" />
+                }
+              </nz-select>
+            </nz-form-control>
+          </nz-form-item>
+        } @else {
+          <nz-form-item>
+            <nz-form-label nzRequired>执行设备编号</nz-form-label>
+            <nz-form-control nzErrorTip="请选择或输入设备编号">
+              <nz-select nzShowSearch formControlName="device" nzPlaceHolder="选择设备">
+                @for (d of data?.devices ?? []; track d) {
+                  <nz-option [nzValue]="d" [nzLabel]="d" />
+                }
+              </nz-select>
+            </nz-form-control>
+          </nz-form-item>
+        }
 
         @if (showForward) {
           <nz-form-item>
@@ -82,7 +105,7 @@ const LAYERS = Array.from({ length: 11 }, (_, i) => i + 1);
         }
 
         @if (isChangeLayer) {
-          <p class="hint">执行设备填四向车号。不指定目标格时，系统按层均衡的选点规则在目标层选停车格（离提升机最近的空闲自由避让点）。</p>
+          <p class="hint">不指定目标格时，系统按层均衡的选点规则在目标层选停车格（离提升机最近的空闲自由避让点）。</p>
           <nz-form-item>
             <nz-form-label>人工指定目标格</nz-form-label>
             <nz-form-control>
@@ -92,8 +115,8 @@ const LAYERS = Array.from({ length: 11 }, (_, i) => i + 1);
           @if (form.value.manualCell) {
             <nz-form-item>
               <nz-form-label nzRequired>目标格</nz-form-label>
-              <nz-form-control nzErrorTip="请填写 8 位目标格码">
-                <input nz-input formControlName="destination" placeholder="8 位格码，如 02020300" />
+              <nz-form-control nzErrorTip="请按 03-12-08 的格式填写目标格码">
+                <input nz-input formControlName="destination" placeholder="例如 03-12-08（第一段是层号）" />
               </nz-form-control>
             </nz-form-item>
           } @else {
@@ -152,6 +175,10 @@ export class CreateEquipmentTaskDialogComponent {
   readonly layers = LAYERS;
 
   saving = false;
+  vehicles: KernelVehicleSummary[] = [];
+  vehiclesLoading = false;
+  vehiclesFailed = false;
+  private wasChangeLayer = false;
   readonly form = this.fb.group({
     type: ['ConveyorForward', [Validators.required]],
     device: ['', [Validators.required]],
@@ -165,8 +192,16 @@ export class CreateEquipmentTaskDialogComponent {
   });
 
   constructor() {
-    // 手动换层的必填项随类型 / 开关切换：关时目标层必填，开时 8 位目标格必填；其他类型不校验这两项
-    this.form.controls.type.valueChanges.subscribe(() => this.syncChangeLayerValidators());
+    // 手动换层的必填项随类型 / 开关切换：关时目标层必填，开时目标格码必填；其他类型不校验这两项
+    this.form.controls.type.valueChanges.subscribe(type => {
+      this.syncChangeLayerValidators();
+      const changeLayer = type === CHANGE_LAYER_TYPE;
+      if (changeLayer === this.wasChangeLayer) return;
+      // 换层选的是车、其他指令选的是设备，两边编号不通用，切换时清掉已选的
+      this.wasChangeLayer = changeLayer;
+      this.form.controls.device.reset('');
+      if (changeLayer) void this.loadVehicles();
+    });
     this.form.controls.manualCell.valueChanges.subscribe(() => this.syncChangeLayerValidators());
   }
 
@@ -174,10 +209,25 @@ export class CreateEquipmentTaskDialogComponent {
     return this.form.value.type === CHANGE_LAYER_TYPE;
   }
 
+  private async loadVehicles(): Promise<void> {
+    if (this.vehiclesLoading) return;
+    this.vehiclesLoading = true;
+    this.vehiclesFailed = false;
+    try {
+      this.vehicles = await this.data.loadVehicles();
+    } catch {
+      this.vehicles = [];
+      this.vehiclesFailed = true;
+    } finally {
+      this.vehiclesLoading = false;
+      this.cdr.markForCheck();
+    }
+  }
+
   private syncChangeLayerValidators(): void {
     const { destination, layer, type, manualCell } = this.form.controls;
     const changeLayer = type.value === CHANGE_LAYER_TYPE;
-    destination.setValidators(changeLayer && manualCell.value ? [Validators.required, Validators.pattern(/^\d{8}$/)] : []);
+    destination.setValidators(changeLayer && manualCell.value ? [Validators.required, Validators.pattern(CELL_CODE)] : []);
     layer.setValidators(changeLayer && !manualCell.value ? [Validators.required] : []);
     destination.updateValueAndValidity({ emitEvent: false });
     layer.updateValueAndValidity({ emitEvent: false });
@@ -193,7 +243,7 @@ export class CreateEquipmentTaskDialogComponent {
   }
 
   get showCoords(): boolean {
-    return this.currentGroup === 'elevator' || this.currentGroup === 'railCar';
+    return this.currentGroup === 'railCar';
   }
 
   async submit(): Promise<void> {
@@ -206,7 +256,7 @@ export class CreateEquipmentTaskDialogComponent {
     try {
       const v = this.form.value;
       const changeLayer = v.type === CHANGE_LAYER_TYPE;
-      // 手动换层：开关关时 destination 只填层号（后端按目标层转内核系统选停车格），开时填 8 位目标格；起始坐标不用
+      // 手动换层：开关关时 destination 只填层号（后端按目标层转内核系统选停车格），开时填目标格码；起始坐标不用
       const destination = changeLayer
         ? (v.manualCell ? String(v.destination || '').trim() : String(v.layer ?? ''))
         : String(v.destination || '');

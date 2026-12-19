@@ -9,6 +9,7 @@ import { NzPaginationModule } from 'ng-zorro-antd/pagination';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzSwitchModule } from 'ng-zorro-antd/switch';
 import { NzTableModule } from 'ng-zorro-antd/table';
+import { KernelTaskApi } from '../api/kernel-task.api';
 import { formatClockTime } from '../models/duration.util';
 import { EquipmentTaskStore } from '../stores/equipment-task.store';
 import {
@@ -42,6 +43,7 @@ import { SmartActionBtnComponent } from '../ui/controls/smart-action-btn.compone
 export class EquipmentTasksPage {
   readonly store = inject(EquipmentTaskStore);
   private readonly dialog = inject(DialogService);
+  private readonly kernelApi = inject(KernelTaskApi);
 
   readonly stateOptions = [
     { value: '', label: '全部状态' },
@@ -59,6 +61,7 @@ export class EquipmentTasksPage {
   openCreateDialog(): void {
     const data: CreateEquipmentTaskDialogData = {
       devices: this.store.devices(),
+      loadVehicles: () => this.kernelApi.fetchVehicles(),
       submitFn: payload => this.store.create(payload)
     };
     void this.dialog.open(CreateEquipmentTaskDialogComponent, {
