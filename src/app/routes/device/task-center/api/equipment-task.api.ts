@@ -71,6 +71,7 @@ export class EquipmentTaskApi {
     return this.http.post('instructions', { id });
   }
 
+  /** id 大于 0 = 本段，小于 0 = 整单 */
   finishOrCancel(id: number, forward: boolean): Promise<unknown> {
     return this.http.delete(`instructions/${id}`, { forward });
   }

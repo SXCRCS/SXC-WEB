@@ -3,6 +3,7 @@ import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { TranslatePipe } from '@ngx-translate/core';
 import { formatClockTime, formatDuration } from '../../models/duration.util';
 import { FlowStep, eventTypeLabel, stamp, stepClock, stepSeconds } from '../../models/flow.model';
+import { TASK_WAIT_KEY, TransportStep, canChangeEnd, cancelConfirmText, resendAsk, stepText, transportSteps, vehicleText } from '../../models/status-meta';
 import type {
   KernelDeviceTaskItem,
   KernelUserOpItem,
@@ -18,6 +19,10 @@ import { RoutePermitStripComponent } from './route-permit-strip.component';
 export interface InspectorActionEvent {
   action: ManualActionType | 'RecoverFlow';
   task: ShuttleTaskView;
+  /** 重发时人确认的货物位置：true 在车上 */
+  loaded?: boolean;
+  /** 改终点时填的格码 */
+  cell?: string;
 }
 
 /** 分段耗时剖析的配色（按节点顺序轮换）。 */
@@ -42,7 +47,7 @@ const TABS: { key: ShuttleDetailTab; label: string }[] = [
           <div class="title-l">
             <h2 class="mono">{{ t.jobId || t.flowId }}</h2>
             <span class="sub mono">
-              {{ t.tier != null ? t.tier + 'F' : '--' }} · {{ t.assignedVehicle != null ? t.assignedVehicle + ' 车' : '待派车' }} · {{ t.kindLabel }}
+              {{ t.tier != null ? t.tier + 'F' : '--' }} · {{ vehicleText(t) }} · {{ t.kindLabel }}
             </span>
           </div>
           <span [class]="'app-status tone-' + t.tone">
@@ -52,30 +57,57 @@ const TABS: { key: ShuttleDetailTab; label: string }[] = [
 
         <div class="action-bar" [class.alert]="t.severity === 'error'" [class.warn]="t.severity === 'blocked'">
           <div class="action-desc">{{ summary(t) }}</div>
-          @if (t.scope === 'Live' || t.controlId) {
-            <div class="action-row">
-              @if (t.canRecoverFlow) {
-                <app-smart-action-btn label="恢复中断流程" tone="primary" size="sm"
-                  [state]="btnState('recover:' + t.flowId)" (clicked)="emitAction('RecoverFlow', t)" />
+          @if (t.ticket?.wait; as wait) { <div class="action-desc wait-line">{{ waitKey + wait.code | translate: wait }}</div> }
+          <div class="action-row">
+            @if (t.canRecoverFlow) {
+              <app-smart-action-btn label="恢复中断流程" tone="primary" size="sm"
+                [state]="btnState('recover:' + t.flowId)" (clicked)="emitAction('RecoverFlow', t)" />
+            }
+            @if (t.severity === 'error' && t.assignedVehicle != null) {
+              <app-inline-confirm-btn label="复位车辆 (Reset)" confirmText="确认复位该车？" tone="primary" size="sm"
+                [loading]="isBusy('Reset:' + t.id)" (confirmed)="emitAction('Reset', t)" />
+            }
+            @if (held(t)) {
+              @if (t.assignedVehicle != null) {
+                @if (askingId === t.id) {
+                  @let ask = resendAsk(t);
+                  <div class="resend-ask">
+                    <span>{{ ask.question }}</span>
+                    <app-smart-action-btn [label]="ask.onCar" tone="primary" size="sm" (clicked)="resend(t, true)" />
+                    <app-smart-action-btn [label]="ask.offCar" tone="primary" size="sm" (clicked)="resend(t, false)" />
+                    <app-smart-action-btn label="取消" size="sm" (clicked)="askingId = null" />
+                  </div>
+                } @else {
+                  <app-smart-action-btn label="重发" tone="primary" size="sm"
+                    [state]="btnState('ResendJob:' + t.id)" (clicked)="askingId = t.id" />
+                }
+                <app-inline-confirm-btn label="确认解绑" confirmText="确认货已从车上搬走，或车要长期维修？解绑后车可以接新任务，作业要另外取消或完成。" size="sm"
+                  [loading]="isBusy('UnbindJob:' + t.id)" (confirmed)="emitAction('UnbindJob', t)" />
+              } @else {
+                <app-inline-confirm-btn label="重新绑定车辆" confirmText="绑回原来做这单的车。确认车上就是本单的托盘？绑定后再点重发。" tone="primary" size="sm"
+                  [loading]="isBusy('RebindJob:' + t.id)" (confirmed)="emitAction('RebindJob', t)" />
               }
-              @if (t.severity === 'error' && t.assignedVehicle != null && t.scope === 'Live') {
-                <app-inline-confirm-btn label="复位车辆 (Reset)" confirmText="确认复位该车？" tone="primary" size="sm"
-                  [loading]="isBusy('Reset:' + t.id)" (confirmed)="emitAction('Reset', t)" />
-              }
-              @if (t.canCancelJob) {
-                <app-inline-confirm-btn label="安全取消作业" confirmText="确认取消该作业？" size="sm"
-                  [loading]="isBusy('CancelJob:' + t.id)" (confirmed)="emitAction('CancelJob', t)" />
-              } @else if (t.canCancelRoute) {
-                <app-inline-confirm-btn label="取消路线" confirmText="中止该车路线？" size="sm"
-                  [loading]="isBusy('CancelRoute:' + t.id)" (confirmed)="emitAction('CancelRoute', t)" />
-              } @else if (t.scope === 'Live' && t.cancelBlockedReason) {
-                <app-locked-guard-btn label="取消受限" [locked]="true" [reason]="t.cancelBlockedReason" />
-              }
-              @if (t.controlId) {
-                <app-smart-action-btn [label]="'业务单 #' + t.controlId + ' ↗'" size="sm" (clicked)="jumpOrder.emit(t.controlId!)" />
-              }
-            </div>
-          }
+            }
+            @if (canChangeEnd(t)) {
+              <input #end class="end-input" placeholder="新终点，如 11-10-14" aria-label="新终点格码" />
+              <app-inline-confirm-btn label="改终点" [confirmText]="'终点改为 ' + (end.value.trim() || '（未填写）') + '？WMS 控制单的终点会一起改。'" tone="primary" size="sm"
+                [loading]="isBusy('ChangeEnd:' + t.id)" (confirmed)="changeEnd(t, end.value)" />
+            }
+            @if (held(t) && t.assignedVehicle != null) {
+              <!-- 还绑着车的待人工作业不能取消，先确认解绑 -->
+            } @else if (t.canCancelJob) {
+              <app-inline-confirm-btn label="安全取消作业" [confirmText]="cancelConfirmText(t)" size="sm"
+                [loading]="isBusy('CancelJob:' + t.id)" (confirmed)="emitAction('CancelJob', t)" />
+            } @else if (t.canCancelRoute) {
+              <app-inline-confirm-btn label="取消路线" confirmText="中止该车路线？" size="sm"
+                [loading]="isBusy('CancelRoute:' + t.id)" (confirmed)="emitAction('CancelRoute', t)" />
+            } @else if (t.cancelBlockedReason) {
+              <app-locked-guard-btn label="取消受限" [locked]="true" [reason]="t.cancelBlockedReason" />
+            }
+            @if (t.controlId) {
+              <app-smart-action-btn [label]="'业务单 #' + t.controlId + ' ↗'" size="sm" (clicked)="jumpOrder.emit(t.controlId!)" />
+            }
+          </div>
         </div>
       </div>
 
@@ -91,6 +123,30 @@ const TABS: { key: ShuttleDetailTab; label: string }[] = [
       <div class="detail-body">
         @switch (activeTab) {
           @case ('route') {
+            @if (steps(t); as list) {
+              @if (list.length) {
+                <section class="panel-box fade-swap">
+                  <div class="panel-box-head"><span>搬运步骤</span><span class="sub">{{ stepText(t) }}</span></div>
+                  @for (s of list; track s.no) {
+                    <div class="step-row">
+                      <div class="step-rail"><div [class]="'step-dot ' + stepDot(s)"></div><div class="step-line"></div></div>
+                      <div>
+                        <div class="step-title">
+                          <span>{{ s.no }}. {{ s.label }}</span>
+                          <span class="sub mono">{{ s.beganAt ? clockStr(s.beganAt) : '' }}{{ s.endedAt ? ' ~ ' + clockStr(s.endedAt) : '' }}</span>
+                        </div>
+                        @for (f of s.frames; track f.taskId) {
+                          <div class="sub mono">
+                            {{ 'routes.device.kernelFlow.deviceTasks.kinds.' + f.kind | translate }} {{ f.fromCell || '--' }} → {{ f.toCell || '--' }}
+                            · {{ 'routes.device.kernelFlow.deviceTasks.states.' + f.state | translate }}
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  }
+                </section>
+              }
+            }
             <section class="panel-box fade-swap">
               <div class="panel-box-head">
                 <span class="mono">L4' 路线段许可</span>
@@ -241,6 +297,9 @@ const TABS: { key: ShuttleDetailTab; label: string }[] = [
     .action-bar.warn { background: var(--app-warning-bg); border-color: color-mix(in srgb, var(--app-orange, #fa8c16) 35%, transparent); }
     .action-desc { font-size: 12px; line-height: 1.5; color: var(--app-text); }
     .action-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .wait-line { color: var(--app-orange, #fa8c16); font-weight: 600; }
+    .resend-ask { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; width: 100%; font-size: 12px; font-weight: 700; color: var(--app-text); }
+    .end-input { width: 150px; height: 27px; padding: 0 6px; border: 1px solid var(--app-border); border-radius: 6px; background: var(--app-bg-card); color: var(--app-text); font-size: 12px; }
     .sub-tabs {
       flex: none;
       position: relative;
@@ -365,6 +424,36 @@ export class TaskInspectorComponent {
   readonly clockStr = formatClockTime;
   readonly stampFn = stamp;
   readonly evTypeLabel = eventTypeLabel;
+  readonly vehicleText = vehicleText;
+  readonly cancelConfirmText = cancelConfirmText;
+  readonly resendAsk = resendAsk;
+  readonly stepText = stepText;
+  readonly canChangeEnd = canChangeEnd;
+  readonly waitKey = TASK_WAIT_KEY;
+  /** 点了重发、正在问货在哪的作业 */
+  askingId: string | null = null;
+
+  changeEnd(task: ShuttleTaskView, cell: string): void {
+    if (cell.trim()) this.action.emit({ action: 'ChangeEnd', task, cell: cell.trim() });
+  }
+
+  /** 待人工的搬运作业：停在当前步骤，由人处理。 */
+  held(t: ShuttleTaskView): boolean {
+    return t.status === 'ManualRequired' && t.kind === 'Transport' && !t.isManual && !!t.jobId;
+  }
+
+  steps(t: ShuttleTaskView): TransportStep[] {
+    return transportSteps(t, this.deviceTasks);
+  }
+
+  stepDot(s: TransportStep): string {
+    return { done: 'done', current: 'cur', held: 'err', todo: '' }[s.state];
+  }
+
+  resend(task: ShuttleTaskView, loaded: boolean): void {
+    this.askingId = null;
+    this.action.emit({ action: 'ResendJob', task, loaded });
+  }
 
   /** 子页签按钮等宽 72px、间距 18px，滑动底线按序号平移。 */
   indicatorOffset(): number {
@@ -374,8 +463,13 @@ export class TaskInspectorComponent {
   summary(t: ShuttleTaskView): string {
     if (t.blocker?.reason) return t.blocker.reason;
     if (t.errorText) return t.errorText;
-    if (t.scope === 'History') return `该作业已归档（${t.statusLabel}）。`;
+    if (t.status === 'ManualRequired' && !t.isManual) {
+      return t.assignedVehicle == null
+        ? '作业已与车解绑，内核不会再派车。请核对货物位置：货还在原来的车上就重新绑定车辆，否则取消作业。'
+        : `${t.assignedVehicle} 号车停在${stepText(t)}，系统不会自动继续。请到现场处理好并复位，再点重发。`;
+    }
     if (t.assignedVehicle == null) return '作业已入池，等待内核派车。';
+    if (t.ticket?.wait && t.status === 'PickedUp') return `${t.assignedVehicle} 号车已取货，终点还不能放，正在等待；能放了会自动接着送。`;
     return `当前由 ${t.assignedVehicle} 号车执行「${t.kindLabel}」，轨迹与设备状态正常。${t.etaText ? '预计 ' + t.etaText + '。' : ''}`;
   }
 

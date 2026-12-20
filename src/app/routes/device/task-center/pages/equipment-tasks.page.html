@@ -261,16 +261,25 @@
                           tone="primary"
                           size="sm"
                           [loading]="store.busyIds().has(row.id)"
-                          (confirmed)="store.finishOrCancel(row, true)" />
+                          (confirmed)="store.finish(row)" />
                         <app-inline-confirm-btn
-                          label="取消"
-                          confirmText="确定取消？"
+                          label="取消本段"
+                          confirmText="取消本段？"
                           icon="delete"
                           tone="danger"
                           size="sm"
                           [loading]="store.busyIds().has(row.id)"
-                          (confirmed)="store.finishOrCancel(row, false)" />
+                          (confirmed)="store.cancel(row, false)" />
                       }
+                    }
+                    @if (row.canFinish && row.task && row.task !== '0') {
+                      <button
+                        type="button"
+                        class="jump-btn cancel-order-btn"
+                        [disabled]="store.busyIds().has(row.id)"
+                        (click)="store.cancel(row, true)">
+                        取消整单
+                      </button>
                     }
                     <button
                       type="button"

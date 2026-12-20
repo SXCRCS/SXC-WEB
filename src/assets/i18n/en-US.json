@@ -88,6 +88,7 @@
       "job_resequence_requested": "Job resequence requested",
       "evasion_continuation": "Evasion continuation",
       "request_deadline_exceeded": "Request deadline exceeded",
+      "manual_check_required": "Manual check required",
       "recovery_inconsistent": "Restart check mismatch",
       "adapter_contract_violation": "Device report contract violation"
     }
@@ -117,7 +118,7 @@
   },
   "rmsTaskHistory": {
     "title": "Shuttle ticket history",
-    "subtitle": "Archived shuttle tickets (rms_tasks_his), by end date",
+    "subtitle": "Completed and cancelled shuttle tickets (rms_tasks_his), by end date",
     "today": "Today",
     "refresh": "Refresh",
     "all": "All",
@@ -127,6 +128,9 @@
     "failed": "Could not load tickets.",
     "count": "{count} rows",
     "empty": "No tickets",
+    "status": "Status",
+    "completed": "Completed",
+    "cancelled": "Cancelled",
     "prev": "Previous page",
     "next": "Next page",
     "endTime": "Ended at",
@@ -145,9 +149,18 @@
   },
   "shuttleCommands": {
     "title": "Shuttle commands",
-    "subtitle": "Shuttle segment commands (device_task); live holds running and just-finished ones, moved to history one minute after finishing",
+    "subtitle": "Shuttle segment commands (device_task); live holds running and just-finished ones, moved to Shuttle command history one minute after finishing",
     "live": "Live",
     "history": "History",
+    "vehicle": "Vehicle",
+    "jobId": "Job",
+    "refresh": "Refresh",
+    "limitHint": "Showing up to the latest {limit}",
+    "failed": "Could not load device commands: "
+  },
+  "shuttleCommandHistory": {
+    "title": "Shuttle command history",
+    "subtitle": "Finished shuttle segment commands (device_task_his), read from the history table",
     "vehicle": "Vehicle",
     "jobId": "Job",
     "refresh": "Refresh",
@@ -429,6 +442,18 @@
       },
       "kernelFlow": {
         "title": "Task Tracking",
+        "taskWait": {
+          "lane": {
+            "wait_inner": "Waiting for inbound to inner cell {cell}",
+            "inner_empty": "Inner cell {cell} is empty and has no inbound task",
+            "blocked": "Blocked by the pallet in cell {cell}; move it first",
+            "wait_outbound": "Waiting for outbound from cell {cell}",
+            "wait_inbound": "Waiting for inbound to cell {cell}"
+          },
+          "endpoint": {
+            "occupied": "Vehicle {rmsId} is parked at the start or end"
+          }
+        },
         "traceLoadFailed": "Failed to load process traces; flows are hidden for this page: ",
         "ticket": {
           "order": "Order",
@@ -440,7 +465,7 @@
           "show": "Show details"
         },
         "pollFailed": "Refresh failed for the following data; showing the last successful result: ",
-        "targetMissed": "{id} was not found in the current tasks; it may have finished or not been dispatched yet.",
+        "targetMissed": "{id} was not found in the current tasks; it may not have been dispatched yet or has ended. Ended jobs are listed under Shuttle ticket history.",
         "deviceTasksLoadFailed": "Failed to load device frames; showing the last result: ",
         "sources": {
           "flows": "Task flows",
@@ -449,7 +474,7 @@
         },
         "deviceTasks": {
           "pickHint": "Click to open the job and handle it on the right",
-          "notListed": "The job of this task is not in the current list; it may be an older record.",
+          "notListed": "The job of this command is not in the current list; it may have ended. Ended jobs are listed under Shuttle ticket history.",
           "kind": "Frame type",
           "state": "State",
           "path": "From → To",
@@ -482,7 +507,9 @@
           "kinds": {
             "Straight": "Straight",
             "Wait": "Wait",
-            "InPlace": "In place"
+            "InPlace": "In place",
+            "PickUp": "Pick up",
+            "DropOff": "Drop off"
           },
           "states": {
             "Sent": "Sent",
@@ -1727,6 +1754,7 @@
     "09022": "The four-way elevator changes to the floor that is the same as the current floor.",
     "09023": "The current task type does not allow modification of steps.",
     "09024": "Making corrections to errors and performing risky operations can lead to a collision.",
-    "09025": "The status has not changed."
+    "09025": "The status has not changed.",
+    "09036": "Cannot cancel"
   }
 }

@@ -1,6 +1,5 @@
 import type { Flow, FlowStep } from './flow.model';
 
-export type ShuttleTaskScope = 'active' | 'history';
 /** 调度台左栏视图：按任务列表看 / 按车队卡片看 */
 export type ShuttleViewMode = 'task' | 'fleet';
 /** 任务类别胶囊：异常受阻 / 搬运 / 充电 / 人工移车 */
@@ -25,13 +24,19 @@ export type ManualActionType =
   | 'QuarantineCell'
   | 'ReleaseCell'
   | 'RegisterPosition'
-  | 'RegisterAllPositions';
+  | 'RegisterAllPositions'
+  | 'ResendJob'
+  | 'UnbindJob'
+  | 'RebindJob'
+  | 'ChangeEnd';
 
 export interface ManualCommandRequest {
   action: ManualActionType;
   vehicle?: number;
   cell?: string;
   jobId?: string;
+  /** 重发时人确认的货物位置：true 在车上 */
+  loaded?: boolean;
   backMm?: number;
   immediate?: boolean;
   reason?: string;
@@ -62,6 +67,18 @@ export interface ShuttleTaskTicket {
   taskKind: number | null;
   /** task_kind 的中文名 */
   taskKindLabel: string | null;
+  /** 工单状态 rms_tasks.status：0 待派车 1 空车去起点 2 取货 3 载货去终点 4 放货；600 改车 900 取消 */
+  taskStatus: number | null;
+  /** 现在不能执行的原因；没有为空 */
+  wait: TaskWait | null;
+}
+
+/** 等待原因（rms_tasks.remark 的 JSON）：只有代码和参数，文字按语言翻译，见 taskWait.* */
+export interface TaskWait {
+  code: string;
+  cell?: string;
+  barcode?: string;
+  rmsId?: number;
 }
 
 export interface ShuttleTaskView {
@@ -79,8 +96,9 @@ export interface ShuttleTaskView {
   tone: PillTone;
   severity: TaskSeverity;
   isManual: boolean;
-  scope: 'Live' | 'History';
   assignedVehicle: number | null;
+  /** 搬运作业所在段：1 去起点取货 / 2 已取货、送往终点；作业接口没有该作业时为空 */
+  segment: number | null;
   tier: number | null;
   sourceCell: string | null;
   destCell: string | null;
@@ -88,6 +106,8 @@ export interface ShuttleTaskView {
   confirmedStep: number | null;
   grantedStep: number | null;
   lastStep: number | null;
+  /** 创建时间：内核作业下单时间（BusinessBridge 取自 rms_tasks.create_time）；没有内核作业时为空 */
+  createdAt: string | null;
   startedAt: string | null;
   updatedAt: string | null;
   errorText: string | null;
@@ -170,6 +190,8 @@ export interface KernelVehicleSummary {
 
 export interface BusinessOrderItem {
   controlId: string;
+  /** 管理单号 manage_id（历史页用于关键字搜索） */
+  manageId: string | null;
   barcode: string;
   type: string;
   typeLabel: string;

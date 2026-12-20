@@ -4,6 +4,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { DialogService } from '@app/core/services/dialog.service';
 import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { calcElapsedSeconds, formatDuration } from '../models/duration.util';
+import { stamp } from '../models/flow.model';
+import { TASK_WAIT_KEY, stepText, vehicleText } from '../models/status-meta';
 import type { PillTone, ShuttleKindFilter, ShuttleTaskView } from '../models/task-center.models';
 import { ShuttleWorkstationStore } from '../stores/shuttle-workstation.store';
 import { DeviceTaskPanelComponent } from '../ui/components/device-task-panel.component';
@@ -64,17 +66,18 @@ export class ShuttleDispatchPage {
     { key: 'manual', label: '人工移车' }
   ];
 
-  /** 已完成的作业路线已释放（步数为 0），按满格显示。 */
   progressPct(row: ShuttleTaskView): number {
-    if (row.severity === 'done') return 100;
     const total = row.lastStep ?? 0;
     return total > 0 ? Math.min(100, Math.round(((row.confirmedStep ?? 0) / total) * 100)) : 0;
   }
 
   progressText(row: ShuttleTaskView): string {
-    if (row.lastStep) return `${row.confirmedStep ?? 0}/${row.lastStep}`;
-    return row.severity === 'done' ? '完成' : '--';
+    return row.lastStep ? `${row.confirmedStep ?? 0}/${row.lastStep}` : '--';
   }
+
+  readonly vehicleText = vehicleText;
+  readonly stepText = stepText;
+  readonly waitKey = TASK_WAIT_KEY;
 
   vehicleTone(state: string): PillTone {
     return VEHICLE_TONES[state] ?? 'gray';
@@ -84,10 +87,12 @@ export class ShuttleDispatchPage {
     return TONE_COLORS[tone];
   }
 
-  /** 进行中按当前时间计时；已归档的截止到最后更新时间，避免耗时一直累加。 */
   elapsedText(row: ShuttleTaskView): string {
-    const end = row.scope === 'History' && row.updatedAt ? Date.parse(row.updatedAt) : Date.now();
-    return formatDuration(calcElapsedSeconds(row.startedAt, Number.isFinite(end) ? end : Date.now()));
+    return formatDuration(calcElapsedSeconds(row.startedAt, Date.now()));
+  }
+
+  createdText(row: ShuttleTaskView): string {
+    return stamp(row.createdAt, true);
   }
 
   onFloorVehicleInspect(vehicleId: string): void {
@@ -125,6 +130,8 @@ export class ShuttleDispatchPage {
       action,
       vehicle: task.assignedVehicle ?? undefined,
       jobId: task.jobId ?? undefined,
+      cell: ev.cell,
+      loaded: ev.loaded,
       reason: `调度详情面板执行 ${action}`
     });
   }

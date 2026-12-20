@@ -6,7 +6,7 @@ import { ExportService } from '@app/core/services/export.service';
 import { webApis } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { localAlarmTime } from '../alarms/alarm-record-metrics';
-import { RMS_TASK_KIND_LABELS, rmsTaskKindLabel } from '../task-center/models/status-meta';
+import { RMS_TASK_KIND_LABELS, TASK_WAIT_KEY, parseTaskWait, rmsTaskKindLabel } from '../task-center/models/status-meta';
 
 interface RmsTaskHisRow {
   taskNo: number;
@@ -16,6 +16,8 @@ interface RmsTaskHisRow {
   startCell: string | null;
   endCell: string | null;
   rmsNo: number;
+  /** 999 完成，900 取消 */
+  status: number;
   palletBarcode: string | null;
   remark: string | null;
   jobId: string | null;
@@ -28,7 +30,7 @@ interface RmsTaskHisPage {
   total: number;
 }
 
-/** 四向车工单记录：已完成归档的四向车工单（rms_tasks_his），按结束日期、条码、单号、车号、类型查 */
+/** 四向车工单记录：已完成和已取消的四向车工单（rms_tasks_his），按结束日期、条码、单号、车号、类型查 */
 @Component({
   selector: 'app-rms-task-history',
   standalone: true,
@@ -47,7 +49,7 @@ export class RmsTaskHistoryComponent implements OnInit, OnDestroy {
   readonly key = 'rmsTaskHistory.';
   readonly common = 'alarmAnalysis.';
   readonly pageSize = 20;
-  readonly columns = ['endTime', 'taskNo', 'relativeTaskNo', 'taskKind', 'taskLevel', 'rmsNo', 'palletBarcode',
+  readonly columns = ['endTime', 'status', 'taskNo', 'relativeTaskNo', 'taskKind', 'taskLevel', 'rmsNo', 'palletBarcode',
     'startCell', 'endCell', 'createTime', 'startTime', 'remark', 'jobId'];
   readonly kinds = Object.entries(RMS_TASK_KIND_LABELS).map(([value, label]) => ({ value, label }));
   date = '';
@@ -121,9 +123,15 @@ export class RmsTaskHistoryComponent implements OnInit, OnDestroy {
 
   cells(x: RmsTaskHisRow): unknown[] {
     return [
-      this.time(x.endTime), x.taskNo, x.relativeTaskNo > 0 ? x.relativeTaskNo : '', rmsTaskKindLabel(x.taskKind), x.taskLevel,
-      x.rmsNo, x.palletBarcode, x.startCell, x.endCell, this.time(x.createTime), this.time(x.startTime), x.remark, x.jobId
+      this.time(x.endTime), this.i18n.translate(this.key + (x.status === 900 ? 'cancelled' : 'completed')), x.taskNo, x.relativeTaskNo > 0 ? x.relativeTaskNo : '', rmsTaskKindLabel(x.taskKind), x.taskLevel,
+      x.rmsNo, x.palletBarcode, x.startCell, x.endCell, this.time(x.createTime), this.time(x.startTime), this.remark(x.remark), x.jobId
     ];
+  }
+
+  /** 备注里可能是等待原因的代码和参数，按语言翻译；其余原样显示 */
+  private remark(text: string | null): string | null {
+    const wait = parseTaskWait(text);
+    return wait ? this.i18n.translate(TASK_WAIT_KEY + wait.code, wait) : text;
   }
 
   /** 导出当前条件下的全部记录，不只是本页 */

@@ -225,36 +225,64 @@ export class EquipmentTaskStore {
     }
   }
 
-  async finishOrCancel(row: EquipmentTaskItem, forward: boolean): Promise<void> {
+  /** 强制完成本段 */
+  async finish(row: EquipmentTaskItem): Promise<void> {
     if (this.busyIds().has(row.id)) return;
     this.setBusy(row.id, true);
     try {
-      if (row.task) {
-        const res = (await this.api.listByTask(row.task)) as any;
-        const rows = Array.isArray(res?.items) ? res.items : [];
-        if (rows.length > 1) {
-          const progress = (100 * rows.filter((item: any) => item.number).length) / rows.length;
-          if (forward && progress < 50) {
-            const ok = await this.dialog.confirm(
-              `关联控制单进度仅 ${Math.round(progress)}%，确定直接强制推进完成整单吗？`
-            );
-            if (!ok) return;
-          } else if (!forward && progress > 50) {
-            const ok = await this.dialog.confirm(
-              `关联控制单进度已达 ${Math.round(progress)}%，确定取消并删除后续指令吗？`
-            );
-            if (!ok) return;
-          }
-        }
+      const rows = await this.groupRows(row);
+      if (rows.length > 1) {
+        const progress = (100 * rows.filter((item: any) => item.number).length) / rows.length;
+        if (progress < 50 && !(await this.dialog.confirm(
+          `关联控制单进度仅 ${Math.round(progress)}%，确定强制完成本段吗？`
+        ))) return;
       }
-      const res = await this.api.finishOrCancel(row.id, forward);
-      if (res !== undefined) {
-        this.toast.show(forward ? '已强制推进完成' : '已取消设备段指令');
+      if ((await this.api.finishOrCancel(row.id, true)) !== undefined) {
+        this.toast.show('已强制推进完成');
         await this.refresh(false);
       }
     } finally {
       this.setBusy(row.id, false);
     }
+  }
+
+  /** 取消本段 / 取消整单；规则与后端 ManualDeleteCommandHandler 一致：后面还有四向车段，或本段是最后一段，取消本段就是取消整单 */
+  async cancel(row: EquipmentTaskItem, whole: boolean): Promise<void> {
+    if (this.busyIds().has(row.id)) return;
+    this.setBusy(row.id, true);
+    try {
+      // 换层指令组（组号 20 亿以上）不是 WMS 控制单
+      const isLift = Number(row.task) > 2_000_000_000;
+      let reason = '';
+      if (!whole && row.task && !isLift) {
+        const order = row.order ?? 0;
+        const rows = await this.groupRows(row);
+        if (rows.some((i: any) => i.type === 'LanewayVirtual' && i.state !== 'Completed' && i.index >= order)) {
+          reason = '后面还有四向车任务，取消本段会取消整单。';
+        } else if (rows.every((i: any) => i.index <= order) && rows.every((i: any) => i.index >= order || i.state === 'Completed')) {
+          reason = '本段是最后一段，取消后整单按取消结束；托盘已到位请用“推进完成”。';
+        }
+      }
+      if (whole || reason) {
+        const target = isLift
+          ? '将结束这组换层指令。'
+          : `将取消控制单 #${row.task}（${row.barcode || '无条码'}），删除全部指令并通知 WMS 取消。`;
+        const note = '已下发给设备的动作不会停，线上的托盘需人工处理。确定吗？';
+        if (!(await this.dialog.confirm(reason + target + note))) return;
+      }
+      if ((await this.api.finishOrCancel(whole ? -row.id : row.id, false)) !== undefined) {
+        this.toast.show(whole || reason ? (isLift ? '已结束换层指令组' : `已取消控制单 #${row.task}`) : '已取消本段指令');
+        await this.refresh(false);
+      }
+    } finally {
+      this.setBusy(row.id, false);
+    }
+  }
+
+  private async groupRows(row: EquipmentTaskItem): Promise<any[]> {
+    if (!row.task || row.task === '0') return [];
+    const res = (await this.api.listByTask(row.task)) as any;
+    return Array.isArray(res?.items) ? res.items : [];
   }
 
   /** 下发设备指令对话框里的车辆下拉（换层指令选内核四向车） */

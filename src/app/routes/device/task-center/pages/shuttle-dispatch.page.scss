@@ -354,6 +354,9 @@
 
 .route-text { white-space: nowrap; }
 
+.step-text { margin-top: 4px; white-space: nowrap; }
+.wait-text { margin-top: 2px; color: var(--app-orange, #fa8c16); }
+
 // 状态胶囊在卡片行中用紧凑尺寸；只有进行中的点才呼吸
 .app-status {
   padding: 2px 10px 2px 8px;

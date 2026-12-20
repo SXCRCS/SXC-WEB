@@ -13,6 +13,7 @@ import {
   businessTypeMeta,
   equipmentStateMeta,
   JOB_KIND_LABELS,
+  parseTaskWait,
   rmsTaskKindLabel,
   severityFromFlowTone,
   userOpLabel
@@ -51,6 +52,7 @@ const JOB_STATUS_LABELS: Record<string, string> = {
   Pending: '待接收',
   Claimed: '已派车',
   Dispatched: '执行中',
+  Queued: '排队中',
   Executing: '执行中',
   Moving: '行驶中',
   PickedUp: '已取货',
@@ -175,11 +177,13 @@ function ticketOf(job: any): ShuttleTaskTicket | null {
     palletBarcode: str(job.palletBarcode),
     taskLevel: intOrNull(job.taskLevel),
     taskKind,
-    taskKindLabel: rmsTaskKindLabel(taskKind)
+    taskKindLabel: rmsTaskKindLabel(taskKind),
+    taskStatus: intOrNull(job.taskStatus),
+    wait: parseTaskWait(job.remark)
   };
 }
 
-/** 合并 flows 快照与 GET /api/kernel/jobs；jobs 中未出现在 flows 里的作业单独成行。 */
+/** 合并 flows 快照与 GET /api/kernel/jobs，只留未结束的；jobs 中未出现在 flows 里的作业单独成行。 */
 export function mergeShuttleTasks(
   snapshot: FlowSnapshot | null,
   jobsRaw: unknown,
@@ -197,6 +201,7 @@ export function mergeShuttleTasks(
     const isManual = verifiedManual(flow);
     const job = flow.jobId ? jobById.get(flow.jobId) ?? null : null;
     if (flow.jobId) seenJobIds.add(flow.jobId);
+    if (TERMINAL_STATUSES.has(flow.status)) continue;
 
     const vehicleId = flow.assignedVehicle ?? intOrNull(job?.claimedBy);
     const vehicleMeta = vehicleId != null ? vehicleById.get(vehicleId) : undefined;
@@ -210,16 +215,14 @@ export function mergeShuttleTasks(
       vehicleMeta?.tier ??
       intOrNull(job?.pickupLayer);
 
-    const flowTone = tone(flow);
-    const { severity, pillTone } = severityFromFlowTone(flowTone);
-    const terminal = TERMINAL_STATUSES.has(flow.status) || flow.scope === 'History';
+    // 后端把所有内核作业的留痕都标成 History（含未结束的），颜色按作业状态取。
+    const { severity, pillTone } = flow.scope === 'History' ? resolveJobSeverity(flow.status) : severityFromFlowTone(tone(flow));
     const hasRoute = !!flow.routeId && (flow.lastStep ?? 0) > 0;
-    const canCancelJob = !terminal && !isManual && !!flow.jobId;
-    const canCancelRoute = !terminal && hasRoute && vehicleId != null;
+    const canCancelJob = !isManual && !!flow.jobId;
+    const canCancelRoute = hasRoute && vehicleId != null;
 
     let cancelBlockedReason = '';
-    if (terminal) cancelBlockedReason = '任务已处于终态，不可取消';
-    else if (isManual) cancelBlockedReason = '人工移车无内核作业，可直接撤回路径或复位';
+    if (isManual) cancelBlockedReason = '人工移车无内核作业，可直接撤回路径或复位';
     else if (!flow.jobId) cancelBlockedReason = '未绑定内核作业单号';
 
     const startedStep = flow.steps.find(s => s.beganAtUtc || s.beganAtLocal);
@@ -240,8 +243,8 @@ export function mergeShuttleTasks(
       tone: pillTone,
       severity,
       isManual,
-      scope: flow.scope === 'History' ? 'History' : 'Live',
       assignedVehicle: vehicleId,
+      segment: intOrNull(job?.segment),
       tier,
       sourceCell,
       destCell,
@@ -249,6 +252,7 @@ export function mergeShuttleTasks(
       confirmedStep: flow.confirmedStep,
       grantedStep: flow.grantedStep,
       lastStep: flow.lastStep,
+      createdAt: str(job?.orderTimeUtc),
       startedAt,
       updatedAt: flow.updatedAtUtc,
       errorText: str(flow.errorText),
@@ -287,7 +291,6 @@ export function mergeShuttleTasks(
     const currentCell = vehicleMeta?.currentCell ?? null;
     const tier = extractTier(currentCell) ?? vehicleMeta?.tier ?? intOrNull(job.pickupLayer);
     const { severity, pillTone } = resolveJobSeverity(status);
-    const terminal = job.active !== true;
 
     out.push({
       id: jobId,
@@ -303,8 +306,8 @@ export function mergeShuttleTasks(
       tone: pillTone,
       severity,
       isManual: false,
-      scope: terminal ? 'History' : 'Live',
       assignedVehicle: vehicleId,
+      segment: intOrNull(job.segment),
       tier,
       sourceCell,
       destCell,
@@ -312,6 +315,7 @@ export function mergeShuttleTasks(
       confirmedStep: runningVehicle?.confirmedStep ?? null,
       grantedStep: runningVehicle?.grantedStep ?? null,
       lastStep: null,
+      createdAt: str(job.orderTimeUtc),
       startedAt: str(job.orderTimeUtc),
       updatedAt: str(job.updatedAtUtc),
       errorText: null,
@@ -321,9 +325,9 @@ export function mergeShuttleTasks(
       events: [],
       recovery: { allowed: false, action: null, reason: '', revision: null },
       canRecoverFlow: false,
-      canCancelJob: !terminal,
-      canCancelRoute: !terminal && !!runningVehicle?.routeId,
-      cancelBlockedReason: terminal ? '作业已完成或已取消，不可操作' : '',
+      canCancelJob: true,
+      canCancelRoute: !!runningVehicle?.routeId,
+      cancelBlockedReason: '',
       rawFlow: null
     });
   }
@@ -343,6 +347,7 @@ export function normalizeBusinessOrders(controlRaw: unknown): { total: number; i
     const sMeta = businessStatusMeta(row?.status, row?.endTime);
     return {
       controlId,
+      manageId: str(row?.manageID ?? row?.manageId),
       barcode: String(row?.barcode ?? ''),
       type: String(row?.type ?? ''),
       typeLabel: tMeta.label,
@@ -364,6 +369,37 @@ export function normalizeBusinessOrders(controlRaw: unknown): { total: number; i
   });
 
   return { total, items };
+}
+
+/** 历史任务记录：/api/control/history 的 OrderHistory → 业务单视图（IO_CONTROL_HIS 字段名不同）。 */
+export function normalizeBusinessHistory(rows: readonly Record<string, any>[]): BusinessOrderItem[] {
+  return rows.map((row: any) => {
+    const controlId = String(row?.controlId ?? '');
+    const tMeta = businessTypeMeta(row?.type);
+    const endTime = str(row?.endAt);
+    const sMeta = businessStatusMeta(row?.status, endTime);
+    return {
+      controlId,
+      manageId: str(row?.manageId),
+      barcode: String(row?.barcode ?? ''),
+      type: String(row?.type ?? ''),
+      typeLabel: tMeta.label,
+      typeTone: tMeta.tone,
+      status: String(row?.status ?? ''),
+      statusLabel: sMeta.label,
+      statusTone: sMeta.tone,
+      startCode: String(row?.startCode ?? ''),
+      endCode: String(row?.endCode ?? ''),
+      beginTime: str(row?.beginAt),
+      endTime,
+      materialName: str(row?.material),
+      goodsBarcode: null,
+      controlBatch: str(row?.batch),
+      remark: str(row?.remark),
+      errorText: str(row?.error),
+      flow: null
+    };
+  });
 }
 
 /** 本页控制单号（正整数，去重，至多 100 个），用于 flows/business?controlIds=。 */

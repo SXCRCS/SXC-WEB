@@ -7,7 +7,7 @@
     <nz-form-item>
       <nz-form-label>{{ 'routes.device.monitor.state' | translate }}</nz-form-label>
       <nz-form-control>
-        <nz-select [(ngModel)]="loaded">
+        <nz-select name="loaded" [(ngModel)]="loaded">
           <nz-option [nzValue]="true" [nzLabel]="'routes.device.monitor.load' | translate"></nz-option>
           <nz-option [nzValue]="false" [nzLabel]="'routes.device.monitor.unload' | translate"></nz-option>
         </nz-select>

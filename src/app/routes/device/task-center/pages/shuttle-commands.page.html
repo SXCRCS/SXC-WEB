@@ -5,10 +5,6 @@
   </header>
 
   <section class="cmd-filters">
-    <div class="seg" role="group">
-      <button type="button" [attr.aria-pressed]="!store.history()" (click)="store.setFilters({ history: false })">{{ key + 'live' | translate }}</button>
-      <button type="button" [attr.aria-pressed]="store.history()" (click)="store.setFilters({ history: true })">{{ key + 'history' | translate }}</button>
-    </div>
     <input type="search" inputmode="numeric" [value]="store.vehicle()" [placeholder]="key + 'vehicle' | translate"
       [attr.aria-label]="key + 'vehicle' | translate" (change)="store.setFilters({ vehicle: $any($event.target).value })">
     <input type="search" class="wide" [value]="store.jobId()" [placeholder]="key + 'jobId' | translate"

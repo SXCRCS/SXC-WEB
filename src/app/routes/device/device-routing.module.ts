@@ -7,6 +7,7 @@ import { MonitorComponent } from './monitor/monitor.component';
 import { RmsTaskHistoryComponent } from './rmstaskhis/rms-task-history.component';
 import { BusinessOrdersPage } from './task-center/pages/business-orders.page';
 import { EquipmentTasksPage } from './task-center/pages/equipment-tasks.page';
+import { ShuttleCommandHistoryPage } from './task-center/pages/shuttle-command-history.page';
 import { ShuttleCommandsPage } from './task-center/pages/shuttle-commands.page';
 import { ShuttleDispatchPage } from './task-center/pages/shuttle-dispatch.page';
 import { DevicerouteComponent } from './vehicle/deviceroute/deviceroute.component';
@@ -33,6 +34,10 @@ const routes: Routes = [
   {
     path: 'vcommand',
     component: ShuttleCommandsPage
+  },
+  {
+    path: 'vcommandhis',
+    component: ShuttleCommandHistoryPage
   },
   {
     path: 'vinstruction',

@@ -59,6 +59,7 @@ const MENU_ROUTE_VISUALS: Record<string, { icon: string; dark: string; light: st
   '/device/instruction': { icon: 'control', dark: '#a78bfa', light: '#6366f1' },
   '/device/vtask': { icon: 'deployment-unit', dark: '#60a5fa', light: '#1677ff' },
   '/device/vcommand': { icon: 'ordered-list', dark: '#22d3ee', light: '#0891b2' },
+  '/device/vcommandhis': { icon: 'history', dark: '#67e8f9', light: '#0e7490' },
   '/device/vvehicles': { icon: 'car', dark: '#34d399', light: '#059669' },
   '/device/deviceroute': { icon: 'node-index', dark: '#2dd4bf', light: '#0d9488' },
   '/device/applyhis': { icon: 'audit', dark: '#93c5fd', light: '#2563eb' },

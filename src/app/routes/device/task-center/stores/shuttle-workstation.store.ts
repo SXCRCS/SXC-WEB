@@ -21,7 +21,6 @@ import type {
   ManualCommandRequest,
   ShuttleDetailTab,
   ShuttleKindFilter,
-  ShuttleTaskScope,
   ShuttleTaskView,
   ShuttleViewMode
 } from '../models/task-center.models';
@@ -80,7 +79,6 @@ export class ShuttleWorkstationStore {
   private lastTrackedTier: number | null = null;
   private pendingTargetId: string | null = null;
 
-  readonly scope = signal<ShuttleTaskScope>('active');
   readonly viewMode = signal<ShuttleViewMode>('task');
   readonly kindFilter = signal<ShuttleKindFilter>('all');
   readonly detailTab = signal<ShuttleDetailTab>('route');
@@ -96,7 +94,7 @@ export class ShuttleWorkstationStore {
   readonly deviceTasksSupported = signal(true);
   /** 物理帧读取失败原因（非 404/405/501）；失败时保留上次数据。 */
   readonly deviceTasksError = signal('');
-  /** 底部设备指令面板“全部”：最近 100 条，随主轮询刷新，折叠或只看当前作业时不请求。 */
+  /** 底部设备指令面板“全部”：只读实时表 device_task（不含历史），最近 100 条，随主轮询刷新，折叠或只看当前作业时不请求。 */
   readonly fleetTasksOpen = signal(true);
   readonly fleetTasksOnlySelected = signal(false);
   readonly fleetTasks = signal<KernelDeviceTaskItem[]>([]);
@@ -112,6 +110,8 @@ export class ShuttleWorkstationStore {
   readonly detailPaneOpen = signal(true);
   readonly manualPreviewTier = signal<number | null>(null);
   readonly pageHidden = signal(typeof document !== 'undefined' && document.hidden);
+  /** 本页自动刷新开关：关掉后暂停 3.5 秒主轮询与 10 秒设备指令轮询，已显示的数据保持不变。 */
+  readonly autoRefresh = signal(true);
   readonly loading = signal(true);
   readonly loadError = signal('');
   readonly userOpsError = signal('');
@@ -131,14 +131,9 @@ export class ShuttleWorkstationStore {
     return this.floorCache.tiers(0);
   });
 
-  readonly scopeTasks = computed(() => {
-    const history = this.scope() === 'history';
-    return this.allTasks().filter(t => (t.scope === 'History') === history);
-  });
-
-  /** 类别胶囊上的数量（基于当前"进行中 / 历史归档"范围）。 */
+  /** 类别胶囊上的数量。 */
   readonly kindCounts = computed(() => {
-    const list = this.scopeTasks();
+    const list = this.allTasks();
     const counts: Record<ShuttleKindFilter, number> = { all: list.length, alert: 0, transport: 0, charge: 0, manual: 0 };
     for (const t of list) {
       for (const key of KIND_FILTER_KEYS) if (matchesKind(t, key)) counts[key]++;
@@ -149,7 +144,7 @@ export class ShuttleWorkstationStore {
   readonly filteredTasks = computed(() => {
     const kind = this.kindFilter();
     const kw = this.keyword().trim().toLowerCase();
-    return this.scopeTasks().filter(item => {
+    return this.allTasks().filter(item => {
       if (kind !== 'all' && !matchesKind(item, kind)) return false;
       if (!kw) return true;
       const fields = [
@@ -254,7 +249,7 @@ export class ShuttleWorkstationStore {
     const onVisibility = () => {
       const hidden = typeof document !== 'undefined' && document.hidden;
       this.pageHidden.set(hidden);
-      if (!hidden && this.alive) {
+      if (!hidden && this.alive && this.autoRefresh()) {
         void this.refresh(false);
       }
     };
@@ -265,12 +260,10 @@ export class ShuttleWorkstationStore {
     this.attentionLink.bind(['flow', 'rmstask'], this.destroyRef, target => {
       if (target.kind === 'flow') {
         this.viewMode.set('task');
-        this.scope.set('active');
         this.pendingTargetId = target.id;
         this.missedTargetId.set(null);
       } else if (target.kind === 'rmstask') {
         this.viewMode.set('task');
-        this.scope.set('active');
         this.keyword.set(target.id);
       }
       void this.refresh(false);
@@ -302,13 +295,6 @@ export class ShuttleWorkstationStore {
     void this.refresh(true);
   }
 
-  setScope(scope: ShuttleTaskScope): void {
-    if (this.scope() === scope) return;
-    this.scope.set(scope);
-    this.kindFilter.set('all');
-    this.selectTask(this.filteredTasks()[0] ?? null);
-  }
-
   /** 切换右侧子页签；进入操作审计时立即读一次人工操作留痕，之后随轮询刷新。 */
   setDetailTab(tab: ShuttleDetailTab): void {
     if (this.detailTab() === tab) return;
@@ -318,7 +304,7 @@ export class ShuttleWorkstationStore {
 
   /** 按车队看时点选车辆：有作业就选中其作业，否则只把楼层图切到该车所在层。 */
   selectVehicle(vehicle: KernelVehicleSummary): void {
-    const task = this.allTasks().find(t => t.scope === 'Live' && t.assignedVehicle === vehicle.rmsId);
+    const task = this.allTasks().find(t => t.assignedVehicle === vehicle.rmsId);
     if (task) {
       this.selectTask(task);
     } else if (vehicle.tier != null) {
@@ -331,16 +317,40 @@ export class ShuttleWorkstationStore {
   selectDeviceTask(frame: KernelDeviceTaskItem): void {
     const task = this.allTasks().find(t => frame.jobId != null
       ? t.jobId === frame.jobId
-      : frame.active && t.scope === 'Live' && t.assignedVehicle === frame.rmsId);
+      : frame.active && t.assignedVehicle === frame.rmsId);
     if (!task) {
       this.toast.show(this.i18n.translate('routes.device.kernelFlow.deviceTasks.notListed'));
       return;
     }
     this.viewMode.set('task');
-    this.scope.set(task.scope === 'History' ? 'history' : 'active');
     this.kindFilter.set('all');
     this.keyword.set('');
     this.selectTask(task);
+  }
+
+  /** 暂停 / 恢复本页自动刷新：暂停时清掉轮询定时器并作废在途请求；恢复时立即刷新一次再继续轮询。 */
+  toggleAutoRefresh(): void {
+    if (this.autoRefresh()) {
+      this.autoRefresh.set(false);
+      this.pollSeq++;
+      this.detailSeq++;
+      this.fleetSeq++;
+      if (this.pollTimer) {
+        clearTimeout(this.pollTimer);
+        this.pollTimer = null;
+      }
+      if (this.deviceTaskTimer) {
+        clearTimeout(this.deviceTaskTimer);
+        this.deviceTaskTimer = null;
+      }
+      this.loading.set(false);
+      this.deviceTasksLoading.set(false);
+      this.fleetTasksLoading.set(false);
+      return;
+    }
+    this.autoRefresh.set(true);
+    void this.refresh(false);
+    this.restartDeviceTasks(this.deviceTaskQuery());
   }
 
   /** 暂停 / 恢复全站派车。 */
@@ -507,7 +517,7 @@ export class ShuttleWorkstationStore {
   private async pollTasks(seq: number): Promise<void> {
     const [flowRes, jobsRes, vehiclesRes, siteRes] = await Promise.allSettled([
       this.taskApi.fetchFlows(),
-      this.taskApi.fetchJobs(false, 200),
+      this.taskApi.fetchJobs(),
       this.taskApi.fetchVehicles(),
       this.taskApi.fetchSiteRuntime()
     ]);
@@ -534,7 +544,6 @@ export class ShuttleWorkstationStore {
     if (this.pendingTargetId) {
       const hit = merged.find(t => t.flowId === this.pendingTargetId || t.jobId === this.pendingTargetId);
       if (hit) {
-        if (hit.scope === 'History') this.scope.set('history');
         this.kindFilter.set('all');
         this.selectTask(hit);
       } else {
@@ -554,7 +563,7 @@ export class ShuttleWorkstationStore {
     if (!this.fleetTasksOpen() || this.fleetTasksOnlySelected() || this.pageHidden()) return;
     const current = () => this.alive && seq === this.fleetSeq;
     try {
-      const res = await this.taskApi.fetchDeviceTasks({ limit: 100 });
+      const res = await this.taskApi.fetchDeviceTasks({ history: false, limit: 100 });
       if (!current()) return;
       this.fleetTasksSupported.set(res.supported);
       this.fleetTasks.set(res.items);
@@ -601,6 +610,7 @@ export class ShuttleWorkstationStore {
   }
 
   private scheduleDeviceTasks(query: DeviceTaskQuery, seq: number): void {
+    if (!this.autoRefresh()) return;
     this.deviceTaskTimer = this.zone.runOutsideAngular(() => setTimeout(() => {
       this.deviceTaskTimer = null;
       if (!this.alive || seq !== this.detailSeq) return;
@@ -665,7 +675,7 @@ export class ShuttleWorkstationStore {
   }
 
   private scheduleNextPoll(): void {
-    if (!this.alive || this.pollTimer) return;
+    if (!this.alive || !this.autoRefresh() || this.pollTimer) return;
     // 轮询定时器放在 zone 外：回调里只更新 signal，不触发整页变更检测。
     this.pollTimer = this.zone.runOutsideAngular(() => setTimeout(() => {
       this.pollTimer = null;

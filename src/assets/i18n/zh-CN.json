@@ -88,6 +88,7 @@
       "job_resequence_requested": "请求作业重排",
       "evasion_continuation": "避让续程",
       "request_deadline_exceeded": "请求超时",
+      "manual_check_required": "需人工核对",
       "recovery_inconsistent": "重启核对不一致",
       "adapter_contract_violation": "设备上报违约"
     }
@@ -117,7 +118,7 @@
   },
   "rmsTaskHistory": {
     "title": "四向车工单记录",
-    "subtitle": "已完成归档的四向车工单（rms_tasks_his），按结束日期查询",
+    "subtitle": "已完成和已取消的四向车工单（rms_tasks_his），按结束日期查询",
     "today": "今天",
     "refresh": "刷新",
     "all": "全部",
@@ -127,6 +128,9 @@
     "failed": "未能读取工单记录。",
     "count": "共 {count} 条",
     "empty": "没有工单记录",
+    "status": "状态",
+    "completed": "已完成",
+    "cancelled": "已取消",
     "prev": "上一页",
     "next": "下一页",
     "endTime": "结束时间",
@@ -145,9 +149,18 @@
   },
   "shuttleCommands": {
     "title": "四向车指令",
-    "subtitle": "四向车分段设备指令（device_task）；实时只含执行中和刚结束的，结束一分钟后转入历史",
+    "subtitle": "四向车分段设备指令（device_task）；实时只含执行中和刚结束的，结束一分钟后转入“四向车指令记录”",
     "live": "实时",
     "history": "历史",
+    "vehicle": "车号",
+    "jobId": "作业号",
+    "refresh": "刷新",
+    "limitHint": "最多显示最近 {limit} 条",
+    "failed": "未能读取设备指令："
+  },
+  "shuttleCommandHistory": {
+    "title": "四向车指令记录",
+    "subtitle": "已结束的四向车分段设备指令（device_task_his），按历史表查询",
     "vehicle": "车号",
     "jobId": "作业号",
     "refresh": "刷新",
@@ -429,6 +442,18 @@
       },
       "kernelFlow": {
         "title": "任务追踪",
+        "taskWait": {
+          "lane": {
+            "wait_inner": "等待里侧货位 {cell} 先入库",
+            "inner_empty": "里侧货位 {cell} 空着，没有入库任务",
+            "blocked": "被货位 {cell} 的货挡住，需先移走",
+            "wait_outbound": "等待货位 {cell} 先出库",
+            "wait_inbound": "等待货位 {cell} 先入库"
+          },
+          "endpoint": {
+            "occupied": "起点或终点停着 {rmsId} 号车"
+          }
+        },
         "traceLoadFailed": "流程留痕读取失败，本页单据暂不显示流程：",
         "ticket": {
           "order": "业务单",
@@ -440,7 +465,7 @@
           "show": "展开右侧详情"
         },
         "pollFailed": "以下数据刷新失败，页面保留上次成功的结果：",
-        "targetMissed": "未在当前任务中找到 {id}，可能已结束或尚未派发。",
+        "targetMissed": "未在当前任务中找到 {id}，可能尚未派发或已结束；已结束的请到“四向车工单记录”查看。",
         "deviceTasksLoadFailed": "物理帧读取失败，显示的是上次结果：",
         "sources": {
           "flows": "任务流程",
@@ -449,7 +474,7 @@
         },
         "deviceTasks": {
           "pickHint": "点击定位到所属作业，在右侧处理",
-          "notListed": "当前作业列表里没有这条任务所属的作业，可能是较早的记录。",
+          "notListed": "当前作业列表里没有这条指令所属的作业，可能已结束；已结束的请到“四向车工单记录”查看。",
           "kind": "动作",
           "state": "状态",
           "path": "起 → 终",
@@ -482,7 +507,9 @@
           "kinds": {
             "Straight": "直行",
             "Wait": "等待",
-            "InPlace": "原地动作"
+            "InPlace": "原地动作",
+            "PickUp": "取货",
+            "DropOff": "放货"
           },
           "states": {
             "Sent": "已下发",
@@ -1729,6 +1756,7 @@
     "09022": "四向车更换楼层和当前楼层一致。",
     "09023": "当前任务类型不允许修改步骤。",
     "09024": "修改错误危险操作会导致撞车。",
-    "09025": "状态未改变。"
+    "09025": "状态未改变。",
+    "09036": "不能取消"
   }
 }

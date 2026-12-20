@@ -9,6 +9,12 @@
       }
     </div>
     <div class="header-r">
+      <app-smart-action-btn
+        [label]="store.autoRefresh() ? 'Ⅱ 关闭自动刷新' : '▶ 开启自动刷新'"
+        [tone]="store.autoRefresh() ? 'default' : 'warn'"
+        size="sm"
+        [tooltip]="store.autoRefresh() ? '暂停本页列表和底部设备指令的自动轮询，已显示的数据保持不动' : '恢复自动轮询并立即刷新一次'"
+        (clicked)="store.toggleAutoRefresh()" />
       @if (store.siteRuntime(); as site) {
         <app-smart-action-btn
           [label]="site.paused ? '▶ 恢复派车' : 'Ⅱ 暂停派车'"
@@ -28,10 +34,6 @@
         <button type="button" [class.active]="store.viewMode() === 'fleet'" (click)="store.viewMode.set('fleet')">按车队看</button>
       </div>
       @if (store.viewMode() === 'task') {
-        <div class="seg-pill" role="tablist">
-          <button type="button" [class.active]="store.scope() === 'active'" (click)="store.setScope('active')">进行中</button>
-          <button type="button" [class.active]="store.scope() === 'history'" (click)="store.setScope('history')">历史归档</button>
-        </div>
         @for (chip of kindChips; track chip.key) {
           <button type="button" class="chip-filter" [class.active]="store.kindFilter() === chip.key" (click)="store.kindFilter.set(chip.key)">
             {{ chip.label }} <span class="chip-cnt">{{ store.kindCounts()[chip.key] }}</span>
@@ -88,6 +90,8 @@
                     <span [class]="'app-status tone-' + row.tone">
                       <span class="app-status-dot" [class.pulse]="row.severity === 'active'"></span>{{ row.statusLabel }}
                     </span>
+                    @if (stepText(row); as step) { <div class="sub step-text">{{ step }}</div> }
+                    @if (row.ticket?.wait; as wait) { <div class="sub wait-text">{{ waitKey + wait.code | translate: wait }}</div> }
                   </td>
                   <td>
                     <div class="cell-main mono">{{ row.jobId || row.flowId }}</div>
@@ -95,6 +99,9 @@
                       {{ row.ticket?.taskKindLabel ?? row.kindLabel }} · {{ row.tier != null ? row.tier + 'F' : '--' }}
                       @if (row.ticket; as ticket) { · {{ 'routes.device.kernelFlow.ticket.level' | translate }} {{ ticket.taskLevel ?? '--' }} }
                     </div>
+                    @if (row.createdAt) {
+                      <div class="sub mono">创建 {{ createdText(row) }}</div>
+                    }
                   </td>
                   <td>
                     <div class="mono route-text">{{ row.sourceCell || '--' }} → {{ row.destCell || '--' }}</div>
@@ -113,7 +120,7 @@
                     </div>
                   </td>
                   <td>
-                    <div class="cell-main mono">{{ row.assignedVehicle != null ? row.assignedVehicle + ' 车' : '待派车' }}</div>
+                    <div class="cell-main mono">{{ vehicleText(row) }}</div>
                     <div class="sub mono">{{ row.currentCell || '--' }}</div>
                   </td>
                   <td>
@@ -161,7 +168,7 @@
       <aside class="right-pane">
         <app-embedded-floor-preview
           [expanded]="store.floorPreviewOpen()"
-          [paused]="store.pageHidden()"
+          [paused]="store.pageHidden() || !store.autoRefresh()"
           [activeTier]="store.effectivePreviewTier()"
           [floorMap]="store.previewFloorMap()"
           [vehicles]="store.previewFloorVehicles()"

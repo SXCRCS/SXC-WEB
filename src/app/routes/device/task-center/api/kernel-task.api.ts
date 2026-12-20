@@ -27,11 +27,12 @@ export class KernelTaskApi {
     return firstValueFrom(this.flowApi.business(controlIds));
   }
 
-  async fetchJobs(activeOnly = false, limit = 200): Promise<unknown> {
+  /** 未结束的内核作业（含待派车、待人工）；已结束的在“四向车工单记录”页查。 */
+  async fetchJobs(): Promise<unknown> {
     return firstValueFrom(
       this.http
         .get<unknown>(`${this.base}/jobs`, {
-          params: { activeOnly: String(activeOnly), limit: String(limit) }
+          params: { activeOnly: 'true', limit: '500' }
         })
         .pipe(timeout(10_000))
     );
@@ -87,7 +88,8 @@ export class KernelTaskApi {
   }
 
   /**
-   * 四向车设备指令。带作业号时后端实时表与历史表一起查；不带作业号时 history 为 true 查历史表 device_task_his，否则查实时表。
+   * 四向车设备指令。带作业号时后端实时表与历史表一起查；不带作业号时 history 为 true 只查历史表 device_task_his，
+   * 为 false 只查实时表 device_task（调度台底部面板），不传则两张表一起查。
    */
   async fetchDeviceTasks(params: {
     jobId?: string | null;
@@ -98,7 +100,7 @@ export class KernelTaskApi {
     const query: Record<string, string> = { limit: String(params.limit ?? 50) };
     if (params.jobId) query['jobId'] = params.jobId;
     if (params.rmsId != null) query['rmsId'] = String(params.rmsId);
-    if (params.history) query['history'] = 'true';
+    if (params.history != null) query['history'] = String(params.history);
     try {
       const raw = await firstValueFrom(
         this.http.get<unknown>(`${this.base}/device-tasks`, { params: query }).pipe(timeout(8_000))

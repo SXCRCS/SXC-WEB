@@ -5,7 +5,7 @@ import type { KernelDeviceTaskItem } from '../models/task-center.models';
 
 const POLL_MS = 5000;
 
-/** 四向车指令页：实时（device_task，定时刷新）或历史（device_task_his，手动刷新），可按车号、作业号过滤。 */
+/** 四向车指令页：实时 device_task，定时刷新；可按车号、作业号过滤。历史在“四向车指令记录”页。 */
 @Injectable()
 export class ShuttleCommandStore {
   private readonly destroyRef = inject(DestroyRef);
@@ -17,7 +17,6 @@ export class ShuttleCommandStore {
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   readonly limit = 200;
-  readonly history = signal(false);
   readonly vehicle = signal('');
   readonly jobId = signal('');
   readonly items = signal<KernelDeviceTaskItem[]>([]);
@@ -27,7 +26,7 @@ export class ShuttleCommandStore {
 
   constructor() {
     const onVisibility = () => {
-      if (!document.hidden && this.alive && !this.history()) void this.refresh();
+      if (!document.hidden && this.alive) void this.refresh();
     };
     document.addEventListener('visibilitychange', onVisibility);
     this.destroyRef.onDestroy(() => {
@@ -39,8 +38,7 @@ export class ShuttleCommandStore {
     void this.refresh();
   }
 
-  setFilters(patch: { history?: boolean; vehicle?: string; jobId?: string }): void {
-    if (patch.history !== undefined) this.history.set(patch.history);
+  setFilters(patch: { vehicle?: string; jobId?: string }): void {
     if (patch.vehicle !== undefined) this.vehicle.set(patch.vehicle);
     if (patch.jobId !== undefined) this.jobId.set(patch.jobId);
     void this.refresh();
@@ -57,7 +55,7 @@ export class ShuttleCommandStore {
     this.loading.set(true);
     try {
       const res = await this.api.fetchDeviceTasks({
-        history: this.history(),
+        history: false,
         rmsId: /^\d+$/.test(vehicle) ? Number(vehicle) : null,
         jobId: this.jobId().trim() || null,
         limit: this.limit
@@ -71,7 +69,7 @@ export class ShuttleCommandStore {
     } finally {
       if (current()) {
         this.loading.set(false);
-        if (!this.history()) this.scheduleNext();
+        this.scheduleNext();
       }
     }
   }
@@ -80,7 +78,7 @@ export class ShuttleCommandStore {
     // 轮询定时器放在 zone 外：回调里只更新 signal，不触发整页变更检测。
     this.timer = this.zone.runOutsideAngular(() => setTimeout(() => {
       this.timer = null;
-      if (!this.alive || this.history()) return;
+      if (!this.alive) return;
       if (document.hidden) {
         this.scheduleNext();
         return;

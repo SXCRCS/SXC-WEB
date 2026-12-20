@@ -1,0 +1,21 @@
+.date-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.date-input {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--app-border-split);
+  border-radius: 6px;
+  background: var(--app-bg-card);
+  color: var(--app-text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-sep {
+  color: var(--app-text-3);
+}

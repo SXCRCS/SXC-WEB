@@ -388,7 +388,7 @@
   col.col-route { width: 156px; }
   col.col-barcode { width: 162px; }
   col.col-time { width: auto; }
-  col.col-ops { width: 204px; }
+  col.col-ops { width: 370px; }
 
   thead th {
     position: sticky;
@@ -614,6 +614,23 @@
   justify-content: flex-end;
   gap: 6px;
   flex-wrap: nowrap;
+}
+
+.op-group .cancel-order-btn {
+  border-color: color-mix(in srgb, var(--app-error) 38%, transparent);
+  background: var(--app-error-bg);
+  color: var(--app-error);
+
+  &:hover:not(:disabled) {
+    border-color: var(--app-error);
+    background: var(--app-error);
+    color: #fff;
+  }
+
+  &:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+  }
 }
 
 .jump-btn {

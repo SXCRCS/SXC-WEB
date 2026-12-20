@@ -30,6 +30,7 @@ export class KernelCommandApi {
     if (req.vehicle != null) bodyPayload['vehicle'] = req.vehicle;
     if (req.cell) bodyPayload['cell'] = req.cell;
     if (req.jobId) bodyPayload['jobId'] = req.jobId;
+    if (req.loaded !== undefined) bodyPayload['loaded'] = req.loaded;
     if (req.backMm != null) bodyPayload['backMm'] = req.backMm;
     if (req.immediate !== undefined) bodyPayload['immediate'] = req.immediate;
 

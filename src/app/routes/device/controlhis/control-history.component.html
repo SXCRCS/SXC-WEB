@@ -1,65 +1,206 @@
-<section class="ledger" [attr.aria-label]="key+'title'|translate">
-  <header>
-    <span class="bell">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/>
-      </svg>
-    </span>
-    <div class="title">
-      <h1>{{key+'title'|translate}}</h1>
-      <small>{{key+'subtitle'|translate}}</small>
+<div class="orders-shell">
+  <header class="page-topbar">
+    <div class="title-block">
+      <h2>{{ key + 'title' | translate }}</h2>
+      <span class="sub-tag">{{ key + 'subtitle' | translate }}</span>
+    </div>
+    <div class="top-actions">
+      <span class="sync-stamp">
+        @if (loading) {
+          {{ key + 'reading' | translate }}
+        } @else {
+          {{ key + 'count' | translate: { count: count } }}
+        }
+      </span>
+      <app-smart-action-btn
+        [label]="(key + 'refresh') | translate"
+        icon="reload"
+        tone="subtle"
+        size="sm"
+        [state]="loading ? 'loading' : 'idle'"
+        (clicked)="load()" />
+      <app-smart-action-btn
+        [label]="(key + 'export') | translate"
+        icon="download"
+        tone="primary"
+        size="sm"
+        [disabled]="!count || exporting"
+        [state]="exporting ? 'loading' : 'idle'"
+        (clicked)="export()" />
     </div>
   </header>
-  <div class="analysis" [attr.aria-busy]="loading">
-    <section class="sheet">
-      <div class="filters">
-        <div class="calendar">
-          <input type="search" [value]="keyword" [placeholder]="key+'find'|translate" [attr.aria-label]="key+'find'|translate"
-            (input)="keyword=$any($event.target).value;filter()">
-          <select [attr.aria-label]="key+'type'|translate" (change)="type=$any($event.target).value;filter()">
-            <option value="">{{key+'type'|translate}}</option>
-            @for(o of types; track o.value){ <option [value]="o.value">{{o.label}}</option> }
-          </select>
-          <select [attr.aria-label]="key+'status'|translate" (change)="status=$any($event.target).value;filter()">
-            <option value="">{{key+'status'|translate}}</option>
-            @for(o of statuses; track o.value){ <option [value]="o.value">{{o.label}}</option> }
-          </select>
-          <input type="date" [value]="from" [attr.aria-label]="range+'from'|translate" (change)="from=$any($event.target).value;load()">
-          <span>–</span>
-          <input type="date" [value]="to" [attr.aria-label]="range+'to'|translate" (change)="to=$any($event.target).value;load()">
-          <button type="button" (click)="today()">{{key+'today'|translate}}</button>
-          <button type="button" [disabled]="loading" (click)="load()">{{key+'refresh'|translate}}</button>
-        </div>
-      </div>
-      @if (error) {
-        <div role="alert" class="message error">{{error|translate}} <button type="button" (click)="load()">{{common+'retry'|translate}}</button></div>
-      } @else {
-        <div class="scope">
-          <strong>{{from===to ? from : from+' – '+to}}</strong>
-          <span>{{loading ? (key+'reading'|translate) : (key+'count'|translate:{count: sheet.rows.length})}}</span>
-          @if (truncated) { <span>{{key+'truncated'|translate:{count: loaded} }}</span> }
-          <button type="button" class="export" [disabled]="!sheet.rows.length || exporting" (click)="export()">{{key+'export'|translate}}</button>
-        </div>
-        <div class="scroll">
-          <table>
-            <thead><tr>@for(h of sheet.headers; track $index){ <th>{{h}}</th> }</tr></thead>
-            <tbody>
-              @for(row of rows; track $index){
-                <tr>@for(cell of row; track $index){ <td>{{cell === '' ? '—' : cell}}</td> }</tr>
-              } @empty { @if(!loading){ <tr><td class="none" [attr.colspan]="sheet.headers.length">{{key+'empty'|translate}}</td></tr> } }
-            </tbody>
-          </table>
-        </div>
-        @if (pages > 1) {
-          <div class="filters">
-            <div class="calendar">
-              <button type="button" [attr.aria-label]="key+'prev'|translate" [disabled]="page===1" (click)="page=page-1">‹</button>
-              <span>{{page}} / {{pages}}</span>
-              <button type="button" [attr.aria-label]="key+'next'|translate" [disabled]="page===pages" (click)="page=page+1">›</button>
-            </div>
-          </div>
-        }
+
+  <section class="filterbar">
+    <nz-select
+      class="f-select"
+      nzSize="small"
+      [ngModel]="status"
+      (ngModelChange)="setStatus($event)">
+      <nz-option [nzValue]="''" [nzLabel]="(key + 'status') | translate" />
+      @for (opt of statuses; track opt.value) {
+        <nz-option [nzValue]="opt.value" [nzLabel]="opt.label" />
       }
-    </section>
+    </nz-select>
+
+    <nz-select
+      class="f-select"
+      nzSize="small"
+      [ngModel]="type"
+      (ngModelChange)="setType($event)">
+      <nz-option [nzValue]="''" [nzLabel]="(key + 'type') | translate" />
+      @for (opt of types; track opt.value) {
+        <nz-option [nzValue]="opt.value" [nzLabel]="opt.label" />
+      }
+    </nz-select>
+
+    <div class="date-range">
+      <input
+        class="date-input"
+        type="date"
+        [value]="from"
+        [attr.aria-label]="(range + 'from') | translate"
+        (change)="from = $any($event.target).value; load()" />
+      <span class="date-sep">–</span>
+      <input
+        class="date-input"
+        type="date"
+        [value]="to"
+        [attr.aria-label]="(range + 'to') | translate"
+        (change)="to = $any($event.target).value; load()" />
+      <button type="button" class="link-btn" (click)="today()">{{ key + 'today' | translate }}</button>
+    </div>
+
+    <nz-input-wrapper class="f-search">
+      <i nz-icon nzType="search" nzInputPrefix></i>
+      <input
+        nz-input
+        nzSize="small"
+        [placeholder]="(key + 'find') | translate"
+        [ngModel]="keyword"
+        (ngModelChange)="onKeyword($event)" />
+    </nz-input-wrapper>
+  </section>
+
+  @if (error) {
+    <nz-alert nzType="error" [nzMessage]="error | translate" nzShowIcon />
+  }
+  @if (traceError) {
+    <nz-alert nzType="warning" [nzMessage]="('routes.device.kernelFlow.traceLoadFailed' | translate) + traceError" nzShowIcon />
+  }
+  @if (truncated) {
+    <nz-alert nzType="warning" [nzMessage]="(key + 'truncated') | translate: { count: loaded }" nzShowIcon />
+  }
+
+  <div class="orders-split">
+    <div class="orders-table-pane">
+      <nz-table
+        class="app-card-table"
+        [nzData]="pageOrders"
+        [nzLoading]="loading"
+        [nzShowPagination]="false"
+        [nzFrontPagination]="false"
+        nzSize="middle">
+        <thead>
+          <tr>
+            <th>管理单号</th>
+            <th>类型</th>
+            <th>状态</th>
+            <th>托盘条码</th>
+            <th>起点 → 终点</th>
+            <th>留痕与穿透</th>
+            <th>下发时间</th>
+            <th>结束时间</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of pageOrders; track row.controlId) {
+            <tr [class]="rowClass(row)" (click)="selectOrder(row)">
+              <td><strong>#{{ row.controlId }}</strong></td>
+              <td><span [class]="'app-status tone-' + row.typeTone">{{ row.typeLabel }}</span></td>
+              <td><span [class]="'app-status tone-' + row.statusTone">{{ row.statusLabel }}</span></td>
+              <td class="mono">{{ row.barcode || '--' }}</td>
+              <td class="mono">{{ row.startCode || '--' }} → {{ row.endCode || '--' }}</td>
+              <td (click)="$event.stopPropagation()">
+                <div class="penetration-links">
+                  @if (row.flow?.linkState; as ls) {
+                    <span class="trace-pill">{{ originLabels[ls] }}</span>
+                  }
+                  <button type="button" class="link-btn" (click)="jumpToShuttle(row)">四向车</button>
+                  <button type="button" class="link-btn" (click)="jumpToEquipment(row.controlId)">设备段</button>
+                </div>
+              </td>
+              <td class="mono">{{ fullTime(row.beginTime) }}</td>
+              <td class="mono">{{ fullTime(row.endTime) }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8"><nz-empty [nzNotFoundContent]="(key + 'empty') | translate" /></td>
+            </tr>
+          }
+        </tbody>
+      </nz-table>
+
+      <div class="pager-bar">
+        <nz-pagination
+          nzSize="small"
+          [nzPageIndex]="page"
+          [nzPageSize]="pageSize"
+          [nzTotal]="count"
+          (nzPageIndexChange)="changePage($event)" />
+      </div>
+    </div>
+
+    @if (selectedOrder; as ord) {
+      <aside class="trace-drawer">
+        <header class="drawer-head">
+          <div>
+            <strong>控制单 #{{ ord.controlId }} · {{ ord.typeLabel }}</strong>
+            <div class="sub">{{ ord.barcode || '无条码' }} · {{ ord.startCode || '--' }} → {{ ord.endCode || '--' }}</div>
+          </div>
+          <span [class]="'app-status tone-' + ord.statusTone">{{ ord.statusLabel }}</span>
+        </header>
+
+        <div class="drawer-body">
+          @if (ord.errorText) {
+            <div class="err-box">{{ ord.errorText }}</div>
+          }
+
+          <div class="meta-card">
+            <div><span>物料名称：</span><strong>{{ ord.materialName || '--' }}</strong></div>
+            <div><span>任务批次：</span><strong>{{ ord.controlBatch || '--' }}</strong></div>
+            <div><span>备注：</span><strong>{{ ord.remark || '--' }}</strong></div>
+          </div>
+
+          <div class="trace-section">
+            <div class="sec-title">业务留痕链路（扫码 → 拆段 → 车/设备 → 回执）</div>
+            @if (traceLoading) {
+              <div class="sub">正在读取留痕…</div>
+            } @else if (traceSteps(ord).length) {
+              <ol class="step-list">
+                @for (step of traceSteps(ord); track step.id) {
+                  <li [class]="'step-item state-' + step.state.toLowerCase()">
+                    <span class="dot"></span>
+                    <div class="step-content">
+                      <div class="st-top">
+                        <strong>{{ step.title }}</strong>
+                        <span>{{ stepLabels[step.state] }}</span>
+                      </div>
+                      <div class="st-meta">
+                        @if (stepTime(step); as tm) { <span>{{ tm }}</span> }
+                        @if (stepDur(step); as dur) { <span>· {{ dur }}</span> }
+                        @if (step.evidence) { <span>· {{ step.evidence }}</span> }
+                      </div>
+                      @if (step.reason) { <div class="st-reason">{{ step.reason }}</div> }
+                    </div>
+                  </li>
+                }
+              </ol>
+            } @else {
+              <nz-empty nzNotFoundContent="暂未匹配到留痕轨迹" />
+            }
+          </div>
+        </div>
+      </aside>
+    }
   </div>
-</section>
+</div>

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, Input, Output, inject, signal } from '@angular/core';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 
-/** Two-step inline danger confirmation button (auto-cancels after 4 seconds). */
+/** Two-step inline danger confirmation button (auto-cancels after 4 seconds, longer for long prompts). */
 @Component({
   selector: 'app-inline-confirm-btn',
   standalone: true,
@@ -86,7 +86,7 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
       background: var(--app-primary-bg);
       border-color: var(--app-primary-border);
     }
-    .prompt { font-size: 11.5px; font-weight: 700; color: var(--app-error); white-space: nowrap; }
+    .prompt { font-size: 11.5px; font-weight: 700; color: var(--app-error); }
     .confirm-bar.tone-primary .prompt { color: var(--app-primary); }
     .ok-btn, .cancel-btn {
       height: 22px;
@@ -153,7 +153,7 @@ export class InlineConfirmBtnComponent {
     this.timer = setTimeout(() => {
       this.armed.set(false);
       this.cdr.markForCheck();
-    }, 4000);
+    }, Math.max(4000, this.confirmText.length * 250));
   }
 
   confirm(e: MouseEvent): void {
