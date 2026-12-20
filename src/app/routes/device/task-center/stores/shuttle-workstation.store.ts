@@ -293,6 +293,22 @@ export class ShuttleWorkstationStore {
     }
   }
 
+  /** 从车大任务面板点选：切到它所属的作业；没有作业号的未完成段（人工移车等）按车号找。 */
+  selectDeviceTask(frame: KernelDeviceTaskItem): void {
+    const task = this.allTasks().find(t => frame.jobId != null
+      ? t.jobId === frame.jobId
+      : frame.active && t.scope === 'Live' && t.assignedVehicle === frame.rmsId);
+    if (!task) {
+      this.toast.show(this.i18n.translate('routes.device.kernelFlow.deviceTasks.notListed'));
+      return;
+    }
+    this.viewMode.set('task');
+    this.scope.set(task.scope === 'History' ? 'history' : 'active');
+    this.kindFilter.set('all');
+    this.keyword.set('');
+    this.selectTask(task);
+  }
+
   /** 暂停 / 恢复全站派车。 */
   toggleDispatchPause(): void {
     const paused = this.siteRuntime()?.paused === true;

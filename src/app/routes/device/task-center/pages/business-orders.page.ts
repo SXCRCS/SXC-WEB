@@ -17,7 +17,6 @@ import {
   CreateOrderDialogComponent,
   CreateOrderDialogData
 } from '../ui/components/create-order-dialog.component';
-import { ExportRangeComponent } from '../ui/controls/export-range.component';
 import { SmartActionBtnComponent } from '../ui/controls/smart-action-btn.component';
 
 @Component({
@@ -34,7 +33,6 @@ import { SmartActionBtnComponent } from '../ui/controls/smart-action-btn.compone
     NzSelectModule,
     NzTableModule,
     SmartActionBtnComponent,
-    ExportRangeComponent,
     TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,7 +63,6 @@ export class BusinessOrdersPage {
     { value: '5', label: '换层' }
   ];
 
-  readonly exportActions = [{ key: 'control', label: 'routes.device.kernelFlow.history.exportControl' }];
   readonly pageSizeOptions = BUSINESS_PAGE_SIZES;
   readonly originLabels = originLabels;
   readonly stepLabels = stepLabels;

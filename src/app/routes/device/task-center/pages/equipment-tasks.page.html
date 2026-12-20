@@ -7,7 +7,6 @@
 
     <div class="kpi-strip">
       <div class="kpi-chip tone-blue"><span>运行/已发</span><strong>{{ store.kpis().runningCount }}</strong></div>
-      <div class="kpi-chip tone-orange"><span>等待放行</span><strong>{{ store.kpis().readyAmCount }}</strong></div>
       <div class="kpi-chip tone-red"><span>异常</span><strong>{{ store.kpis().errorCount }}</strong></div>
       <div class="kpi-chip"><span>已隐藏虚段</span><strong>{{ store.kpis().virtualHiddenCount }}</strong></div>
     </div>
@@ -81,9 +80,6 @@
               <span [class]="'app-status tone-' + row.stateTone">
                 @if (row.stateRunning) { <span class="app-status-dot"></span> }
                 {{ row.stateLabel }}
-                @if (store.readyAmWaitText(row); as wait) {
-                  <span class="app-status-extra">{{ wait }}</span>
-                }
               </span>
             </td>
             <td>

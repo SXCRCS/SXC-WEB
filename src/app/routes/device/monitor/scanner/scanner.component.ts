@@ -38,7 +38,7 @@ export class MonitorScannerComponent implements OnInit {
 
   ngOnInit(): void {
     this._form = this._formBuilder.group({
-      barcode: [this.data.raw.barcode, [Validators.required]],
+      barcode: [this.data.raw?.barcode, [Validators.required]],
     });
     this.loadBarcode();
   }

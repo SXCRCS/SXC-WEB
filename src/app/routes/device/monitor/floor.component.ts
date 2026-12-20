@@ -2,7 +2,7 @@ import { PercentPipe } from '@angular/common';
 import { AfterViewInit, ChangeDetectionStrategy, ElementRef, NgZone, ViewChild, ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { HttpService } from '@app/core/services/http.service';
-import { FloorCell, FloorConveyorFrame, FloorEquipment, FloorMap, FloorRailCar, FloorVehicle, KernelRouteData, PickTarget, carFont, kernelRoute, pitch } from './floor-map';
+import { FloorCell, FloorConveyorFrame, FloorEquipment, FloorMap, FloorRailCar, FloorScanner, FloorVehicle, KernelRouteData, PickTarget, carFont, kernelRoute, pitch } from './floor-map';
 import { BlockArrow, FloorBlock, FloorTraffic, VehicleRoute, blockArrows, trafficBlocks, trafficRoutes } from './floor-traffic';
 import { FloorWindow, PlanDetail, PlanPoint, PlanSize, clamp, planDetail, planProjection } from './floor-viewport';
 import { MapKeyComponent } from './map-key.component';
@@ -26,6 +26,7 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() map: FloorMap;
   @Input() vehicles: FloorVehicle[] = [];
   @Input() loaded: Set<string>;
+  @Input() disabledChargers: string[] = [];
   @Input() selected: string;
   @Input() pickMode: boolean;
   @Input() pickType: PickTarget['kind'] = 'conveyor';
@@ -460,7 +461,7 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   /** 单叉轨道车状态（与输送线/提升机等产线设备同口径，独立于四向车 rgv） */
-  railCarState(car: FloorRailCar): string {
+  railCarState(car: FloorRailCar | FloorScanner): string {
     const data = car.data?.data;
     const state = data?.enabled === false ? 'disabled' : data?.state || 'offline';
     return state === 'locked' ? 'idle' : state;
@@ -556,7 +557,7 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
     else if (item.kind === this.pickType) this.pickCell.emit({ kind: item.kind, id: item.id });
   }
 
-  railCarClick(car: FloorRailCar, e?: MouseEvent): void {
+  railCarClick(car: FloorRailCar | FloorScanner, e?: MouseEvent): void {
     if (e && (this.dragged || e.detail > 1)) return;
     if (!this.pickMode) this.inspect.emit(car.id);
   }

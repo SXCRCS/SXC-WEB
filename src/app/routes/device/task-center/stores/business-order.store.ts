@@ -1,6 +1,4 @@
 import { DestroyRef, Injectable, NgZone, computed, inject, signal } from '@angular/core';
-import { ExportService } from '@app/core/services/export.service';
-import { I18nService } from '@app/core/services/i18n.service';
 import { RouterService } from '@app/core/services/router.service';
 import { ToastService } from '@app/core/services/toast.service';
 import { AttentionLink } from '../../attention/attention-link';
@@ -9,7 +7,6 @@ import { KernelTaskApi } from '../api/kernel-task.api';
 import { attachBusinessFlows, businessControlIds, normalizeBusinessOrders } from '../api/normalizers';
 import { formatClockTime } from '../models/duration.util';
 import { problem } from '../models/flow.model';
-import { historySheet } from '../models/history-export';
 import type { BusinessOrderItem } from '../models/task-center.models';
 
 /** 分页选项；flows/business?controlIds= 一次最多 100 个单号，页大小不得超过 100。 */
@@ -25,8 +22,6 @@ export class BusinessOrderStore {
   private readonly attentionLink = inject(AttentionLink);
   private readonly routerService = inject(RouterService);
   private readonly toast = inject(ToastService);
-  private readonly i18n = inject(I18nService);
-  private readonly exporter = inject(ExportService);
   private readonly zone = inject(NgZone);
 
   private alive = true;
@@ -49,7 +44,6 @@ export class BusinessOrderStore {
   /** 本页控制单的流程留痕读取失败原因；为空表示读取成功或本页无单据。 */
   readonly traceError = signal('');
   readonly lastSyncedAt = signal('--');
-  readonly exporting = signal('');
 
   readonly selectedOrder = computed(() => {
     const id = this.selectedControlId();
@@ -193,21 +187,6 @@ export class BusinessOrderStore {
         this.refreshing.set(false);
         this.scheduleNext();
       }
-    }
-  }
-
-  async exportHistory(from: string, to: string): Promise<void> {
-    if (this.exporting()) return;
-    this.exporting.set('control');
-    try {
-      const t = (key: string) => this.i18n.translate(key);
-      const batch = await this.orderApi.history(from, to);
-      const sheet = historySheet('control', batch.items, t);
-      await this.exporter.save(`${t('routes.device.kernelFlow.history.control')}_${from}_${to}`, sheet.headers, sheet.rows, batch.truncated);
-    } catch (err) {
-      this.exporter.fail(err);
-    } finally {
-      this.exporting.set('');
     }
   }
 

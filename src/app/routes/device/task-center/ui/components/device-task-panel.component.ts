@@ -45,7 +45,8 @@ const STATE_TONES: Record<string, PillTone> = {
           <thead><tr>@for (c of columns; track c) { <th>{{ key + c | translate }}</th> }</tr></thead>
           <tbody>
             @for (f of rows; track f.taskId) {
-              <tr [class.active]="f.active" [class.unknown]="f.state === 'Unknown'">
+              <tr [class.active]="f.active" [class.unknown]="f.state === 'Unknown'" [class.selected]="f.jobId != null && f.jobId === selectedJob"
+                [attr.title]="key + 'pickHint' | translate" (click)="pick.emit(f)">
                 <td><b>{{ f.rmsId ?? '--' }}</b></td>
                 <td class="ids" [attr.title]="f.jobId"><b>{{ f.taskNo || '--' }}</b>@if (f.jobId) { <small>{{ f.jobId }}</small> }</td>
                 <td>{{ f.barcode || '--' }}</td>
@@ -59,7 +60,7 @@ const STATE_TONES: Record<string, PillTone> = {
                 <td>{{ used(f) }}</td>
               </tr>
             } @empty {
-              <tr><td class="none" [attr.colspan]="columns.length">{{ key + (loading ? 'loading' : supported ? 'empty' : 'unsupported') | translate }}</td></tr>
+              <tr class="blank"><td class="none" [attr.colspan]="columns.length">{{ key + (loading ? 'loading' : supported ? 'empty' : 'unsupported') | translate }}</td></tr>
             }
           </tbody>
         </table>
@@ -94,6 +95,8 @@ const STATE_TONES: Record<string, PillTone> = {
     table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--app-text); }
     th, td { padding: 5px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--app-border-split); }
     th { position: sticky; top: 0; z-index: 1; background: var(--app-bg-table-header); color: var(--app-text-2); font-weight: 600; }
+    tbody tr { cursor: pointer; }
+    tbody tr.selected td { font-weight: 600; color: var(--app-primary); }
     tbody tr:hover { background: var(--app-bg-hover); }
     tbody tr.active { background: var(--app-primary-bg); }
     tr.active td:first-child { box-shadow: inset 4px 0 0 var(--app-primary); }
@@ -101,6 +104,7 @@ const STATE_TONES: Record<string, PillTone> = {
     tr.unknown td:first-child { box-shadow: inset 4px 0 0 var(--app-error); }
     .ids { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
     .ids small { margin-left: 6px; font-size: 11px; color: var(--app-text-3); }
+    tr.blank { cursor: default; }
     .none { padding: 26px; text-align: center; color: var(--app-text-3); }
   `]
 })
@@ -114,6 +118,8 @@ export class DeviceTaskPanelComponent {
   /** 左侧选中任务的车号；onlyVehicle 是当前实际筛选的车号 */
   @Input() selectedVehicle: number | null = null;
   @Input() onlyVehicle: number | null = null;
+  /** 当前选中的作业号，属于它的行高亮 */
+  @Input() selectedJob: string | null = null;
   @Input() exporting = '';
   @Input() set tasks(items: KernelDeviceTaskItem[]) {
     const rank = (f: KernelDeviceTaskItem) => (!f.active ? 2 : f.state === 'Unknown' ? 0 : 1);
@@ -124,6 +130,8 @@ export class DeviceTaskPanelComponent {
 
   @Output() toggle = new EventEmitter<void>();
   @Output() onlySelectedChange = new EventEmitter<boolean>();
+  /** 点一行：选中它所属的作业，到右侧详情里处理 */
+  @Output() pick = new EventEmitter<KernelDeviceTaskItem>();
   @Output() exportRun = new EventEmitter<ExportRangeEvent>();
 
   rows: KernelDeviceTaskItem[] = [];

@@ -1,4 +1,5 @@
 // 筛选条、卡片和按钮沿用报警分析页样式，这里只补表格。
+.calendar input[type=date] { min-width: 122px; }
 .scroll { overflow: auto; border-top: 1px solid var(--app-border-split); }
 .records { max-height: 420px; }
 .heading { padding-top: 13px; }

@@ -34,6 +34,8 @@ export const MANUAL_ACTION_LABELS: Record<ManualActionType, string> = {
 
 export const USER_OP_LABELS: Record<string, string> = {
   ...MANUAL_ACTION_LABELS,
+  DisableCharger: '停用充电位',
+  EnableCharger: '启用充电位',
   ResumeRequest: '恢复中断请求'
 };
 
@@ -91,7 +93,6 @@ export function businessStatusMeta(status: string | number | null | undefined, e
 export const EQUIPMENT_STATE_META: Record<string, StatusMeta> = {
   Created: { label: '已创建', tone: 'gray' },
   Ready: { label: '就绪', tone: 'gray' },
-  ReadyAm: { label: '等待放行', tone: 'orange', running: true },
   Sent: { label: '已下发 PLC', tone: 'purple', running: true },
   Running: { label: '运行中', tone: 'blue', running: true },
   Completed: { label: '已完成', tone: 'green' },

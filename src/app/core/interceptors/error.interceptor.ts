@@ -43,7 +43,7 @@ export class ErrorInterceptor implements HttpInterceptor {
     const recovery = request.method === 'POST' && request.url.endsWith('/api/kernel/flows/recover');
     const barcodeRead = request.method === 'POST' && /\/api\/(?:devices\/scanner-barcode|cells\/barcode)(?:\?|$)/i.test(request.url);
     const deviceWrite = /^(POST|PUT|PATCH|DELETE)$/.test(request.method) &&
-      /\/api\/(?:rmstask|instructions|control|devices|forbidden|deviceroute|cells|charge)(?:\/|\?|$)/i.test(request.url);
+      /\/api\/(?:rmstask|instructions|control|devices|forbidden|deviceroute|cells)(?:\/|\?|$)/i.test(request.url);
     let events = next.handle(request);
     if (deviceWrite || postMove) {
       // Unsubscribe only. The server may already have accepted a command; do not retry.

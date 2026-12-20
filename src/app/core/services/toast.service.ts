@@ -11,6 +11,6 @@ export class ToastService {
   ) { }
 
   public show(message: string): void {
-    this._message.create('info', message, { nzDuration: 3000 });
+    this._message.create('info', message, { nzDuration: Math.max(3000, (message?.length ?? 0) * 150) });
   }
 }

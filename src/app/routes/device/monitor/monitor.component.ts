@@ -22,8 +22,9 @@ import { monitorRead, readIssue, requireItems } from './monitor-read';
 import { mapTokens, MapColors } from './monitor.plan3d';
 import { buildFloor, FloorMap, FloorVehicle, cellId, kernelRoute, railCarPosition, railCarWorldCenter, vehicleDisplayState } from './floor-map';
 import { FloorComponent } from './floor.component';
+import { FloorTraffic } from './floor-traffic';
 import { GalaxisFeedback } from './galaxis-feedback';
-import { allowedRgv, galaxisKind, isRgvKind, objectData, placedRgvRaw, stableVehicleState, validDeviceId } from './monitor-fleet';
+import { allowedRgv, galaxisKind, isRgvKind, liftCells, objectData, placedRgvRaw, stableVehicleState, validDeviceId } from './monitor-fleet';
 import { WarehouseCapacity } from './capacity';
 import { MonitorErrorComponent } from './error/error.component';
 import { MonitorInstructComponent } from './instruct/instruct.component';
@@ -175,6 +176,8 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   private _legacyRgv = new Set<string>();
   private _fleetMap = new Map<number, FloorMap | null>();
   public floor: FloorMap | null = null;
+  public disabledChargers: string[] = [];
+  private chargerPending = false;
   public get has3D(): boolean { return !!this._visual?.has3D; }
   public floorVehicles: FloorVehicle[] = [];
   public floorFleet: {id: string, cell: string}[] = [];
@@ -734,6 +737,9 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       this._legacyRgv.clear();
       this._fleetMap.clear();
       this.liftFeedback.clear();
+      this._liftCells.clear();
+      this._liftOccupied.clear();
+      this._liftCargoSince.clear();
       for (const id of this._scopeRgv) this._vehicles[id] = { state: 'offline', enabled: false, positionUnknown: true };
       try {
         const res: any = await this._httpService.get('devices', undefined, monitorRead);
@@ -756,11 +762,13 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
           };
           // 单叉轨道车（railCar）独立于四向车列表，但保留后端真实上报的 raw/loaded/state 供 2D/3D 视图驱动
           if (mapType === 'railCar') { data[id] = status; continue; }
+          if (mapType === 'elevator') for (const cell of liftCells(item.parameter)) this._liftCells.set(cell, id);
           if (!rgv) { data[id] = status; continue; }
           if (galaxisKind(raw)) this._galaxisRgv.add(id);
           else if (isRgvKind(item.type)) this._legacyRgv.add(id);
           data[id] = this._vehicles[id] = { ...status, ...this._placeRgv(raw), state: 'offline' };
         }
+        this._applyLiftCargo(data);
         this._visual.refresh(data, false);
       } catch (err) {
         if (!current()) return;
@@ -884,24 +892,49 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   public inspectFloor(id: string): void {
     const vehicle = this.floorFleet.find(v => v.id === id);
     const info = vehicle ? this.vehicleDetail(id) :
-      (this.floor?.railCars.find(u => u.id === id)?.data ?? this.floor?.equipment.find(u => u.id === id)?.data);
+      [...(this.floor?.railCars ?? []), ...(this.floor?.equipment ?? []), ...(this.floor?.scanners ?? [])].find(u => u.id === id)?.data;
     if (info) this.detail(info);
   }
 
-  public inspectCharger(cell: string): void {
-    if (this.pickMode || !/^\d{2}-\d{2}-\d{2}$/.test(cell)) return;
-    const tier = Number(cell.slice(0,2)) - 1;
-    const map = this.floor?.tier === tier + 1 ? this.floor :
-      buildFloor(this._visual.layout,tier,(id) => this._visual.deviceInfo(id),true);
-    const dock = map?.chargers.find(d => d.cell === cell);
-    if (!dock) return;
-    const id = dock.deviceId;
-    const kind = id && this._devices?.[id]?.type;
-    if (typeof kind === 'string' && kind.toLowerCase() === 'charger') {
-      this.detail({ id, type: 'charger', logicType: 'charger', data: this._visual.deviceInfo(id)?.data });
-      return;
+  // 充电位按格码停用 / 启用，状态以调度内核为准：先读当前状态，再让操作员确认切换
+  public async inspectCharger(cell: string): Promise<void> {
+    if (this.pickMode || this.chargerPending || !/^\d{2}-\d{2}-\d{2}$/.test(cell)) return;
+    this.chargerPending = true;
+    try {
+      const disabled = (await this.readDisabledChargers(Number(cell.slice(0, 2)))).includes(cell);
+      const t = (key: string) => this._i18nService.translate('routes.device.monitor.' + key, { cell });
+      if (!await this._dialogService.confirm(t(disabled ? 'chargerEnableConfirm' : 'chargerDisableConfirm'))) return;
+      const action = disabled ? 'EnableCharger' : 'DisableCharger';
+      try {
+        const res: any = await this._httpService.post('kernel/manual', { action, cell, reason: '监控页操作' });
+        if (res?.done !== true) throw { error: res };
+        this._toastService.show(res.message);
+      } catch (e: any) {
+        if ([401, 403, 419].includes(Number(e?.status))) return;
+        // 后端拒绝时原因在 attemptedValue；没有原因就是结果不明（超时、断网），提示先核对状态
+        const detail = [e?.error?.message, e?.error?.attemptedValue].find(v => typeof v === 'string' && v.trim());
+        this._dialogService.actionAlert([t('chargerFailed'), detail || t('chargerUnconfirmed')].join(' · '));
+      }
+      await this.refreshChargers();
+    } catch (e) {
+      readIssue(e, 'routes.device.monitor.chargerReadFailed', this._i18nService, this._dialogService);
+    } finally {
+      this.chargerPending = false;
     }
-    this._dialogService.alert(this._i18nService.translate('routes.device.monitor.chargerUnlinked', {cell}));
+  }
+
+  private async readDisabledChargers(layer: number): Promise<string[]> {
+    const data = await this._httpService.get('kernel/floor-traffic', { layer }, monitorRead) as FloorTraffic;
+    if (!Array.isArray(data?.disabledChargers)) throw { error: data };
+    return data.disabledChargers;
+  }
+
+  // 平面图上的停用标记：换层、操作后和看板定时刷新时更新；读不到时保留原标记
+  private async refreshChargers(): Promise<void> {
+    const layer = this.floor?.tier;
+    if (!layer) return;
+    const disabled = await this.readDisabledChargers(layer).catch((): null => null);
+    if (disabled && this._alive && this.floor?.tier === layer) this.disabledChargers = disabled;
   }
 
   public editFloorCell(id: string): void {
@@ -911,9 +944,12 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   public layerChanged = (index: number) => {
     if (index !== this._layer.selected) {
       this.floor = index < 0 ? null : buildFloor(this._visual.layout, index, id => this._visual.deviceInfo(id), this.original);
+      this.disabledChargers = [];
+      void this.refreshChargers();
       if (this.floor) {
         if (this._device?.type !== 'rgv' && !this.floor.equipment.some(u => u.id === this._device?.id) &&
-            !this.floor.railCars.some(u => u.id === this._device?.id)) this._device = null;
+            !this.floor.railCars.some(u => u.id === this._device?.id) &&
+            !this.floor.scanners.some(u => u.id === this._device?.id)) this._device = null;
         this.updateFloorVehicles(true);
       }
       this._visual.visible(this._layer.selected = index);
@@ -938,7 +974,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
         this._layer.items.findIndex((_, i) => !!(unit?.layer & (1 << i)));
       if (Number.isInteger(target) && target >= 0 && target < this._layer.items.length) this.layerChanged(target);
       if (this.floorFleet.some(v => v.id === keyword) || this.floor?.equipment.some(u => u.id === keyword) ||
-          this.floor?.railCars.some(u => u.id === keyword)) {
+          this.floor?.railCars.some(u => u.id === keyword) || this.floor?.scanners.some(u => u.id === keyword)) {
         this.floorView?.reset();
         this.inspectFloor(keyword);
         return;
@@ -1012,18 +1048,6 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       case 'scanner':
         this._dialogService.open(MonitorScannerComponent, {
           data: Object.assign({ id: this._device.id }, e.data ?? { state: 'offline' })
-        });
-        break;
-      case 'charger':
-        this._dialogService.prompt(this._i18nService.translate('routes.device.monitor.state'), null, {
-          title: `${this._i18nService.translate('routes.device.types.charger.name')} #${this._device.id}`,
-          type: 'select',
-          range: { true: this._i18nService.translate('routes.device.types.charger.instructions.enable'), false: this._i18nService.translate('routes.device.types.charger.instructions.disable') },
-          required: true
-        }).then((res?: boolean) => {
-          if (res !== undefined) {
-            this._httpService.put(`charge/${this._device.id}`, { loaded: res }).catch(() => undefined);
-          }
         });
         break;
     }
@@ -1379,6 +1403,28 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     this._visual?.refresh(changed, false);
     this.updateFloorVehicles();
   };
+  /** 轿厢格 → 提升机编号；提升机上报的"轿厢有物"；轿厢有物但没有四向车的起始时刻 */
+  private readonly _liftCells = new Map<string, string>();
+  private readonly _liftOccupied = new Map<string, boolean>();
+  private readonly _liftCargoSince = new Map<string, number>();
+
+  /**
+   * 提升机的"轿厢有物"分不出车和托盘：轿厢里有四向车时不算有货。
+   * 车的位置比提升机信号晚到约半秒，没有车要持续 1.5 秒才算有货，避免车进出轿厢时闪一下。
+   */
+  private _applyLiftCargo(data: any): void {
+    const withCar = new Set(Object.values(this._vehicles).map((v: any) => v?.positionUnknown ? undefined
+      : this._liftCells.get(cellId(v?.raw?.Tier, v?.raw?.Bay, v?.raw?.Row))));
+    for (const id of new Set(this._liftCells.values())) {
+      const reported = data[id]?.loaded;
+      if (reported !== undefined && reported !== null) this._liftOccupied.set(id, !!reported);
+      if (!this._liftOccupied.get(id) || withCar.has(id)) this._liftCargoSince.delete(id);
+      else if (!this._liftCargoSince.has(id)) this._liftCargoSince.set(id, Date.now());
+      const since = this._liftCargoSince.get(id);
+      const loaded = since !== undefined && Date.now() - since >= 1500;
+      if (data[id] || loaded !== !!this._visual.deviceInfo(id)?.data?.loaded) data[id] = { ...data[id], loaded };
+    }
+  }
   private _applyBroadcast(data: any, tween: boolean): void {
     this.capacity.accept(data);
     const fleetFrames = Object.fromEntries(Object.entries(data).filter(([id, change]: [string, any]) =>
@@ -1441,6 +1487,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       this._rgvLive[key] = next;
       this._vehicles[key] = data[key] = next;
     }
+    this._applyLiftCargo(data);
     if (this._device && data[this._device.id]) {
       const instruction = data[this._device.id].instruction;
 
@@ -1498,6 +1545,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this._dashboardTimer = setTimeout(() => this._loadDashboardData(), 30000);
+    void this.refreshChargers();
 
     const seq = ++this._taskRead;
     const options = { responseType: 'json' as const, timeout: 10000 };

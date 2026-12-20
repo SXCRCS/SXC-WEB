@@ -1,6 +1,8 @@
 import { NgModule } from '@angular/core';
 import { Routes, RouterModule } from '@angular/router';
 import { AlarmsComponent } from './alarms/alarms.component';
+import { ApplyHistoryComponent } from './applyhis/apply-history.component';
+import { ControlHistoryComponent } from './controlhis/control-history.component';
 import { MonitorComponent } from './monitor/monitor.component';
 import { BusinessOrdersPage } from './task-center/pages/business-orders.page';
 import { EquipmentTasksPage } from './task-center/pages/equipment-tasks.page';
@@ -11,6 +13,8 @@ import { VehiclesComponent } from './vehicle/vehicles/vehicles.component';
 const routes: Routes = [
   { path: 'kernel-flow', redirectTo: 'vtask', pathMatch: 'full' },
   { path: 'alarms', component: AlarmsComponent },
+  { path: 'applyhis', component: ApplyHistoryComponent },
+  { path: 'controlhis', component: ControlHistoryComponent },
   {
     path: 'monitor',
     component: MonitorComponent

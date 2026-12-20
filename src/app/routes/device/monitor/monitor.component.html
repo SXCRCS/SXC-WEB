@@ -180,7 +180,7 @@
             <span role="status">{{ pickHint }}</span>
           </div>
         }
-        <app-monitor-floor [map]="floor" [vehicles]="floorVehicles" [loaded]="loadedCells"
+        <app-monitor-floor [map]="floor" [vehicles]="floorVehicles" [loaded]="loadedCells" [disabledChargers]="disabledChargers"
           [selected]="device?.id" [pickMode]="pickMode" [pickType]="pickType" [start]="pickStart"
           (inspect)="inspectFloor($event)" (inspectCharger)="inspectCharger($event)" (pickCell)="onCellPick($event)" (editCell)="editFloorCell($event)" />
       }

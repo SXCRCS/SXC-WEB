@@ -11,6 +11,13 @@ export const stableVehicleState = (state: unknown) => {
   const value = typeof state === 'string' ? state.trim().toLowerCase() : '';
   return TYPES_ONLINE.has(value) || value === 'disabled' ? value : 'offline';
 };
+/** 提升机设备参数里各层的轿厢格（coord{层}，如 02-07-01） */
+export function liftCells(parameter: unknown): string[] {
+  let value = parameter;
+  try { if (typeof value === 'string') value = JSON.parse(value); } catch { return []; }
+  return objectData(value) ? Object.entries(value)
+    .filter(([key, cell]) => /^coord\d+$/.test(key) && typeof cell === 'string').map(([, cell]) => String(cell)) : [];
+}
 export function allowedRgv(ids: ReadonlySet<string>, id: string, kind?: unknown, raw?: unknown): boolean {
   return validDeviceId(id) && (ids.size > 0 ? ids.has(id) : isRgvKind(kind) || galaxisKind(raw));
 }

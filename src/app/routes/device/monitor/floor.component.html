@@ -227,12 +227,12 @@
           </g>
         }
       }
-      <g class="dock-charger" [class.pass]="pickMode" [attr.role]="pickMode ? null : 'button'"
+      <g class="dock-charger" [class.pass]="pickMode" [class.disabled]="disabledChargers.includes(dock.cell)" [attr.role]="pickMode ? null : 'button'"
          [attr.tabindex]="pickMode ? -1 : 0" [attr.aria-label]="('routes.device.types.charger.name' | translate) + ' ' + dock.cell"
          [attr.transform]="'translate('+dock.x+' '+dock.y+') rotate('+dock.screenAngle+') translate(0 17.8)'"
          (click)="chargerClick(dock.cell,$event)" (keydown.enter)="chargerClick(dock.cell)"
          (keydown.space)="$event.preventDefault(); chargerClick(dock.cell)">
-        <title>{{ 'routes.device.types.charger.name' | translate }} · {{ dock.cell }}</title>
+        <title>{{ 'routes.device.types.charger.name' | translate }} · {{ dock.cell }}{{ disabledChargers.includes(dock.cell) ? ' · ' + ('routes.device.monitor.states.disabled' | translate) : '' }}</title>
         <rect class="dock-charger-hit" x="-11.7" y="-6.4" width="23.4" height="12.7" rx="3"/>
         <rect class="dock-charger-body" x="-9.9" y="-4.6" width="19.8" height="9.0" rx="2.4"/>
         <path class="dock-charger-line" d="M -7.6 -3.1 H 7.6 M -7.6 2.7 H -4.8 M 4.8 2.7 H 7.6"/>
@@ -601,6 +601,19 @@
         <title>{{ cell.id }}</title>
         <rect [attr.width]="slotPitch" [attr.height]="slotPitch" rx="4"/>
         <text class="pick-id" x="20" y="20" textLength="36" lengthAdjust="spacingAndGlyphs">{{ cell.id }}</text>
+      </g>
+    }
+    @for (scanner of map.scanners; track scanner.id) {
+      @let sState = railCarState(scanner);
+      <g class="unit scanner" [class.selected]="scanner.id === selected" [class.pass]="pickMode"
+         [attr.transform]="'translate('+scanner.x+' '+scanner.y+')'" role="button"
+         [attr.aria-label]="scanner.id" [attr.tabindex]="pickMode ? -1 : 0"
+         (keydown.enter)="railCarClick(scanner)" (click)="railCarClick(scanner,$event)">
+        <title>{{ 'routes.device.types.scanner.name' | translate }} {{ scanner.id }} · {{ ('routes.device.monitor.states.' + sState) | translate }}</title>
+        <rect class="scanner-plate" x="-16" y="-5.5" width="32" height="11" rx="2.4"/>
+        <path class="scanner-bars" d="M-13 -3v6M-11.2 -3v6M-9 -3v6"/>
+        <text class="scanner-id" x="3.4" y=".2">{{ scanner.id }}</text>
+        <circle cx="14" cy="-3.6" r="1.5" [attr.fill]="'var(--state-' + sState + ', var(--state-offline))'"/>
       </g>
     }
     @for (rcar of map.railCars; track rcar.id) {

@@ -1,5 +1,5 @@
 import { conveyorFrames } from './conveyor-presentation';
-import { ChargerEdge, ChargerMarker, chargerEdges, chargerSettings } from './charger-presentation';
+import { ChargerEdge, ChargerMarker, chargerEdge, chargerEdges } from './charger-presentation';
 
 export type PickTarget = { kind: 'bin' | 'conveyor' | 'elevator', id: string };
 export interface GridPoint { x: number; y: number; }
@@ -77,6 +77,11 @@ export interface FloorRailCar extends GridPoint, RailMetric {
   sizeAlong: number;
   data: any;
 }
+/** 扫码器：立在输送线旁边，平面图上只画一个固定大小的标牌，x、y 是中心点 */
+export interface FloorScanner extends GridPoint {
+  id: string;
+  data: any;
+}
 export interface FloorMap {
   tier: number;
   original: boolean;
@@ -93,6 +98,7 @@ export interface FloorMap {
   conveyorFrames: FloorConveyorFrame[];
   railTracks: FloorRailTrack[];
   railCars: FloorRailCar[];
+  scanners: FloorScanner[];
 }
 export interface FloorVehicle extends GridPoint {
   id: string;
@@ -329,11 +335,18 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
     point.x = snap(((original ? bay : row) - 1) * pitch);
     point.y = snap((original ? row - 1 : bays - bay) * pitch);
   }
+  const scanners: FloorScanner[] = (layout.device || []).filter((item: any) => item.type === 'scanner' && onLayer(item)).map((item: any) => {
+    const bay = (item.pos.x + (item.size.x + gap) / 2) / step, row = (item.pos.y + (item.size.y + gap) / 2) / step;
+    return {
+      id: String(item.id), data: device(item.id),
+      x: snap(((original ? bay : row) - 1) * pitch), y: snap((original ? row - 1 : bays - bay + 1) * pitch)
+    };
+  });
   const chargers: ChargerMarker[] = [];
   for (const cell of cells.values()) {
     if (!cell.charging) continue;
     const [,bay,row] = cell.id.split('-').map(Number);
-    const { deviceId, edge } = chargerSettings(layout.view, cell.id);
+    const edge = chargerEdge(layout.view, cell.id);
     // Without equipment orientation, use the edge facing the map exterior when known.
     // This draws a neutral schematic; it does not determine or command docking direction.
     const sides = ['-x','x','-y','y'] as ChargerEdge[];
@@ -342,7 +355,7 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
       return !cells.has(cellId(tier,bay+x,row+z));
     }) ?? '-x';
     const [x,z] = chargerEdges[side], screenX = original ? x : z, screenY = original ? z : -x;
-    chargers.push({ cell: cell.id, deviceId, x: cell.x + pitch/2, y: cell.y + pitch/2,
+    chargers.push({ cell: cell.id, x: cell.x + pitch/2, y: cell.y + pitch/2,
       yaw: Math.atan2(-z,x), screenAngle: Math.atan2(-screenX,screenY) * 180 / Math.PI });
   }
   const byEquipment = new Map(equipment.map(unit => [unit.id, unit]));
@@ -414,7 +427,7 @@ export function buildFloor(layout: any, index: number, device: (id: string) => a
       if (ends.length) cell.ends = ends.join('');
     }
   }
-  return { tier, original, width, height, view, labels, cells, equipment, chargers, conveyorFrames: frames, railTracks, railCars };
+  return { tier, original, width, height, view, labels, cells, equipment, chargers, conveyorFrames: frames, railTracks, railCars, scanners };
 }
 
 export interface KernelRouteStep {

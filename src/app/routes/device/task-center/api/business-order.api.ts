@@ -40,7 +40,7 @@ export class BusinessOrderApi {
     );
   }
 
-  /** 已完成 / 已取消控制单的历史（含首尾日期），仅导出使用。 */
+  /** 已完成 / 已取消控制单的历史（含首尾日期），历史任务记录页使用。 */
   async history(from: string, to: string): Promise<HistoryBatch> {
     const raw = await firstValueFrom(
       this.httpClient.get<unknown>(`${webApis['default']}/api/control/history`, { params: { from, to } }).pipe(timeout(60_000))

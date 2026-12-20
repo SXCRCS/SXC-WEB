@@ -327,6 +327,13 @@
   }
 }
 .cell-cargo-key { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+// 扫码器标牌：固定大小，压在两条输送线的缝上，编号一直看得见
+.scanner {
+  .scanner-plate { fill: #12263f; stroke: #ff5a5f; stroke-width: .8; }
+  .scanner-bars { stroke: #ff5a5f; stroke-width: 1; fill: none; }
+  .scanner-id { fill: #fff; font-size: 6.6px; font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  &:is(:hover, :focus-visible, .selected) .scanner-plate { stroke: var(--path); stroke-width: 1.6; }
+}
 .unit-border, .ring { fill: none; }
 .car, .unit { cursor: pointer; }
 // 嵌入式顶升移栽机链条轨（简洁与详尽共用，细腻金属质感、不遮盖外框装甲）
@@ -669,6 +676,11 @@
 .dock-charger-body { fill: #153f4c; stroke: #67d7ca; stroke-width: .85; }
 .dock-charger-line { fill: none; stroke: #79d8d3; stroke-width: .75; stroke-linecap: round; }
 .dock-charger-symbol { fill: #e9ffff; }
+.dock-charger.disabled {
+  .dock-charger-body { fill: #4a4f55; stroke: #a3a9b0; }
+  .dock-charger-line { stroke: #a3a9b0; }
+  .dock-charger-symbol { fill: #a3a9b0; }
+}
 .dock-charger:focus-visible .dock-charger-hit, .dock-charger:hover .dock-charger-hit {
   stroke: var(--app-primary); stroke-width: 1.5;
 }

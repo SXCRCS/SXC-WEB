@@ -11,6 +11,8 @@ export interface FloorTraffic {
   layer: number;
   routes: KernelRouteData[];
   blocks: KernelBlock[];
+  /** 本层已停用的充电位（格码） */
+  disabledChargers: string[];
 }
 export interface VehicleRoute extends FloorRoute {
   id: string;

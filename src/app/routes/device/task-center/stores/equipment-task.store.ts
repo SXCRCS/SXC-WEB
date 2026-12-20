@@ -7,7 +7,7 @@ import { AttentionLink } from '../../attention/attention-link';
 import { InstructionConfig } from '../../device-core/instruction.config';
 import { CreateEquipmentTaskPayload, EquipmentTaskApi } from '../api/equipment-task.api';
 import { normalizeEquipmentTasks } from '../api/normalizers';
-import { formatClockTime, formatDuration } from '../models/duration.util';
+import { formatClockTime } from '../models/duration.util';
 import type { EquipmentTaskItem } from '../models/task-center.models';
 
 @Injectable()
@@ -25,8 +25,6 @@ export class EquipmentTaskStore {
   private alive = true;
   private reqSeq = 0;
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
-  private tickTimer: ReturnType<typeof setInterval> | null = null;
-  private readonly readyAmSince = new Map<number, number>();
 
   readonly pageIndex = signal(1);
   readonly pageSize = signal(30);
@@ -37,7 +35,6 @@ export class EquipmentTaskStore {
 
   readonly allItems = signal<EquipmentTaskItem[]>([]);
   readonly devices = signal<string[]>([]);
-  readonly nowMs = signal(Date.now());
   readonly loading = signal(true);
   readonly refreshing = signal(false);
   readonly loadError = signal('');
@@ -64,7 +61,6 @@ export class EquipmentTaskStore {
     return {
       total: this.total(),
       runningCount: list.filter(i => i.state === 'Running' || i.state === 'Sent').length,
-      readyAmCount: list.filter(i => i.state === 'ReadyAm').length,
       errorCount: list.filter(i => i.state === 'Error').length,
       virtualHiddenCount: this.hiddenVirtualCount()
     };
@@ -88,7 +84,6 @@ export class EquipmentTaskStore {
       this.alive = false;
       this.reqSeq++;
       if (this.pollTimer) clearTimeout(this.pollTimer);
-      if (this.tickTimer) clearInterval(this.tickTimer);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVis);
       }
@@ -96,13 +91,6 @@ export class EquipmentTaskStore {
 
     void this.loadDevices();
     void this.refresh(true);
-  }
-
-  readyAmWaitText(row: EquipmentTaskItem): string {
-    if (row.state !== 'ReadyAm') return '';
-    const since = this.readyAmSince.get(row.id);
-    if (!since) return '';
-    return formatDuration(Math.max(0, Math.floor((this.nowMs() - since) / 1000)));
   }
 
   setFilters(patch: { state?: string; keyword?: string; hideVirtual?: boolean; pageIndex?: number; pageSize?: number }): void {
@@ -139,19 +127,6 @@ export class EquipmentTaskStore {
       if (!this.alive || seq !== this.reqSeq) return;
 
       const normalized = normalizeEquipmentTasks(raw, this.config.i18n, key => this.i18n.translate(key));
-      const activeReadyAm = new Set<number>();
-      for (const item of normalized.items) {
-        if (item.state === 'ReadyAm') {
-          activeReadyAm.add(item.id);
-          if (!this.readyAmSince.has(item.id)) {
-            this.readyAmSince.set(item.id, Date.now());
-          }
-        }
-      }
-      for (const id of [...this.readyAmSince.keys()]) {
-        if (!activeReadyAm.has(id)) this.readyAmSince.delete(id);
-      }
-      this.syncReadyAmTicker();
 
       this.total.set(normalized.total);
       this.allItems.set(normalized.items);
@@ -174,7 +149,8 @@ export class EquipmentTaskStore {
     try {
       const res = await this.api.create(payload);
       if (res !== undefined) {
-        this.toast.show('设备指令已下发');
+        // 手动换层可能只是排队，后端给了说明就照实显示
+        this.toast.show((res as { message?: string } | null)?.message || '设备指令已下发');
         this.pageIndex.set(1);
         await this.refresh(false);
         return true;
@@ -256,19 +232,6 @@ export class EquipmentTaskStore {
       else next.delete(id);
       return next;
     });
-  }
-
-  /** ReadyAm 等待计时只在确实存在 ReadyAm 行时每秒走一次，且放在 zone 外只更新 signal。 */
-  private syncReadyAmTicker(): void {
-    if (this.readyAmSince.size && !this.tickTimer) {
-      this.nowMs.set(Date.now());
-      this.tickTimer = this.zone.runOutsideAngular(() => setInterval(() => {
-        if (!(typeof document !== 'undefined' && document.hidden)) this.nowMs.set(Date.now());
-      }, 1000));
-    } else if (!this.readyAmSince.size && this.tickTimer) {
-      clearInterval(this.tickTimer);
-      this.tickTimer = null;
-    }
   }
 
   private scheduleNext(): void {

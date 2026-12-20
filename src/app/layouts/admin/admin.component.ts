@@ -49,8 +49,8 @@ const RETIRED_MENU_URLS = new Set([
   '/device/kernel-flow'
 ]);
 
-// 任务中心分组：业务任务、四向车调度、固定设备任务，按此顺序展示
-const TASK_MENU_URLS = ['/device/vcontrol', '/device/vtask', '/device/instruction'];
+// 任务中心分组：业务任务、固定设备任务、四向车调度，按此顺序展示
+const TASK_MENU_URLS = ['/device/vcontrol', '/device/instruction', '/device/vtask'];
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,

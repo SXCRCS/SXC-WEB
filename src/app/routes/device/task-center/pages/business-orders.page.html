@@ -54,8 +54,6 @@
         [ngModel]="store.keyword()"
         (ngModelChange)="store.setFilters({ keyword: $event })" />
     </nz-input-wrapper>
-
-    <app-export-range [actions]="exportActions" [busy]="store.exporting()" (run)="store.exportHistory($event.from, $event.to)" />
   </section>
 
   @if (store.loadError()) {

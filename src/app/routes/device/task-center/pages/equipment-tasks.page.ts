@@ -49,7 +49,6 @@ export class EquipmentTasksPage {
     { value: '', label: '全部状态' },
     { value: 'Created', label: '已创建' },
     { value: 'Ready', label: '就绪' },
-    { value: 'ReadyAm', label: '等待放行' },
     { value: 'Sent', label: '已下发 PLC' },
     { value: 'Running', label: '运行中' },
     { value: 'Error', label: '异常' },

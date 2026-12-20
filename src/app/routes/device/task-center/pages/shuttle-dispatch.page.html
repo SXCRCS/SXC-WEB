@@ -187,8 +187,10 @@
     [error]="store.fleetTasksError()"
     [selectedVehicle]="store.selectedTask()?.assignedVehicle ?? null"
     [onlyVehicle]="store.fleetTasksVehicle()"
+    [selectedJob]="store.selectedTask()?.jobId ?? null"
     [exporting]="store.exporting()"
     (toggle)="store.toggleFleetTasks()"
+    (pick)="store.selectDeviceTask($event)"
     (onlySelectedChange)="store.setFleetTasksOnlySelected($event)"
     (exportRun)="exportHistory($event)" />
 </div>
