@@ -223,7 +223,7 @@
       <ng-container *ngIf="item.media[layout.media]">
         <li *ngIf="item.children" nz-submenu [nzOpen]="item.focus" [nzTitle]="$title" (nzOpenChange)="menuToggle(item, $event)">
           <ng-template #$title>
-            <i nz-icon [nzType]="icon(item.icon)" *ngIf="item.level == 0"></i>
+            <i nz-icon class="menu-ico-badge" [nzType]="menuIcon(item)" [style.--ico-col]="menuIconColor(item)" *ngIf="item.level == 0"></i>
             <span>{{ item.header | translate }}</span>
           </ng-template>
           <ul>
@@ -238,7 +238,7 @@
               [nzSelected]="leaf.active"
               [routerLink]="[leaf.url]"
               (click)="layout.media == 'mobile' && (layout.sidenavopen = false)">
-              <i nz-icon [nzType]="icon(leaf.icon)" *ngIf="leaf.level == 0"></i>
+              <i nz-icon class="menu-ico-badge" [nzType]="menuIcon(leaf)" [style.--ico-col]="menuIconColor(leaf)" *ngIf="leaf.level == 0"></i>
               <span>{{ leaf.header | translate }}</span>
             </li>
                       </ng-container>
@@ -251,7 +251,7 @@
               [nzSelected]="child.active"
               [routerLink]="[child.url]"
               (click)="layout.media == 'mobile' && (layout.sidenavopen = false)">
-              <i nz-icon [nzType]="icon(child.icon)" *ngIf="child.level == 0"></i>
+              <i nz-icon class="menu-ico-badge" [nzType]="menuIcon(child)" [style.--ico-col]="menuIconColor(child)" *ngIf="child.level == 0"></i>
               <span>{{ child.header | translate }}</span>
             </li>
                 </ng-container>
@@ -265,7 +265,7 @@
               [nzSelected]="item.active"
               [routerLink]="[item.url]"
               (click)="layout.media == 'mobile' && (layout.sidenavopen = false)">
-              <i nz-icon [nzType]="icon(item.icon)" *ngIf="item.level == 0"></i>
+              <i nz-icon class="menu-ico-badge" [nzType]="menuIcon(item)" [style.--ico-col]="menuIconColor(item)" *ngIf="item.level == 0"></i>
               <span>{{ item.header | translate }}</span>
             </li>
         </ng-container>

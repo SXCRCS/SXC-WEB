@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
-import { FloorMap, buildFloor } from '../monitor/floor-map';
+import { FloorMap, buildFloor, railCarPosition, railCarWorldCenter } from '../monitor/floor-map';
 import { monitorEquipment } from '../monitor/monitor-fleet';
 
 export interface FloorDeviceMeta {
@@ -10,6 +10,8 @@ export interface FloorDeviceMeta {
   model?: 'transfer' | 'dispenser';
   pickByCell: boolean;
   layer: number;
+  /** 实时设备状态（{ state, loaded, enabled, error, instruction, raw }），原地更新以保持 FloorMap 引用稳定 */
+  data?: Record<string, any>;
 }
 
 interface AreaCacheEntry {
@@ -131,6 +133,40 @@ export class SiteFloorCacheService {
 
   deviceInfo(id: string, scopeIndex = 0): FloorDeviceMeta | undefined {
     return this.areas[scopeIndex]?.devices[id];
+  }
+
+  /** 原地更新设备实时状态与单叉轨道车坐标，不重建 FloorMap 对象引用。 */
+  updateDeviceState(id: string, nextData: Record<string, any> | undefined, scopeIndex = 0): boolean {
+    const area = this.areas[scopeIndex];
+    const meta = area?.devices[id];
+    if (!meta) return false;
+    meta.data = nextData;
+    if (meta.type === 'railCar' && nextData?.raw) {
+      for (const map of area.floors.values()) {
+        if (!map) continue;
+        for (const rcar of map.railCars) {
+          if (rcar.id !== id) continue;
+          const center = railCarWorldCenter(nextData.raw, rcar);
+          if (center !== null) {
+            const p = railCarPosition(rcar, center);
+            rcar.x = p.x;
+            rcar.y = p.y;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  /** 连接断开或清理时将非四向车设备状态重置为离线。 */
+  resetDeviceStates(scopeIndex = 0): void {
+    const area = this.areas[scopeIndex];
+    if (!area) return;
+    for (const meta of Object.values(area.devices)) {
+      if (meta.type !== 'rgv') {
+        meta.data = { state: 'offline' };
+      }
+    }
   }
 
   /**

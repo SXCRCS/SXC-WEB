@@ -115,6 +115,45 @@
     "size": "Size check",
     "applyId": "Request no."
   },
+  "rmsTaskHistory": {
+    "title": "Shuttle ticket history",
+    "subtitle": "Archived shuttle tickets (rms_tasks_his), by end date",
+    "today": "Today",
+    "refresh": "Refresh",
+    "all": "All",
+    "allKinds": "All types",
+    "export": "Export",
+    "reading": "Loading tickets…",
+    "failed": "Could not load tickets.",
+    "count": "{count} rows",
+    "empty": "No tickets",
+    "prev": "Previous page",
+    "next": "Next page",
+    "endTime": "Ended at",
+    "taskNo": "Ticket no.",
+    "relativeTaskNo": "Order no.",
+    "taskKind": "Type",
+    "taskLevel": "Priority",
+    "rmsNo": "Vehicle",
+    "palletBarcode": "Pallet barcode",
+    "startCell": "From",
+    "endCell": "To",
+    "createTime": "Created at",
+    "startTime": "Started at",
+    "remark": "Remark",
+    "jobId": "Kernel job"
+  },
+  "shuttleCommands": {
+    "title": "Shuttle commands",
+    "subtitle": "Shuttle segment commands (device_task); live holds running and just-finished ones, moved to history one minute after finishing",
+    "live": "Live",
+    "history": "History",
+    "vehicle": "Vehicle",
+    "jobId": "Job",
+    "refresh": "Refresh",
+    "limitHint": "Showing up to the latest {limit}",
+    "failed": "Could not load device commands: "
+  },
   "controlHistory": {
     "title": "Task history",
     "subtitle": "Completed and cancelled orders, by finish date",
@@ -211,7 +250,6 @@
       "devicesReadFailed": "Device list unavailable",
       "positionsReadFailed": "Vehicle positions unavailable",
       "alarmReadFailed": "Alarm records unavailable",
-      "lineStatusUnknown": "Line state unknown. Reload status.",
       "exportChanged": "The query or record count changed. Export cancelled. Check the list again.",
       "taskReading": "Loading tasks…",
       "actionTimeout": "Confirmation timed out. Your request may have been accepted. Check the current status and do not resubmit.",
@@ -392,6 +430,15 @@
       "kernelFlow": {
         "title": "Task Tracking",
         "traceLoadFailed": "Failed to load process traces; flows are hidden for this page: ",
+        "ticket": {
+          "order": "Order",
+          "taskNo": "Ticket",
+          "level": "Priority"
+        },
+        "detailPane": {
+          "hide": "Hide details",
+          "show": "Show details"
+        },
         "pollFailed": "Refresh failed for the following data; showing the last successful result: ",
         "targetMissed": "{id} was not found in the current tasks; it may have finished or not been dispatched yet.",
         "deviceTasksLoadFailed": "Failed to load device frames; showing the last result: ",
@@ -409,9 +456,9 @@
           "seq": "Seq",
           "createdAt": "Created",
           "finishedAt": "Finished",
-          "title": "Vehicle segments (device_task)",
+          "title": "Device commands (deviceTask)",
           "all": "All",
-          "onlySelected": "Selected vehicle",
+          "onlySelected": "Selected job",
           "unfinished": "Unfinished",
           "vehicle": "Vehicle",
           "taskNo": "Task / job",
@@ -421,6 +468,17 @@
           "loading": "Loading…",
           "empty": "No records",
           "unsupported": "Not available on this server",
+          "routeId": "Route",
+          "axis": "Track",
+          "axes": {
+            "0": "Main",
+            "1": "Sub"
+          },
+          "active": "Active",
+          "activeOn": "En route",
+          "activeOff": "Ended",
+          "wireCommandId": "PLC command",
+          "resizeHint": "Drag the top edge to resize",
           "kinds": {
             "Straight": "Straight",
             "Wait": "Wait",
@@ -1317,9 +1375,7 @@
           "asideHide": "Collapse Panel",
           "asidePin": "Pin Panel",
           "asideUnpin": "Pinned (Click to Unpin)"
-        },
-        "forbiddenvehicle": "Enable all vehicles",
-        "forbiddenvehicleEnable": "Forbiddenvehicle"
+        }
       },
       "instruction": {
         "title": "Fixed Equipment Tasks",

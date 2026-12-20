@@ -41,6 +41,24 @@
 .app-foreground-success { color: var(--app-success) !important; }
 .app-foreground-disabled { color: var(--app-text-disabled) !important; }
 
+// 让布局底色、分割线与浮层/控件边框始终跟随设计令牌（无需等待静态主题重编译即可实时生效）
+.ant-layout,
+.ant-layout-content {
+  background: var(--app-bg);
+}
+
+.ant-modal-content {
+  background: var(--app-bg-elevated);
+  border-radius: 12px;
+}
+
+.ant-pagination-item,
+.ant-pagination-prev .ant-pagination-item-link,
+.ant-pagination-next .ant-pagination-item-link {
+  border-color: var(--app-border);
+  border-radius: 6px;
+}
+
 ::-ms-clear,
 ::-ms-reveal {
   display: none;

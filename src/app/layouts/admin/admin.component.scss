@@ -33,7 +33,14 @@ app-admin {
 
     >i {
       flex: 0 0 auto;
-      font-size: 24px;
+      display: inline-flex;
+      width: 30px;
+      height: 30px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      font-size: 17px;
+      background: color-mix(in srgb, var(--app-primary) 18%, transparent);
       color: var(--app-primary);
     }
 
@@ -44,12 +51,12 @@ app-admin {
 
     .brand-name {
       flex: 1 1 auto;
-      margin-left: 12px;
+      margin-left: 10px;
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
-      font-size: 18px;
-      font-weight: 600;
+      font-size: 16px;
+      font-weight: 700;
       color: var(--app-sider-text-active);
     }
 
@@ -62,18 +69,22 @@ app-admin {
 
   .sider-menu {
     flex: 1 1 auto;
-    padding: 8px 0;
+    padding: 6px 0 12px;
     overflow-x: hidden;
     overflow-y: auto;
   }
 
   .menu-group-title {
-    padding: 14px 24px 6px;
+    padding: 12px 18px 4px;
     color: var(--app-sider-group);
     font-size: 11px;
     font-weight: 600;
-    letter-spacing: .4px;
+    letter-spacing: .5px;
     white-space: nowrap;
+
+    &:first-child {
+      padding-top: 6px;
+    }
   }
 
   &.is-collapsed {
@@ -177,13 +188,30 @@ app-admin {
   .ant-menu-submenu-title {
     color: var(--app-sider-text);
 
-    .anticon {
-      color: inherit;
+    .anticon.menu-ico-badge {
+      display: inline-flex;
+      width: 24px;
+      height: 24px;
+      flex: none;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      font-size: 14px;
+      line-height: 1;
+      opacity: 1;
+      color: var(--ico-col, var(--app-sider-text));
+      background: color-mix(in srgb, var(--ico-col, var(--app-primary)) 18%, transparent);
+      transition: background-color .15s ease, color .15s ease, transform .15s ease;
     }
 
     &:hover {
       color: var(--app-sider-text-active);
       background-color: var(--app-sider-item-hover-bg);
+
+      .anticon.menu-ico-badge {
+        background: color-mix(in srgb, var(--ico-col, var(--app-primary)) 28%, transparent);
+        transform: translateY(-0.5px);
+      }
     }
   }
 
@@ -191,22 +219,50 @@ app-admin {
     color: var(--app-sider-text-active);
     background-color: var(--app-sider-item-active-bg);
 
+    .anticon.menu-ico-badge {
+      background: rgba(255, 255, 255, .22);
+      color: #ffffff;
+    }
+
+    &:hover .anticon.menu-ico-badge {
+      background: rgba(255, 255, 255, .28);
+      color: #ffffff;
+      transform: none;
+    }
+
     &::after {
       border-right-color: var(--app-primary);
     }
   }
 
-  // 对齐原型：展开态菜单项为圆角块，选中态整块着色；折叠迷你条保持默认宽度
+  // 对齐原型：展开态菜单项为圆角块，选中态整块着色；折叠迷你条保持居中微徽章
   &:not(.ant-menu-inline-collapsed) {
     .ant-menu-item,
     .ant-menu-submenu-title {
+      display: flex;
+      align-items: center;
+      height: 36px;
+      line-height: 36px;
       width: calc(100% - 16px);
-      margin-inline: 8px;
+      margin: 2px 8px;
+      padding-inline: 10px !important;
       border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      transition: background-color .15s ease, color .15s ease, transform .1s ease, box-shadow .15s ease;
+
+      .anticon.menu-ico-badge {
+        margin-inline-end: 10px;
+      }
+
+      &:active {
+        transform: scale(.985);
+      }
     }
 
     .ant-menu-item-selected {
       font-weight: 600;
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--app-primary) 28%, transparent);
 
       &::after {
         display: none;
@@ -214,8 +270,70 @@ app-admin {
     }
   }
 
+  &.ant-menu-inline-collapsed {
+    width: 100%;
+
+    .ant-menu-item,
+    .ant-menu-submenu-title {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: calc(100% - 12px);
+      height: 36px;
+      margin: 3px 6px !important;
+      padding: 0 !important;
+      border-radius: 8px;
+
+      .ant-menu-title-content {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 !important;
+        padding: 0 !important;
+        flex: none;
+      }
+
+      .anticon.menu-ico-badge {
+        margin: 0 !important;
+      }
+
+      .anticon.menu-ico-badge + span {
+        display: none !important;
+      }
+    }
+
+    .ant-menu-item-selected::after {
+      display: none;
+    }
+  }
+
   .ant-menu-submenu-selected > .ant-menu-submenu-title {
     color: var(--app-sider-text-active);
+  }
+}
+
+.theme-green .sider-menu-list.ant-menu {
+  .ant-menu-item,
+  .ant-menu-submenu-title {
+    .anticon.menu-ico-badge {
+      background: color-mix(in srgb, var(--ico-col, var(--app-primary)) 13%, transparent);
+    }
+
+    &:hover .anticon.menu-ico-badge {
+      background: color-mix(in srgb, var(--ico-col, var(--app-primary)) 22%, transparent);
+    }
+  }
+
+  .ant-menu-item-selected {
+    .anticon.menu-ico-badge,
+    &:hover .anticon.menu-ico-badge {
+      background: var(--app-primary);
+      color: #ffffff;
+    }
+  }
+
+  &:not(.ant-menu-inline-collapsed) .ant-menu-item-selected {
+    box-shadow: inset 3px 0 0 var(--app-primary), 0 0 0 1px color-mix(in srgb, var(--app-primary) 22%, transparent);
   }
 }
 

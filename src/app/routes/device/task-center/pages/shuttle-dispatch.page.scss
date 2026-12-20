@@ -177,6 +177,23 @@
   opacity: .78;
 }
 
+.pane-toggle {
+  height: 31px;
+  padding: 0 12px;
+  border-radius: 7px;
+  border: 1px solid var(--app-border);
+  background: var(--app-bg-card);
+  color: var(--app-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--app-primary);
+    border-color: var(--app-primary);
+  }
+}
+
 .input {
   width: clamp(140px, 16vw, 205px);
   height: 31px;
@@ -208,6 +225,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1.06fr) minmax(340px, .94fr);
   gap: 12px;
+
+  &.detail-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .left-pane {

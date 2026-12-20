@@ -49,8 +49,27 @@ const RETIRED_MENU_URLS = new Set([
   '/device/kernel-flow'
 ]);
 
-// 任务中心分组：业务任务、固定设备任务、四向车调度，按此顺序展示
-const TASK_MENU_URLS = ['/device/vcontrol', '/device/instruction', '/device/vtask'];
+// 任务中心分组：业务任务、固定设备任务、四向车调度、四向车指令，按此顺序展示
+const TASK_MENU_URLS = ['/device/vcontrol', '/device/instruction', '/device/vtask', '/device/vcommand'];
+
+// 按路由覆盖菜单图标与语义配色（方案 1 彩色微徽章；图标均已在 ng-zorro.ts 静态注册）
+const MENU_ROUTE_VISUALS: Record<string, { icon: string; dark: string; light: string }> = {
+  '/device/monitor': { icon: 'desktop', dark: '#38bdf8', light: '#0284c7' },
+  '/device/vcontrol': { icon: 'profile', dark: '#fbbf24', light: '#d97706' },
+  '/device/instruction': { icon: 'control', dark: '#a78bfa', light: '#6366f1' },
+  '/device/vtask': { icon: 'deployment-unit', dark: '#60a5fa', light: '#1677ff' },
+  '/device/vcommand': { icon: 'ordered-list', dark: '#22d3ee', light: '#0891b2' },
+  '/device/vvehicles': { icon: 'car', dark: '#34d399', light: '#059669' },
+  '/device/deviceroute': { icon: 'node-index', dark: '#2dd4bf', light: '#0d9488' },
+  '/device/applyhis': { icon: 'audit', dark: '#93c5fd', light: '#2563eb' },
+  '/device/controlhis': { icon: 'history', dark: '#c4b5fd', light: '#7c3aed' },
+  '/device/rmstaskhis': { icon: 'container', dark: '#7dd3fc', light: '#0369a1' },
+  '/device/alarms': { icon: 'bell', dark: '#fb7185', light: '#e11d48' },
+  '/basic/role': { icon: 'safety-certificate', dark: '#818cf8', light: '#4f46e5' },
+  '/basic/user': { icon: 'user', dark: '#6ee7b7', light: '#047857' },
+  '/basic/param': { icon: 'setting', dark: '#94a3b8', light: '#475569' },
+  '/basic/log': { icon: 'file-text', dark: '#94a3b8', light: '#475569' }
+};
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -143,7 +162,7 @@ export class AdminComponent implements OnDestroy {
   }
 
   public get siderWidth(): number {
-    return this.collapsed ? 55 : 255;
+    return this.collapsed ? 58 : 224;
   }
 
   // yzc 白绿主题侧栏是白底，用浅色菜单；其余深色侧栏用深色菜单，再由变量覆盖颜色
@@ -171,6 +190,26 @@ export class AdminComponent implements OnDestroy {
       return 'appstore';
     }
     return MENU_ICONS[name] || MENU_ICONS[name.toLowerCase()] || 'appstore';
+  }
+
+  private normalizedUrl(item: RouterItem): string {
+    return this.firstUrl(item)
+      .split('?')[0]
+      .replace(/\/+$/, '')
+      .toLowerCase();
+  }
+
+  public menuIcon(item: RouterItem): string {
+    const url = this.normalizedUrl(item);
+    return (url && MENU_ROUTE_VISUALS[url]?.icon) || this.icon(item.icon);
+  }
+
+  public menuIconColor(item: RouterItem): string {
+    const url = this.normalizedUrl(item);
+    const entry = url ? MENU_ROUTE_VISUALS[url] : undefined;
+    const lightSider = this.theme === 'green';
+    if (entry) return lightSider ? entry.light : entry.dark;
+    return lightSider ? '#1677ff' : '#60a5fa';
   }
 
   private _groupsSource: RouterItem[] = null;
@@ -204,7 +243,7 @@ export class AdminComponent implements OnDestroy {
       group && group.items.push(item);
     });
     if (alarm) result.find(group => group.key === 'device').items.push(alarm);
-    // 任务中心三页按固定顺序展示，不依赖服务端菜单顺序
+    // 任务中心各页按固定顺序展示，不依赖服务端菜单顺序
     const tasks = result.find(group => group.key === 'tasks');
     tasks.items.sort((a, b) => TASK_MENU_URLS.indexOf(this.firstUrl(a)) - TASK_MENU_URLS.indexOf(this.firstUrl(b)));
     return result.filter(group => group.items.length);

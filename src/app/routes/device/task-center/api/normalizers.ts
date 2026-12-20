@@ -13,6 +13,7 @@ import {
   businessTypeMeta,
   equipmentStateMeta,
   JOB_KIND_LABELS,
+  rmsTaskKindLabel,
   severityFromFlowTone,
   userOpLabel
 } from '../models/status-meta';
@@ -24,6 +25,7 @@ import type {
   KernelDeviceTaskItem,
   KernelUserOpItem,
   KernelVehicleSummary,
+  ShuttleTaskTicket,
   ShuttleTaskView
 } from '../models/task-center.models';
 
@@ -137,6 +139,9 @@ export function normalizeDeviceTasks(raw: unknown): KernelDeviceTaskItem[] {
     taskId: String(item.taskId),
     rmsId: intOrNull(item.rmsId),
     jobId: str(item.jobId),
+    routeId: str(item.routeId),
+    axis: intOrNull(item.axis),
+    wireCommandId: str(item.wireCommandId),
     taskNo: str(item.taskNo),
     barcode: str(item.barcode),
     kind: str(item.kind) ?? '--',
@@ -157,6 +162,21 @@ export function normalizeHistory(raw: unknown): HistoryBatch {
   const batch = raw as HistoryBatch | null;
   if (!Array.isArray(batch?.items)) throw new Error('任务追踪数据格式不正确，未导出。');
   return { truncated: batch.truncated === true, items: batch.items };
+}
+
+/** 作业上的四向车工单字段（GET /api/kernel/jobs 的 taskNo / relativeTaskNo / palletBarcode / taskLevel / taskKind）。 */
+function ticketOf(job: any): ShuttleTaskTicket | null {
+  if (job?.taskNo == null) return null;
+  const relative = job.relativeTaskNo != null && Number(job.relativeTaskNo) > 0 ? String(job.relativeTaskNo) : null;
+  const taskKind = intOrNull(job.taskKind);
+  return {
+    taskNo: String(job.taskNo),
+    relativeTaskNo: relative,
+    palletBarcode: str(job.palletBarcode),
+    taskLevel: intOrNull(job.taskLevel),
+    taskKind,
+    taskKindLabel: rmsTaskKindLabel(taskKind)
+  };
 }
 
 /** 合并 flows 快照与 GET /api/kernel/jobs；jobs 中未出现在 flows 里的作业单独成行。 */
@@ -212,6 +232,7 @@ export function mergeShuttleTasks(
       jobId: flow.jobId,
       controlId: flow.controlId ?? (job?.controlId != null ? String(job.controlId) : null),
       barcode: str(job?.barcode) ?? str(flow.barcode),
+      ticket: ticketOf(job),
       kind: flow.kind,
       kindLabel: kindLabel(flow),
       status: flow.status,
@@ -274,6 +295,7 @@ export function mergeShuttleTasks(
       jobId,
       controlId: job.controlId != null ? String(job.controlId) : null,
       barcode: str(job.barcode),
+      ticket: ticketOf(job),
       kind,
       kindLabel: JOB_KIND_LABELS[kind] ?? kind,
       status,
@@ -390,14 +412,18 @@ export function normalizeEquipmentTasks(
     }
 
     const sMeta = equipmentStateMeta(row?.state, errorText);
+    const state = String(row?.state ?? '');
+    const isLanewayVirtual = rawType === 'LanewayVirtual';
+    const number = str(row?.number != null ? String(row.number) : null);
+    const completed = state === 'Completed';
     return {
       id: Number(row?.id ?? 0),
       task: String(row?.task ?? ''),
-      number: str(row?.number),
+      number: number === '0' ? null : number,
       type: rawType,
       typeLabel,
-      isLanewayVirtual: rawType === 'LanewayVirtual',
-      state: String(row?.state ?? ''),
+      isLanewayVirtual,
+      state,
       stateLabel: sMeta.label,
       stateTone: sMeta.tone,
       stateRunning: !!sMeta.running,
@@ -405,12 +431,20 @@ export function normalizeEquipmentTasks(
       destinationDevice: String(row?.destinationDevice ?? ''),
       originalCoordinate: String(row?.originalCoordinate ?? ''),
       destinationCoordinate: String(row?.destinationCoordinate ?? ''),
-      currentLocation: String(row?.currenLocation ?? row?.currentLocation ?? ''),
+      // 后端 ViewModel 属性名即为 currenLocation（缺 t），按原样读取
+      currentLocation: String(row?.currenLocation ?? ''),
       barcode: String(row?.barcode ?? ''),
-      generatedTime: str(row?.generatedTime),
+      priority: intOrNull(row?.priority),
+      order: intOrNull(row?.index),
+      parameters: String(row?.parameters ?? ''),
+      sendCount: intOrNull(row?.sendCount),
+      remark: String(row?.remark ?? ''),
+      createTime: str(row?.createTime),
       startedTime: str(row?.startedTime),
       completedTime: str(row?.completedTime),
-      priority: intOrNull(row?.priority),
+      updateTime: str(row?.updateTime),
+      canResend: !isLanewayVirtual && !completed && number != null && number !== '0',
+      canFinish: !completed,
       errorText
     };
   });

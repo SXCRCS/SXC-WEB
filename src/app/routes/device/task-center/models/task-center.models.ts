@@ -53,12 +53,25 @@ export interface ShuttleTaskBlocker {
   cellCode: string | null;
 }
 
+export interface ShuttleTaskTicket {
+  taskNo: string | null;
+  /** 业务单号 Relative_task_no；-1（无关联业务单）归为空 */
+  relativeTaskNo: string | null;
+  palletBarcode: string | null;
+  taskLevel: number | null;
+  taskKind: number | null;
+  /** task_kind 的中文名 */
+  taskKindLabel: string | null;
+}
+
 export interface ShuttleTaskView {
   id: string;
   flowId: string;
   jobId: string | null;
   controlId: string | null;
   barcode: string | null;
+  /** 四向车工单（rms_tasks / rms_tasks_his）；LYR- / PRK- 等内核自生作业没有工单，均为空 */
+  ticket: ShuttleTaskTicket | null;
   kind: string;
   kindLabel: string;
   status: string;
@@ -90,11 +103,17 @@ export interface ShuttleTaskView {
   rawFlow: Flow | null;
 }
 
-/** 四向车物理动作帧（GET /api/kernel/device-tasks 的一行）。 */
+/** 四向车设备指令（GET /api/kernel/device-tasks 的一行，实时表与历史表同形）。 */
 export interface KernelDeviceTaskItem {
   taskId: string;
   rmsId: number | null;
   jobId: string | null;
+  /** 路线号 route_id */
+  routeId: string | null;
+  /** 所在轨 axis：0 主轨 / 1 子轨 */
+  axis: number | null;
+  /** 下发 PLC 指令号 wire_command_id */
+  wireCommandId: string | null;
   taskNo: string | null;
   barcode: string | null;
   /** 帧类型 */
@@ -185,11 +204,24 @@ export interface EquipmentTaskItem {
   destinationDevice: string;
   originalCoordinate: string;
   destinationCoordinate: string;
+  /** 托盘当前位置 CURRENT_LOCATION */
   currentLocation: string;
   barcode: string;
-  generatedTime: string | null;
+  /** 任务优先级 TASK_LEVEL / 任务序号 TASK_ORDER */
+  priority: number | null;
+  order: number | null;
+  /** 任务参数 TASK_PARAMS（原样文本） */
+  parameters: string;
+  /** 发送次数 SEND_COUNT */
+  sendCount: number | null;
+  remark: string;
+  createTime: string | null;
   startedTime: string | null;
   completedTime: string | null;
-  priority: number | null;
+  updateTime: string | null;
+  /** 可手动重发：非四向车虚段、已下发过 PLC（有任务号）且未完成；四向车由内核自动重发 */
+  canResend: boolean;
+  /** 可推进完成 / 取消：未完成 */
+  canFinish: boolean;
   errorText: string | null;
 }

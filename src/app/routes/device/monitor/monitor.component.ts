@@ -157,10 +157,8 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   private _loading: boolean;
   private _scopeRead = 0;
   public loadIssue = '';
-  public linePending = false;
   public registerAllPending = false;
   public liftAction: ManualLiftAction | null = null;
-  private _forbidden: boolean;
   private _pendingBroadcast: any;
   // 四向车最近一次推送的数据：新协议数据不变时不推送，切换区域重绘后靠它恢复状态，不能按离线显示
   private _rgvLive: { [id: string]: any } = {};
@@ -253,7 +251,6 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       disabled: { name: 'routes.device.monitor.states.disabled', color: null, index: 7 } // 停用
     };
     this._instruction = new InstructionConfig();
-    void this.readLineState();
     try {
       const savedPinned = localStorage.getItem('monitor.aside.pinned');
       if (savedPinned === '0') {
@@ -265,20 +262,6 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     catch {
       this._asidePinned = true;
       this._asideOpen = true;
-    }
-  }
-
-  public async readLineState(): Promise<void> {
-    if (this.linePending || !this._alive) return;
-    this.linePending = true;
-    try {
-      const state = await this._httpService.get('forbidden', undefined, monitorRead);
-      if (typeof state !== 'boolean') throw { error: state };
-      if (this._alive) this._forbidden = state;
-    } catch (err) {
-      if (this._alive) readIssue(err, 'shared.notification.lineStatusUnknown', this._i18nService, this._dialogService);
-    } finally {
-      this.linePending = false;
     }
   }
 
@@ -695,18 +678,6 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
 
   public get loading() {
     return this._loading;
-  }
-
-  public get forbidden() {
-    return this._forbidden;
-  }
-
-  // yzc - 全线禁用小车：带斜杠(flash_off)悬停「全线禁用」，无斜杠悬停「全线启用」
-  public get forbiddenTooltip(): string {
-    if (this._forbidden == null) return 'shared.notification.lineStatusUnknown';
-    return this._forbidden ?
-      'routes.device.monitor.forbiddenvehicle' :
-      'routes.device.monitor.forbiddenvehicleEnable';
   }
 
   public scopeChanged = async (index: number) => {
@@ -1672,15 +1643,6 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       this._dialogService.alert(formatRegisterAllSummary(text, this._i18nService));
     } else {
       this._dialogService.actionAlert(this._i18nService.translate(fallbackKey));
-    }
-  }
-
-  public forbid = async (value: boolean) => {
-    if (await this._dialogService.confirm(this._i18nService.translate('shared.notification.confirm'))) {
-      const res: any = await this._httpService.put('forbidden', { loaded: value }).catch(() => undefined);
-      if (res !== undefined) {
-        this._forbidden = res;
-      }
     }
   }
 }

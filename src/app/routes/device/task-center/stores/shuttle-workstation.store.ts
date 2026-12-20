@@ -74,6 +74,7 @@ export class ShuttleWorkstationStore {
   private pollSeq = 0;
   private detailSeq = 0;
   private fleetSeq = 0;
+  private chargerSeq = 0;
   private alive = true;
   private lastTrackedSelection: string | null = null;
   private lastTrackedTier: number | null = null;
@@ -95,7 +96,7 @@ export class ShuttleWorkstationStore {
   readonly deviceTasksSupported = signal(true);
   /** 物理帧读取失败原因（非 404/405/501）；失败时保留上次数据。 */
   readonly deviceTasksError = signal('');
-  /** 底部车大任务面板：最近 100 条，随主轮询刷新，折叠时不请求。 */
+  /** 底部设备指令面板“全部”：最近 100 条，随主轮询刷新，折叠或只看当前作业时不请求。 */
   readonly fleetTasksOpen = signal(true);
   readonly fleetTasksOnlySelected = signal(false);
   readonly fleetTasks = signal<KernelDeviceTaskItem[]>([]);
@@ -107,6 +108,8 @@ export class ShuttleWorkstationStore {
   readonly missedTargetId = signal<string | null>(null);
 
   readonly floorPreviewOpen = signal(true);
+  /** 右侧实景 + 详情整栏是否展开；收起后左侧列表占满宽度。 */
+  readonly detailPaneOpen = signal(true);
   readonly manualPreviewTier = signal<number | null>(null);
   readonly pageHidden = signal(typeof document !== 'undefined' && document.hidden);
   readonly loading = signal(true);
@@ -154,6 +157,9 @@ export class ShuttleWorkstationStore {
         item.flowId,
         item.controlId,
         item.barcode,
+        item.ticket?.taskNo,
+        item.ticket?.relativeTaskNo,
+        item.ticket?.palletBarcode,
         item.sourceCell,
         item.destCell,
         item.currentCell,
@@ -177,9 +183,27 @@ export class ShuttleWorkstationStore {
     return this.allTasks().find(t => t.id === id) ?? null;
   });
 
-  /** 车大任务面板实际筛选的车号；未开启"只看选中车"或选中任务没有车时为 null（全部）。 */
-  readonly fleetTasksVehicle = computed(() =>
-    this.fleetTasksOnlySelected() ? this.selectedTask()?.assignedVehicle ?? null : null);
+  /** 设备指令面板的数据：只看当前作业时直接复用右侧详情按作业号读到的那份，不另发请求。 */
+  readonly deviceTaskPanel = computed(() => this.fleetTasksOnlySelected()
+    ? {
+        tasks: this.selectedDeviceTasks(),
+        loading: this.deviceTasksLoading(),
+        supported: this.deviceTasksSupported(),
+        error: this.deviceTasksError()
+      }
+    : {
+        tasks: this.fleetTasks(),
+        loading: this.fleetTasksLoading(),
+        supported: this.fleetTasksSupported(),
+        error: this.fleetTasksError()
+      });
+
+  /** 只看当前作业按钮上的显示名：有作业号显示作业号，人工移车等没有作业的按车号。 */
+  readonly selectedDeviceTaskLabel = computed(() => {
+    const task = this.selectedTask();
+    if (!task) return null;
+    return task.jobId ?? (task.assignedVehicle != null ? `${task.assignedVehicle}` : null);
+  });
 
   /** 操作审计页签：只列与选中作业 / 车辆相关的人工操作。 */
   readonly selectedUserOps = computed(() => {
@@ -219,6 +243,10 @@ export class ShuttleWorkstationStore {
     return this.fleetRealtime.projectFloorVehicles(map, live);
   });
 
+  /** 非四向车设备（输送线/移栽/提升机/单叉轨道车/扫码器）状态版本号，透传给 2D 实景窗触发轻量重绘。 */
+  readonly equipmentVersion = this.fleetRealtime.equipmentVersion;
+  readonly disabledChargers = signal<string[]>([]);
+
   constructor() {
     const releaseFleet = this.fleetRealtime.acquire();
     void this.floorCache.ensureLoaded();
@@ -253,10 +281,16 @@ export class ShuttleWorkstationStore {
       untracked(() => this.restartDeviceTasks(query));
     });
 
+    effect(() => {
+      const tier = this.effectivePreviewTier();
+      untracked(() => void this.loadDisabledChargers(tier));
+    });
+
     this.destroyRef.onDestroy(() => {
       this.alive = false;
       this.pollSeq++;
       this.detailSeq++;
+      this.chargerSeq++;
       if (this.pollTimer) clearTimeout(this.pollTimer);
       if (this.deviceTaskTimer) clearTimeout(this.deviceTaskTimer);
       if (typeof document !== 'undefined') {
@@ -335,7 +369,6 @@ export class ShuttleWorkstationStore {
       }
       this.lastTrackedTier = nextTier;
     }
-    if (this.fleetTasksOnlySelected()) void this.loadFleetTasks();
   }
 
   selectPreviewTier(tier: number): void {
@@ -354,7 +387,7 @@ export class ShuttleWorkstationStore {
 
   setFleetTasksOnlySelected(only: boolean): void {
     this.fleetTasksOnlySelected.set(only);
-    void this.loadFleetTasks();
+    if (!only) void this.loadFleetTasks();
   }
 
   /** 导出车任务（task）或分段（segment）历史。 */
@@ -518,11 +551,10 @@ export class ShuttleWorkstationStore {
 
   private async loadFleetTasks(): Promise<void> {
     const seq = ++this.fleetSeq;
-    if (!this.fleetTasksOpen() || this.pageHidden()) return;
-    const rmsId = this.fleetTasksVehicle();
+    if (!this.fleetTasksOpen() || this.fleetTasksOnlySelected() || this.pageHidden()) return;
     const current = () => this.alive && seq === this.fleetSeq;
     try {
-      const res = await this.taskApi.fetchDeviceTasks({ rmsId, limit: 100 });
+      const res = await this.taskApi.fetchDeviceTasks({ limit: 100 });
       if (!current()) return;
       this.fleetTasksSupported.set(res.supported);
       this.fleetTasks.set(res.items);
@@ -552,7 +584,7 @@ export class ShuttleWorkstationStore {
     const current = () => this.alive && seq === this.detailSeq;
     let supported = true;
     try {
-      const res = await this.taskApi.fetchDeviceTasks({ jobId: query.jobId, rmsId: query.rmsId, limit: 40 });
+      const res = await this.taskApi.fetchDeviceTasks({ jobId: query.jobId, rmsId: query.rmsId, limit: 100 });
       if (!current()) return;
       supported = res.supported;
       this.deviceTasksSupported.set(res.supported);
@@ -619,6 +651,17 @@ export class ShuttleWorkstationStore {
     } else if (!receipt.silent && receipt.message) {
       this.dialog.actionAlert(receipt.message);
     }
+  }
+
+  private async loadDisabledChargers(tier: number): Promise<void> {
+    if (!this.alive || !tier || !Number.isInteger(tier) || tier < 1) {
+      this.disabledChargers.set([]);
+      return;
+    }
+    const seq = ++this.chargerSeq;
+    const list = await this.taskApi.fetchDisabledChargers(tier);
+    if (!this.alive || seq !== this.chargerSeq) return;
+    this.disabledChargers.set(list);
   }
 
   private scheduleNextPoll(): void {

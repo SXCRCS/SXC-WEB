@@ -9,6 +9,7 @@ import {
   allowedRgv,
   galaxisKind,
   isRgvKind,
+  liftCells,
   objectData,
   placedRgvRaw,
   stableVehicleState,
@@ -55,10 +56,16 @@ export class FleetRealtimeStore {
   private snapshot: Record<string, VehicleRealtimeSnapshot> = Object.create(null);
 
   private readonly liftFeedback = new GalaxisFeedback(id => this.expireVehicle(id));
+  /** 轿厢格 → 提升机编号；提升机上报的"轿厢有物"；轿厢有物但没有四向车的起始时刻 */
+  private readonly liftCellsMap = new Map<string, string>();
+  private readonly liftOccupied = new Map<string, boolean>();
+  private readonly liftCargoSince = new Map<string, number>();
 
   readonly connected = signal(false);
   readonly loadedCells = signal<Set<string>>(new Set());
   readonly vehicles = signal<Readonly<Record<string, VehicleRealtimeSnapshot>>>({});
+  /** 非四向车设备（输送线/移栽/提升机/轨道车/扫码器）实时状态变更版本号 */
+  readonly equipmentVersion = signal(0);
   readonly lastUpdatedAt = signal(0);
 
   acquire(): () => void {
@@ -138,6 +145,9 @@ export class FleetRealtimeStore {
     if (gen !== this.generation) return;
 
     this.scopeRgv = new Set(this.floorCache.rgvDeviceIds(0));
+    this.liftCellsMap.clear();
+    this.liftOccupied.clear();
+    this.liftCargoSince.clear();
     this.snapshot = Object.create(null);
     for (const id of this.scopeRgv) {
       this.snapshot[id] = {
@@ -177,6 +187,11 @@ export class FleetRealtimeStore {
       this.cellPollTimer = null;
     }
     this.liftFeedback.clear();
+    this.liftCellsMap.clear();
+    this.liftOccupied.clear();
+    this.liftCargoSince.clear();
+    this.floorCache.resetDeviceStates(0);
+    this.equipmentVersion.update(v => v + 1);
     this.connected.set(false);
     try {
       this.hub?.stop();
@@ -201,13 +216,13 @@ export class FleetRealtimeStore {
     try {
       const res: any = await this.http.get('devices', undefined, monitorRead);
       if (!Array.isArray(res?.items) || !this.started) return;
+      const equipmentUpdates: Record<string, any> = Object.create(null);
       for (const item of res.items) {
         if (!objectData(item) || !validDeviceId(item.id)) continue;
         const id = String(item.id);
         const mapType = this.floorCache.deviceInfo(id)?.type;
         const rgv = mapType !== 'railCar' && (isRgvKind(item.type) || this.scopeRgv.has(id));
-        if (!rgv || !allowedRgv(this.scopeRgv, id, item.type)) continue;
-        this.deviceTypes[id] = 'Rgv';
+        if (rgv && !allowedRgv(this.scopeRgv, id, item.type)) continue;
         let raw: any = {};
         try {
           raw = typeof item.data === 'string' ? JSON.parse(item.data) : item.data;
@@ -215,6 +230,22 @@ export class FleetRealtimeStore {
           raw = {};
         }
         if (!objectData(raw)) raw = {};
+        const status = {
+          raw,
+          loaded: item.loaded,
+          state: typeof item.state === 'string' ? item.state.toLowerCase() : 'offline',
+          error: item.error,
+          instruction: item.instruction,
+          enabled: item.enabled !== undefined ? !!item.enabled : true
+        };
+        if (mapType === 'elevator') {
+          for (const cell of liftCells(item.parameter)) this.liftCellsMap.set(cell, id);
+        }
+        if (mapType === 'railCar' || !rgv) {
+          equipmentUpdates[id] = status;
+          continue;
+        }
+        this.deviceTypes[id] = 'Rgv';
         if (galaxisKind(raw)) this.galaxisRgv.add(id);
         else if (isRgvKind(item.type)) this.legacyRgv.add(id);
         const placed = this.placeRgv(raw);
@@ -226,6 +257,16 @@ export class FleetRealtimeStore {
           enabled: item.enabled !== undefined ? !!item.enabled : true,
           positionUnknown: placed.positionUnknown
         };
+      }
+      this.applyLiftCargo(equipmentUpdates);
+      let equipChanged = false;
+      for (const [id, status] of Object.entries(equipmentUpdates)) {
+        if (this.floorCache.updateDeviceState(id, status, 0)) {
+          equipChanged = true;
+        }
+      }
+      if (equipChanged) {
+        this.equipmentVersion.update(v => v + 1);
       }
     } catch {
       // Keep running with whatever live SignalR broadcasts arrive.
@@ -353,18 +394,34 @@ export class FleetRealtimeStore {
     );
     const fresh = this.liftFeedback.accept(fleetFrames);
     let vehicleChanged = false;
+    const equipmentUpdates: Record<string, any> = Object.create(null);
 
     for (const key of Object.keys(data)) {
       const change = data[key];
       if (!objectData(change)) continue;
-      if (this.floorCache.deviceInfo(key)?.type === 'railCar') continue;
-
       const reported = typeof change.state === 'string' ? change.state.trim().toLowerCase() : '';
+      const info = this.floorCache.deviceInfo(key);
+      const isRailCar = info?.type === 'railCar';
       const rgv =
-        this.scopeRgv.has(key) ||
-        isRgvKind(this.deviceTypes[key]) ||
-        galaxisKind(change.raw) ||
-        !!this.snapshot[key];
+        !isRailCar &&
+        (this.scopeRgv.has(key) ||
+          isRgvKind(this.deviceTypes[key]) ||
+          galaxisKind(change.raw) ||
+          !!this.snapshot[key]);
+
+      if (isRailCar || (!rgv && info)) {
+        const normalizedChange: Record<string, any> = { ...change };
+        if (reported) normalizedChange['state'] = reported;
+        else delete normalizedChange['state'];
+        if (typeof normalizedChange['enabled'] === 'string') {
+          if (normalizedChange['enabled'] === 'disable') normalizedChange['enabled'] = false;
+          else if (normalizedChange['enabled'] === 'enable') normalizedChange['enabled'] = true;
+          else delete normalizedChange['enabled'];
+        }
+        equipmentUpdates[key] = this.mergeRawData(info?.data, normalizedChange);
+        continue;
+      }
+
       if (!rgv || !allowedRgv(this.scopeRgv, key, this.deviceTypes[key], change.raw)) continue;
 
       this.deviceTypes[key] ??= 'Rgv';
@@ -428,6 +485,42 @@ export class FleetRealtimeStore {
     if (vehicleChanged) {
       this.publishVehicles();
     }
+
+    this.applyLiftCargo(equipmentUpdates);
+    let equipChanged = false;
+    for (const [id, status] of Object.entries(equipmentUpdates)) {
+      if (this.floorCache.updateDeviceState(id, status, 0)) {
+        equipChanged = true;
+      }
+    }
+    if (equipChanged) {
+      this.equipmentVersion.update(v => v + 1);
+    }
+  }
+
+  /**
+   * 提升机的"轿厢有物"分不出车和托盘：轿厢里有四向车时不算有货。
+   * 车的位置比提升机信号晚到约半秒，没有车要持续 1.5 秒才算有货，避免车进出轿厢时闪一下。
+   */
+  private applyLiftCargo(updates: Record<string, any>): void {
+    const withCar = new Set(
+      Object.values(this.snapshot).map(v =>
+        v?.positionUnknown ? undefined : this.liftCellsMap.get(cellId(v?.raw?.Tier, v?.raw?.Bay, v?.raw?.Row))
+      )
+    );
+    for (const id of new Set(this.liftCellsMap.values())) {
+      const reported = updates[id]?.loaded;
+      if (reported !== undefined && reported !== null) this.liftOccupied.set(id, !!reported);
+      if (!this.liftOccupied.get(id) || withCar.has(id)) this.liftCargoSince.delete(id);
+      else if (!this.liftCargoSince.has(id)) this.liftCargoSince.set(id, Date.now());
+      const since = this.liftCargoSince.get(id);
+      const loaded = since !== undefined && Date.now() - since >= 1500;
+      const priorLoaded = !!this.floorCache.deviceInfo(id)?.data?.['loaded'];
+      if (updates[id] || loaded !== priorLoaded) {
+        const base = updates[id] ?? this.floorCache.deviceInfo(id)?.data ?? {};
+        updates[id] = { ...base, loaded };
+      }
+    }
   }
 
   private expireVehicle(id: string): void {
@@ -439,6 +532,9 @@ export class FleetRealtimeStore {
 
   private clearPositions(): void {
     this.liftFeedback.clear();
+    this.liftCargoSince.clear();
+    this.floorCache.resetDeviceStates(0);
+    this.equipmentVersion.update(v => v + 1);
     for (const id of Object.keys(this.snapshot)) {
       this.snapshot[id] = this.unlocated(id);
     }

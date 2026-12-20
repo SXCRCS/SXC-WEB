@@ -21,9 +21,9 @@ export const themeItems: ThemeItem[] = [
     desc: "theme.light",
     c1st: "#1677ff",
     c2nd: "#001529",
-    preview: { bg: "#f5f5f5", accent: "#1677ff" },
+    preview: { bg: "#f2f5f9", accent: "#1677ff" },
     cbar: "#ffffffff",
-    cbg: "#fff5f5f5"
+    cbg: "#fff2f5f9"
   },
   {
     theme: "dark",

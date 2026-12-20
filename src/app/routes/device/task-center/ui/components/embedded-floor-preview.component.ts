@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild } from '@angular/core';
 import { FloorMap, FloorVehicle } from '../../../monitor/floor-map';
 import { FloorComponent } from '../../../monitor/floor.component';
 
@@ -32,6 +32,7 @@ import { FloorComponent } from '../../../monitor/floor.component';
               [map]="floorMap"
               [vehicles]="vehicles"
               [loaded]="loadedCells"
+              [disabledChargers]="disabledChargers"
               [selected]="selectedVehicleId || ''"
               [highlightCells]="highlightCells"
               (inspect)="vehicleInspect.emit($event)" />
@@ -102,13 +103,17 @@ import { FloorComponent } from '../../../monitor/floor.component';
     .preview-empty { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--app-text-3); }
   `]
 })
-export class EmbeddedFloorPreviewComponent {
+export class EmbeddedFloorPreviewComponent implements OnChanges {
+  @ViewChild(FloorComponent) private floorView?: FloorComponent;
+
   @Input() expanded = true;
   @Input() paused = false;
   @Input() activeTier = 1;
   @Input() floorMap: FloorMap | null = null;
   @Input() vehicles: FloorVehicle[] = [];
   @Input() loadedCells: Set<string> = new Set();
+  @Input() disabledChargers: string[] = [];
+  @Input() equipmentVersion = 0;
   @Input() selectedVehicleId: string | null = null;
   @Input() highlightCells: { start?: string | null; end?: string | null } | null = null;
   @Input() sameFloorHits = 0;
@@ -117,4 +122,10 @@ export class EmbeddedFloorPreviewComponent {
   @Output() toggleExpand = new EventEmitter<void>();
   @Output() openMonitor = new EventEmitter<void>();
   @Output() vehicleInspect = new EventEmitter<string>();
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['equipmentVersion'] && this.expanded && this.floorView) {
+      this.floorView.refreshView();
+    }
+  }
 }

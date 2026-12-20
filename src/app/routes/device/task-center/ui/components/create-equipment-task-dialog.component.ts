@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzModalRef } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzSwitchModule } from 'ng-zorro-antd/switch';
 import type { KernelVehicleSummary } from '../../models/task-center.models';
+import { SmartActionBtnComponent } from '../controls/smart-action-btn.component';
 
 export interface CreateEquipmentTaskDialogData {
   devices: string[];
@@ -41,12 +41,17 @@ const LAYERS = Array.from({ length: 11 }, (_, i) => i + 1);
 @Component({
   selector: 'app-create-equipment-task-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, NzButtonModule, NzFormModule, NzInputModule, NzSelectModule, NzSwitchModule],
+  imports: [ReactiveFormsModule, NzFormModule, NzInputModule, NzSelectModule, NzSwitchModule, SmartActionBtnComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="dlg-wrap">
-      <h3 class="dlg-title">下发非四向车设备段指令 (L2 PLC)</h3>
-      <p class="hint">仅针对输送线 / 提升机 / 单叉轨道车；四向车调度请使用调度工作台「手动指令」。</p>
+      <div class="dlg-head">
+        <div class="dlg-title-row">
+          <h3 class="dlg-title">下发固定设备指令</h3>
+          <span class="dlg-badge">L2 PLC</span>
+        </div>
+        <p class="hint">仅针对输送线 / 提升机 / 单叉轨道车；四向车调度请使用调度工作台「人工指令」。</p>
+      </div>
 
       <form nz-form nzLayout="vertical" [formGroup]="form" (ngSubmit)="submit()">
         <nz-form-item>
@@ -105,12 +110,12 @@ const LAYERS = Array.from({ length: 11 }, (_, i) => i + 1);
         }
 
         @if (isChangeLayer) {
-          <p class="hint">不指定目标格时，系统按层均衡的选点规则在目标层选停车格（离提升机最近的空闲自由避让点）。</p>
+          <div class="info-note">不指定目标格时，系统按层均衡的选点规则在目标层选停车格（离提升机最近的空闲自由避让点）。</div>
           <nz-form-item>
-            <nz-form-label>人工指定目标格</nz-form-label>
-            <nz-form-control>
-              <nz-switch formControlName="manualCell" />
-            </nz-form-control>
+            <div class="switch-row">
+              <span class="switch-label">人工指定目标格</span>
+              <nz-switch nzSize="small" formControlName="manualCell" />
+            </div>
           </nz-form-item>
           @if (form.value.manualCell) {
             <nz-form-item>
@@ -150,19 +155,77 @@ const LAYERS = Array.from({ length: 11 }, (_, i) => i + 1);
         </nz-form-item>
 
         <div class="dlg-foot">
-          <button nz-button type="button" [disabled]="saving" (click)="modal.close(false)">取消</button>
-          <button nz-button nzType="primary" type="submit" [nzLoading]="saving">确认下发</button>
+          <app-smart-action-btn
+            label="取消"
+            tone="default"
+            [disabled]="saving"
+            (clicked)="modal.close(false)" />
+          <app-smart-action-btn
+            label="确认下发"
+            loadingLabel="下发中…"
+            icon="send"
+            tone="primary"
+            [state]="saving ? 'loading' : 'idle'"
+            (clicked)="submit()" />
         </div>
       </form>
     </div>
   `,
   styles: [`
-    .dlg-wrap { padding: 4px; }
-    .dlg-title { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: var(--app-text); }
-    .hint { margin: 0 0 12px; font-size: 12px; color: var(--app-text-3); }
+    .dlg-wrap { padding: 2px 2px 0; }
+    .dlg-head {
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--app-border-split);
+    }
+    .dlg-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .dlg-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--app-text); }
+    .dlg-badge {
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--app-primary);
+      background: var(--app-primary-bg);
+      border: 1px solid var(--app-primary-border);
+    }
+    .hint { margin: 0; font-size: 12px; line-height: 1.5; color: var(--app-text-3); }
+    .info-note {
+      margin: 0 0 12px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--app-primary-bg);
+      border: 1px solid var(--app-primary-border);
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--app-text-2);
+    }
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--app-bg-table-header);
+      border: 1px solid var(--app-border-split);
+    }
+    .switch-label { font-size: 13px; font-weight: 500; color: var(--app-text); }
+    nz-form-item { margin-bottom: 14px; }
     nz-select { width: 100%; }
     .two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+    .dlg-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--app-border-split);
+    }
   `]
 })
 export class CreateEquipmentTaskDialogComponent {

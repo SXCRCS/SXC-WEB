@@ -40,3 +40,15 @@ export function formatClockTime(stamp?: string | null): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
+
+/** 当天只显示时分秒，跨天带上月日（MM-DD HH:mm:ss）；无值或无法解析显示 --。 */
+export function formatShortStamp(stamp?: string | null, now = new Date()): string {
+  if (typeof stamp !== 'string' || !stamp.trim()) return '--';
+  const ms = Date.parse(stamp.trim());
+  if (!Number.isFinite(ms)) return '--';
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, '0');
+  const clock = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  return sameDay ? clock : `${p(d.getMonth() + 1)}-${p(d.getDate())} ${clock}`;
+}

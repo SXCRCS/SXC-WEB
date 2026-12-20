@@ -6,14 +6,16 @@ import { ToastService } from '@app/core/services/toast.service';
 import { AttentionLink } from '../../attention/attention-link';
 import { InstructionConfig } from '../../device-core/instruction.config';
 import { CreateEquipmentTaskPayload, EquipmentTaskApi } from '../api/equipment-task.api';
+import { KernelTaskApi } from '../api/kernel-task.api';
 import { normalizeEquipmentTasks } from '../api/normalizers';
 import { formatClockTime } from '../models/duration.util';
-import type { EquipmentTaskItem } from '../models/task-center.models';
+import type { EquipmentTaskItem, KernelVehicleSummary } from '../models/task-center.models';
 
 @Injectable()
 export class EquipmentTaskStore {
   private readonly destroyRef = inject(DestroyRef);
   private readonly api = inject(EquipmentTaskApi);
+  private readonly kernelApi = inject(KernelTaskApi);
   private readonly i18n = inject(I18nService);
   private readonly toast = inject(ToastService);
   private readonly dialog = inject(DialogService);
@@ -32,6 +34,7 @@ export class EquipmentTaskStore {
   readonly stateFilter = signal('');
   readonly keyword = signal('');
   readonly hideVirtual = signal(true);
+  readonly expandedId = signal<number | null>(null);
 
   readonly allItems = signal<EquipmentTaskItem[]>([]);
   readonly devices = signal<string[]>([]);
@@ -45,14 +48,58 @@ export class EquipmentTaskStore {
     this.allItems().filter(item => item.isLanewayVirtual).length
   );
 
-  readonly visibleItems = computed(() => {
+  private readonly scopedItems = computed(() => {
     const items = this.allItems();
-    const filteredVirtual = this.hideVirtual() ? items.filter(i => !i.isLanewayVirtual) : items;
+    return this.hideVirtual() ? items.filter(i => !i.isLanewayVirtual) : items;
+  });
+
+  readonly stateCounts = computed<Record<string, number>>(() => {
+    const list = this.scopedItems();
+    const counts: Record<string, number> = {
+      all: list.length,
+      Error: 0,
+      Blocked: 0,
+      Running: 0,
+      Sent: 0,
+      Ready: 0,
+      Created: 0,
+      Completed: 0
+    };
+    for (const item of list) {
+      if (item.state === 'Ready' && item.errorText) {
+        counts['Blocked']++;
+      } else if (Object.hasOwn(counts, item.state)) {
+        counts[item.state]++;
+      }
+    }
+    return counts;
+  });
+
+  readonly visibleItems = computed(() => {
+    const sf = this.stateFilter();
+    let list = this.scopedItems();
+    if (sf === 'Blocked') {
+      list = list.filter(i => i.state === 'Ready' && Boolean(i.errorText));
+    } else if (sf === 'Ready') {
+      list = list.filter(i => i.state === 'Ready' && !i.errorText);
+    }
     const kw = this.keyword().trim().toLowerCase();
-    if (!kw) return filteredVirtual;
-    return filteredVirtual.filter(i =>
-      [i.task, i.number || '', i.originalDevice, i.destinationDevice, i.barcode, i.originalCoordinate, i.destinationCoordinate]
-        .some(v => v.toLowerCase().includes(kw))
+    if (!kw) return list;
+    return list.filter(i =>
+      [
+        String(i.id),
+        i.task,
+        i.number || '',
+        i.typeLabel,
+        i.originalDevice,
+        i.destinationDevice,
+        i.barcode,
+        i.originalCoordinate,
+        i.destinationCoordinate,
+        i.currentLocation,
+        i.errorText || '',
+        i.remark
+      ].some(v => v.toLowerCase().includes(kw))
     );
   });
 
@@ -61,6 +108,7 @@ export class EquipmentTaskStore {
     return {
       total: this.total(),
       runningCount: list.filter(i => i.state === 'Running' || i.state === 'Sent').length,
+      blockedCount: list.filter(i => i.state === 'Ready' && Boolean(i.errorText)).length,
       errorCount: list.filter(i => i.state === 'Error').length,
       virtualHiddenCount: this.hiddenVirtualCount()
     };
@@ -115,12 +163,14 @@ export class EquipmentTaskStore {
 
     const kw = this.keyword().trim();
     const isTaskNum = /^\d+$/.test(kw);
+    const sf = this.stateFilter();
+    const queryState = sf === 'Blocked' ? 'Ready' : sf || undefined;
 
     try {
       const raw = await this.api.list({
         offset: (this.pageIndex() - 1) * this.pageSize(),
         limit: this.pageSize(),
-        state: this.stateFilter() || undefined,
+        state: queryState,
         task: isTaskNum ? kw : undefined,
         barcode: kw && !isTaskNum ? kw : undefined
       });
@@ -207,6 +257,15 @@ export class EquipmentTaskStore {
     }
   }
 
+  /** 下发设备指令对话框里的车辆下拉（换层指令选内核四向车） */
+  loadVehicles(): Promise<KernelVehicleSummary[]> {
+    return this.kernelApi.fetchVehicles();
+  }
+
+  toggleExpand(id: number): void {
+    this.expandedId.update(cur => (cur === id ? null : id));
+  }
+
   jumpToBusinessOrder(controlId: string): void {
     if (!controlId) return;
     if (this.attentionLink.allowed('control')) {
@@ -214,6 +273,14 @@ export class EquipmentTaskStore {
       return;
     }
     void this.routerService.navigate('/device/vcontrol');
+  }
+
+  jumpToShuttleDispatch(row: EquipmentTaskItem): void {
+    if (row.task && this.attentionLink.allowed('rmstask')) {
+      void this.attentionLink.go({ kind: 'rmstask', id: row.task });
+      return;
+    }
+    void this.routerService.navigate('/device/vtask');
   }
 
   private async loadDevices(): Promise<void> {

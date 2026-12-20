@@ -89,66 +89,56 @@
   .ant-table-tbody > tr.app-background-warn-lighter {
     --row-accent: var(--app-error);
     --row-tint: var(--app-error-bg);
-    --row-line: rgba(255, 77, 79, .35);
+    --row-line: color-mix(in srgb, var(--app-error) 35%, transparent);
   }
 
   .ant-table-tbody > tr.app-background-accent-lighter,
   .ant-table-tbody > tr.colorful {
     --row-accent: var(--app-warning);
     --row-tint: var(--app-warning-bg);
-    --row-line: rgba(250, 173, 20, .35);
+    --row-line: color-mix(in srgb, var(--app-warning) 35%, transparent);
   }
 
   .ant-table-tbody > tr.app-background-success-lighter {
     --row-accent: var(--app-success);
     --row-tint: var(--app-success-bg);
-    --row-line: rgba(82, 196, 26, .3);
+    --row-line: color-mix(in srgb, var(--app-success) 30%, transparent);
   }
 
   .ant-table-tbody > tr.app-background-primary-lighter {
     --row-accent: var(--app-primary);
     --row-tint: var(--app-primary-bg);
-    --row-line: rgba(22, 119, 255, .3);
+    --row-line: color-mix(in srgb, var(--app-primary) 30%, transparent);
   }
 
-  // yzc 按状态胶囊同色着色整行：row-tone-xxx 与 status.scss 的 tone-xxx 一一对应
+  // yzc 按状态胶囊同色着色整行：常态行保持干净卡片底色 + 左侧 5px 色条降噪，仅异常行保留淡红底
   .ant-table-tbody > tr.row-tone-gray {
-    --row-accent: #bfbfbf;
+    --row-accent: var(--app-border);
   }
 
   .ant-table-tbody > tr.row-tone-orange {
     --row-accent: var(--app-orange);
-    --row-tint: rgba(250, 140, 22, .05);
-    --row-line: rgba(250, 140, 22, .2);
   }
 
   .ant-table-tbody > tr.row-tone-purple {
     --row-accent: var(--app-purple);
-    --row-tint: rgba(114, 46, 209, .05);
-    --row-line: rgba(114, 46, 209, .18);
   }
 
   .ant-table-tbody > tr.row-tone-cyan {
     --row-accent: var(--app-cyan);
-    --row-tint: rgba(19, 168, 168, .06);
-    --row-line: rgba(19, 168, 168, .22);
   }
 
   .ant-table-tbody > tr.row-tone-blue {
-    --row-accent: var(--app-primary);
-    --row-tint: rgba(22, 119, 255, .06);
-    --row-line: rgba(22, 119, 255, .22);
+    --row-accent: var(--app-info);
   }
 
   .ant-table-tbody > tr.row-tone-green {
     --row-accent: var(--app-success);
-    --row-tint: rgba(82, 196, 26, .05);
-    --row-line: rgba(82, 196, 26, .2);
   }
 
   .ant-table-tbody > tr.row-tone-red {
     --row-accent: var(--app-error);
-    --row-tint: var(--app-error-bg);
-    --row-line: rgba(255, 77, 79, .35);
+    --row-tint: color-mix(in srgb, var(--app-error) 5%, transparent);
+    --row-line: color-mix(in srgb, var(--app-error) 28%, transparent);
   }
 }

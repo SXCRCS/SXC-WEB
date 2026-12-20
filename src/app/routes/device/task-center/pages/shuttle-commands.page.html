@@ -1,0 +1,27 @@
+<div class="cmd-shell">
+  <header class="cmd-topbar">
+    <h2>{{ key + 'title' | translate }}</h2>
+    <span class="sub-tag">{{ key + 'subtitle' | translate }}</span>
+  </header>
+
+  <section class="cmd-filters">
+    <div class="seg" role="group">
+      <button type="button" [attr.aria-pressed]="!store.history()" (click)="store.setFilters({ history: false })">{{ key + 'live' | translate }}</button>
+      <button type="button" [attr.aria-pressed]="store.history()" (click)="store.setFilters({ history: true })">{{ key + 'history' | translate }}</button>
+    </div>
+    <input type="search" inputmode="numeric" [value]="store.vehicle()" [placeholder]="key + 'vehicle' | translate"
+      [attr.aria-label]="key + 'vehicle' | translate" (change)="store.setFilters({ vehicle: $any($event.target).value })">
+    <input type="search" class="wide" [value]="store.jobId()" [placeholder]="key + 'jobId' | translate"
+      [attr.aria-label]="key + 'jobId' | translate" (change)="store.setFilters({ jobId: $any($event.target).value })">
+    <button type="button" class="refresh" [disabled]="store.loading()" (click)="store.refresh()">{{ key + 'refresh' | translate }}</button>
+    <span class="hint">{{ key + 'limitHint' | translate: { limit: store.limit } }}</span>
+  </section>
+
+  @if (store.error()) {
+    <div role="alert" class="error-line">{{ key + 'failed' | translate }}{{ store.error() }}</div>
+  }
+
+  <div class="cmd-table">
+    <app-device-task-table [tasks]="store.items()" [loading]="store.loading()" [supported]="store.supported()" />
+  </div>
+</div>

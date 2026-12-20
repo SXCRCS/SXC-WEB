@@ -1,0 +1,65 @@
+<section class="ledger" [attr.aria-label]="key+'title'|translate">
+  <header>
+    <span class="bell">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/>
+      </svg>
+    </span>
+    <div class="title">
+      <h1>{{key+'title'|translate}}</h1>
+      <small>{{key+'subtitle'|translate}}</small>
+    </div>
+  </header>
+  <div class="analysis" [attr.aria-busy]="loading">
+    <section class="sheet">
+      <div class="filters">
+        <div class="calendar">
+          <input type="search" [value]="barcode" [placeholder]="key+'palletBarcode'|translate" [attr.aria-label]="key+'palletBarcode'|translate"
+            (change)="barcode=$any($event.target).value;load()">
+          <input type="search" inputmode="numeric" [value]="taskNo" [placeholder]="key+'taskNo'|translate" [attr.aria-label]="key+'taskNo'|translate"
+            (change)="taskNo=$any($event.target).value;load()">
+          <input type="search" inputmode="numeric" [value]="relativeTaskNo" [placeholder]="key+'relativeTaskNo'|translate" [attr.aria-label]="key+'relativeTaskNo'|translate"
+            (change)="relativeTaskNo=$any($event.target).value;load()">
+          <input type="search" inputmode="numeric" [value]="rmsNo" [placeholder]="key+'rmsNo'|translate" [attr.aria-label]="key+'rmsNo'|translate"
+            (change)="rmsNo=$any($event.target).value;load()">
+          <select [value]="kind" [attr.aria-label]="key+'taskKind'|translate" (change)="kind=$any($event.target).value;load()">
+            <option value="">{{key+'allKinds'|translate}}</option>
+            @for (k of kinds; track k.value) { <option [value]="k.value">{{k.label}}</option> }
+          </select>
+          <input type="date" [value]="date" [attr.aria-label]="key+'date'|translate" (change)="date=$any($event.target).value;load()">
+          <button type="button" (click)="today()">{{key+'today'|translate}}</button>
+          <button type="button" (click)="date='';load()">{{key+'all'|translate}}</button>
+          <button type="button" [disabled]="loading" (click)="load(page)">{{key+'refresh'|translate}}</button>
+        </div>
+      </div>
+      @if (error) {
+        <div role="alert" class="message error">{{error|translate}} <button type="button" (click)="load(page)">{{common+'retry'|translate}}</button></div>
+      } @else {
+        <div class="scope">
+          <strong>{{date || (key+'all'|translate)}}</strong>
+          <span>{{loading ? (key+'reading'|translate) : (key+'count'|translate:{count: total})}}</span>
+          <button type="button" class="export" [disabled]="!total || exporting" (click)="export()">{{key+'export'|translate}}</button>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead><tr>@for(c of columns; track c){ <th>{{key+c|translate}}</th> }</tr></thead>
+            <tbody>
+              @for(x of rows; track $index){
+                <tr>@for(cell of cells(x); track $index){ <td>{{cell || '—'}}</td> }</tr>
+              } @empty { @if(!loading){ <tr><td class="none" [attr.colspan]="columns.length">{{key+'empty'|translate}}</td></tr> } }
+            </tbody>
+          </table>
+        </div>
+        @if (pages > 1) {
+          <div class="filters">
+            <div class="calendar">
+              <button type="button" [attr.aria-label]="key+'prev'|translate" [disabled]="loading || page===1" (click)="load(page-1)">‹</button>
+              <span>{{page}} / {{pages}}</span>
+              <button type="button" [attr.aria-label]="key+'next'|translate" [disabled]="loading || page===pages" (click)="load(page+1)">›</button>
+            </div>
+          </div>
+        }
+      }
+    </section>
+  </div>
+</section>

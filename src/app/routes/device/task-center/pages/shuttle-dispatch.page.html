@@ -42,6 +42,9 @@
       }
     </div>
     <div class="f-right">
+      <button type="button" class="pane-toggle" [attr.aria-expanded]="store.detailPaneOpen()" (click)="store.detailPaneOpen.update(v => !v)">
+        {{ ('routes.device.kernelFlow.detailPane.' + (store.detailPaneOpen() ? 'hide' : 'show')) | translate }}
+      </button>
       <input
         class="input"
         placeholder="搜单号 / 车号 / 托盘 / 货位…"
@@ -70,7 +73,7 @@
       (nzOnClose)="store.missedTargetId.set(null)" />
   }
 
-  <div class="split-grid">
+  <div class="split-grid" [class.detail-collapsed]="!store.detailPaneOpen()">
     <section class="left-pane">
       <div class="table-scroll">
         @if (store.viewMode() === 'task') {
@@ -88,14 +91,22 @@
                   </td>
                   <td>
                     <div class="cell-main mono">{{ row.jobId || row.flowId }}</div>
-                    <div class="sub">{{ row.kindLabel }} · {{ row.tier != null ? row.tier + 'F' : '--' }}</div>
+                    <div class="sub">
+                      {{ row.ticket?.taskKindLabel ?? row.kindLabel }} · {{ row.tier != null ? row.tier + 'F' : '--' }}
+                      @if (row.ticket; as ticket) { · {{ 'routes.device.kernelFlow.ticket.level' | translate }} {{ ticket.taskLevel ?? '--' }} }
+                    </div>
                   </td>
                   <td>
                     <div class="mono route-text">{{ row.sourceCell || '--' }} → {{ row.destCell || '--' }}</div>
                     <div class="sub">
-                      @if (row.controlId) {
-                        <button type="button" class="inline-link" (click)="$event.stopPropagation(); store.navigateToOrder(row.controlId!)">单 #{{ row.controlId }}</button>
-                        @if (row.barcode) { · {{ row.barcode }} }
+                      @if (row.controlId || row.ticket?.relativeTaskNo; as orderNo) {
+                        <button type="button" class="inline-link" (click)="$event.stopPropagation(); store.navigateToOrder(orderNo)">
+                          {{ 'routes.device.kernelFlow.ticket.order' | translate }} #{{ orderNo }}
+                        </button>
+                        @if (row.ticket?.palletBarcode || row.barcode; as code) { · {{ code }} }
+                      } @else if (row.ticket; as ticket) {
+                        {{ 'routes.device.kernelFlow.ticket.taskNo' | translate }} {{ ticket.taskNo }}
+                        @if (ticket.palletBarcode) { · {{ ticket.palletBarcode }} }
                       } @else {
                         内核原生
                       }
@@ -146,47 +157,51 @@
       </div>
     </section>
 
-    <aside class="right-pane">
-      <app-embedded-floor-preview
-        [expanded]="store.floorPreviewOpen()"
-        [paused]="store.pageHidden()"
-        [activeTier]="store.effectivePreviewTier()"
-        [floorMap]="store.previewFloorMap()"
-        [vehicles]="store.previewFloorVehicles()"
-        [loadedCells]="store.loadedCells()"
-        [selectedVehicleId]="store.selectedTask()?.assignedVehicle != null ? '' + store.selectedTask()!.assignedVehicle : null"
-        [highlightCells]="store.selectedTask() ? { start: store.selectedTask()!.sourceCell, end: store.selectedTask()!.destCell } : null"
-        [sameFloorHits]="store.sameFloorHits()"
-        [floorSwitchCount]="store.floorSwitchCount()"
-        (toggleExpand)="store.toggleFloorPreview()"
-        (openMonitor)="store.openInMonitor(store.selectedTask()?.assignedVehicle)"
-        (vehicleInspect)="onFloorVehicleInspect($event)" />
+    @if (store.detailPaneOpen()) {
+      <aside class="right-pane">
+        <app-embedded-floor-preview
+          [expanded]="store.floorPreviewOpen()"
+          [paused]="store.pageHidden()"
+          [activeTier]="store.effectivePreviewTier()"
+          [floorMap]="store.previewFloorMap()"
+          [vehicles]="store.previewFloorVehicles()"
+          [loadedCells]="store.loadedCells()"
+          [disabledChargers]="store.disabledChargers()"
+          [equipmentVersion]="store.equipmentVersion()"
+          [selectedVehicleId]="store.selectedTask()?.assignedVehicle != null ? '' + store.selectedTask()!.assignedVehicle : null"
+          [highlightCells]="store.selectedTask() ? { start: store.selectedTask()!.sourceCell, end: store.selectedTask()!.destCell } : null"
+          [sameFloorHits]="store.sameFloorHits()"
+          [floorSwitchCount]="store.floorSwitchCount()"
+          (toggleExpand)="store.toggleFloorPreview()"
+          (openMonitor)="store.openInMonitor(store.selectedTask()?.assignedVehicle)"
+          (vehicleInspect)="onFloorVehicleInspect($event)" />
 
-      <app-task-inspector
-        [task]="store.selectedTask()"
-        [activeTab]="store.detailTab()"
-        [deviceTasks]="store.selectedDeviceTasks()"
-        [deviceTasksLoading]="store.deviceTasksLoading()"
-        [deviceTasksSupported]="store.deviceTasksSupported()"
-        [deviceTasksError]="store.deviceTasksError()"
-        [userOps]="store.selectedUserOps()"
-        [userOpsError]="store.userOpsError()"
-        [inFlightKeys]="store.inFlightKeys()"
-        [actionDoneKeys]="store.actionDoneKeys()"
-        (tabChange)="store.setDetailTab($event)"
-        (action)="handleInspectorAction($event)"
-        (jumpOrder)="store.navigateToOrder($event)" />
-    </aside>
+        <app-task-inspector
+          [task]="store.selectedTask()"
+          [activeTab]="store.detailTab()"
+          [deviceTasks]="store.selectedDeviceTasks()"
+          [deviceTasksLoading]="store.deviceTasksLoading()"
+          [deviceTasksSupported]="store.deviceTasksSupported()"
+          [deviceTasksError]="store.deviceTasksError()"
+          [userOps]="store.selectedUserOps()"
+          [userOpsError]="store.userOpsError()"
+          [inFlightKeys]="store.inFlightKeys()"
+          [actionDoneKeys]="store.actionDoneKeys()"
+          (tabChange)="store.setDetailTab($event)"
+          (action)="handleInspectorAction($event)"
+          (jumpOrder)="store.navigateToOrder($event)" />
+      </aside>
+    }
   </div>
 
   <app-device-task-panel
     [expanded]="store.fleetTasksOpen()"
-    [tasks]="store.fleetTasks()"
-    [loading]="store.fleetTasksLoading()"
-    [supported]="store.fleetTasksSupported()"
-    [error]="store.fleetTasksError()"
-    [selectedVehicle]="store.selectedTask()?.assignedVehicle ?? null"
-    [onlyVehicle]="store.fleetTasksVehicle()"
+    [tasks]="store.deviceTaskPanel().tasks"
+    [loading]="store.deviceTaskPanel().loading"
+    [supported]="store.deviceTaskPanel().supported"
+    [error]="store.deviceTaskPanel().error"
+    [onlySelected]="store.fleetTasksOnlySelected()"
+    [selectedLabel]="store.selectedDeviceTaskLabel()"
     [selectedJob]="store.selectedTask()?.jobId ?? null"
     [exporting]="store.exporting()"
     (toggle)="store.toggleFleetTasks()"

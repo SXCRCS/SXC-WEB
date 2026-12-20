@@ -115,6 +115,45 @@
     "size": "检尺",
     "applyId": "申请号"
   },
+  "rmsTaskHistory": {
+    "title": "四向车工单记录",
+    "subtitle": "已完成归档的四向车工单（rms_tasks_his），按结束日期查询",
+    "today": "今天",
+    "refresh": "刷新",
+    "all": "全部",
+    "allKinds": "全部类型",
+    "export": "导出",
+    "reading": "正在读取工单记录…",
+    "failed": "未能读取工单记录。",
+    "count": "共 {count} 条",
+    "empty": "没有工单记录",
+    "prev": "上一页",
+    "next": "下一页",
+    "endTime": "结束时间",
+    "taskNo": "工单号",
+    "relativeTaskNo": "业务单号",
+    "taskKind": "任务类型",
+    "taskLevel": "优先级",
+    "rmsNo": "车号",
+    "palletBarcode": "托盘条码",
+    "startCell": "起点",
+    "endCell": "终点",
+    "createTime": "创建时间",
+    "startTime": "开始时间",
+    "remark": "备注",
+    "jobId": "内核作业号"
+  },
+  "shuttleCommands": {
+    "title": "四向车指令",
+    "subtitle": "四向车分段设备指令（device_task）；实时只含执行中和刚结束的，结束一分钟后转入历史",
+    "live": "实时",
+    "history": "历史",
+    "vehicle": "车号",
+    "jobId": "作业号",
+    "refresh": "刷新",
+    "limitHint": "最多显示最近 {limit} 条",
+    "failed": "未能读取设备指令："
+  },
   "controlHistory": {
     "title": "历史任务记录",
     "subtitle": "已完成和已取消的任务单，按结束日期查询",
@@ -211,7 +250,6 @@
       "devicesReadFailed": "设备列表读取失败",
       "positionsReadFailed": "车辆报位读取失败",
       "alarmReadFailed": "报警记录读取失败",
-      "lineStatusUnknown": "全线状态未知，请重新读取",
       "exportChanged": "查询条件或记录数已改变，本次未导出，请重新核对。",
       "taskReading": "任务读取中…",
       "actionTimeout": "等待确认超时。操作可能已受理，请先核对状态，勿重复提交。",
@@ -392,6 +430,15 @@
       "kernelFlow": {
         "title": "任务追踪",
         "traceLoadFailed": "流程留痕读取失败，本页单据暂不显示流程：",
+        "ticket": {
+          "order": "业务单",
+          "taskNo": "工单",
+          "level": "优先级"
+        },
+        "detailPane": {
+          "hide": "收起右侧详情",
+          "show": "展开右侧详情"
+        },
         "pollFailed": "以下数据刷新失败，页面保留上次成功的结果：",
         "targetMissed": "未在当前任务中找到 {id}，可能已结束或尚未派发。",
         "deviceTasksLoadFailed": "物理帧读取失败，显示的是上次结果：",
@@ -409,18 +456,29 @@
           "seq": "段序",
           "createdAt": "下发时间",
           "finishedAt": "结束",
-          "title": "车大任务 device_task",
+          "title": "设备指令 deviceTask",
           "all": "全部",
-          "onlySelected": "只看选中车",
+          "onlySelected": "只看当前作业",
           "unfinished": "未完成",
           "vehicle": "车号",
           "taskNo": "任务号 / 作业号",
           "barcode": "条码",
           "startedAt": "开始动",
           "duration": "用时",
-          "loading": "正在读取车大任务…",
-          "empty": "暂无车大任务记录",
-          "unsupported": "当前服务未提供车大任务查询",
+          "loading": "正在读取设备指令…",
+          "empty": "暂无设备指令记录",
+          "unsupported": "当前服务未提供设备指令查询",
+          "routeId": "路线号",
+          "axis": "所在轨",
+          "axes": {
+            "0": "主轨",
+            "1": "子轨"
+          },
+          "active": "活动标志",
+          "activeOn": "途中",
+          "activeOff": "结束",
+          "wireCommandId": "PLC 指令号",
+          "resizeHint": "拖动上边沿调整高度",
           "kinds": {
             "Straight": "直行",
             "Wait": "等待",
@@ -1319,9 +1377,7 @@
           "asideHide": "收拢右侧面板",
           "asidePin": "固定一直显示",
           "asideUnpin": "已固定（点击取消固定）"
-        },
-        "forbiddenvehicle": "全线禁用",
-        "forbiddenvehicleEnable": "全线启用"
+        }
       },
       "instruction": {
         "title": "固定设备任务",

@@ -75,22 +75,6 @@
           <span class="action-label">{{ (pickMode ? 'routes.device.monitor.pickTaskCancel' : 'routes.device.monitor.pickTask') | translate }}</span>
         </button>
 
-        @if (forbidden == null) {
-          <button nz-button nzSize="small" nz-tooltip [disabled]="linePending" [nzTooltipTitle]="forbiddenTooltip | translate"
-            [attr.aria-label]="forbiddenTooltip | translate" type="button" (click)="readLineState()">
-            <i nz-icon nzType="warning"></i>
-          </button>
-        } @else {
-          <button
-            nz-button
-            nzSize="small"
-            nz-tooltip
-            [nzTooltipTitle]="forbiddenTooltip | translate"
-            (click)="forbid(!forbidden)">
-            <i nz-icon [nzType]="forbidden ? 'play-circle' : 'stop'"></i>
-          </button>
-        }
-
         <button
           nz-button
           nzSize="small"

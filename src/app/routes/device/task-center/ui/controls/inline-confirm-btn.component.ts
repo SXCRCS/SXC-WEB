@@ -11,9 +11,7 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
     @if (!armed()) {
       <button
         type="button"
-        class="inline-trigger"
-        [class.tone-danger]="tone === 'danger'"
-        [class.size-sm]="size === 'sm'"
+        [class]="'inline-trigger tone-' + tone + (size === 'sm' ? ' size-sm' : '')"
         [disabled]="disabled || loading"
         (click)="arm($event)">
         @if (loading) {
@@ -24,7 +22,7 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
         <span>{{ label }}</span>
       </button>
     } @else {
-      <span class="confirm-bar" (click)="$event.stopPropagation()">
+      <span class="confirm-bar" [class.tone-primary]="tone === 'primary'" (click)="$event.stopPropagation()">
         <span class="prompt">{{ confirmText }}</span>
         <button type="button" class="ok-btn" [disabled]="loading" (click)="confirm($event)">
           {{ loading ? '执行中' : '确认' }}
@@ -54,6 +52,17 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
     }
     .inline-trigger.size-sm { height: 27px; padding: 0 10px; font-size: 12px; border-radius: 6px; }
     .inline-trigger:hover:not(:disabled) { color: var(--app-primary); border-color: var(--app-primary); }
+    .inline-trigger.tone-primary {
+      background: var(--app-primary-bg);
+      border-color: var(--app-primary-border);
+      color: var(--app-primary);
+      box-shadow: none;
+    }
+    .inline-trigger.tone-primary:hover:not(:disabled) {
+      background: var(--app-primary);
+      border-color: var(--app-primary);
+      color: #fff;
+    }
     .inline-trigger.tone-danger {
       background: var(--app-error-bg);
       border-color: color-mix(in srgb, var(--app-error) 38%, transparent);
@@ -73,7 +82,12 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
       border: 1px solid color-mix(in srgb, var(--app-error) 36%, transparent);
       animation: inline-pop .16s cubic-bezier(.22, 1, .36, 1);
     }
+    .confirm-bar.tone-primary {
+      background: var(--app-primary-bg);
+      border-color: var(--app-primary-border);
+    }
     .prompt { font-size: 11.5px; font-weight: 700; color: var(--app-error); white-space: nowrap; }
+    .confirm-bar.tone-primary .prompt { color: var(--app-primary); }
     .ok-btn, .cancel-btn {
       height: 22px;
       padding: 0 8px;
@@ -91,6 +105,16 @@ import { NzIconModule } from 'ng-zorro-antd/icon';
       color: var(--app-error);
     }
     .ok-btn:hover:not(:disabled) { background: var(--app-error); color: #fff; }
+    .confirm-bar.tone-primary .ok-btn {
+      background: var(--app-primary);
+      border-color: var(--app-primary);
+      color: #fff;
+    }
+    .confirm-bar.tone-primary .ok-btn:hover:not(:disabled) {
+      background: var(--app-primary-hover);
+      border-color: var(--app-primary-hover);
+      color: #fff;
+    }
     .cancel-btn { background: var(--app-bg-card); border: 1px solid var(--app-border); color: var(--app-text); }
     .cancel-btn:hover:not(:disabled) { border-color: var(--app-primary); color: var(--app-primary); }
     @keyframes inline-pop {
@@ -107,7 +131,7 @@ export class InlineConfirmBtnComponent {
   @Input() label = '';
   @Input() confirmText = '确认执行？';
   @Input() icon = '';
-  @Input() tone: 'danger' | 'primary' = 'danger';
+  @Input() tone: 'danger' | 'primary' | 'default' = 'danger';
   @Input() size: 'sm' | 'md' = 'md';
   @Input() disabled = false;
   @Input() loading = false;

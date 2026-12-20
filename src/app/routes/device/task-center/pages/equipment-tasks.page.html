@@ -1,162 +1,382 @@
-<div class="equip-shell">
-  <header class="page-topbar">
-    <div class="title-block">
-      <h2>非四向车设备段 (L2 PLC)</h2>
-      <span class="sub-tag">输送线 / 提升机 / 单叉轨道车分段指令（四向车请移步调度工作台）</span>
+<div class="ws-shell equip-shell">
+  <header class="ws-header">
+    <div class="header-l">
+      <h2 class="page-title">固定设备任务</h2>
+      <span class="meta-chip">L2 PLC</span>
+
+      <div class="kpi-group">
+        @if (store.kpis().errorCount > 0) {
+          <span class="kpi-pill tone-red"><i></i>异常 <strong>{{ store.kpis().errorCount }}</strong></span>
+        }
+        @if (store.kpis().blockedCount > 0) {
+          <span class="kpi-pill tone-orange"><i></i>受阻 <strong>{{ store.kpis().blockedCount }}</strong></span>
+        }
+        <span class="kpi-pill tone-blue"><i></i>运行/已发 <strong>{{ store.kpis().runningCount }}</strong></span>
+      </div>
+
+      <button
+        type="button"
+        class="legend-trigger"
+        nz-tooltip
+        nzTooltipPlacement="bottomLeft"
+        nzTooltipOverlayClassName="equip-legend-overlay"
+        [nzTooltipTitle]="legendTpl">
+        <i nz-icon nzType="info-circle" nzTheme="outline"></i>
+        <span>状态说明</span>
+      </button>
+
+      <ng-template #legendTpl>
+        <div class="legend-popover">
+          @for (item of legend; track item.label) {
+            <div class="legend-row">
+              <span [class]="'app-status small tone-' + item.tone">{{ item.label }}</span>
+              <span class="legend-desc">{{ item.hint }}</span>
+            </div>
+          }
+        </div>
+      </ng-template>
     </div>
 
-    <div class="kpi-strip">
-      <div class="kpi-chip tone-blue"><span>运行/已发</span><strong>{{ store.kpis().runningCount }}</strong></div>
-      <div class="kpi-chip tone-red"><span>异常</span><strong>{{ store.kpis().errorCount }}</strong></div>
-      <div class="kpi-chip"><span>已隐藏虚段</span><strong>{{ store.kpis().virtualHiddenCount }}</strong></div>
-    </div>
-
-    <div class="top-actions">
-      <app-smart-action-btn label="下发设备指令" icon="plus" tone="primary" (clicked)="openCreateDialog()" />
+    <div class="header-r">
+      <span class="sync-stamp mono">{{ store.lastSyncedAt() }}</span>
       <app-smart-action-btn
         label="刷新"
         icon="reload"
-        tone="subtle"
+        tone="default"
+        size="sm"
         [state]="store.refreshing() ? 'loading' : 'idle'"
         (clicked)="store.refresh(false)" />
-      <span class="sync-stamp">{{ store.lastSyncedAt() }}</span>
+      <app-smart-action-btn
+        label="下发设备指令"
+        icon="plus"
+        tone="primary"
+        size="sm"
+        (clicked)="openCreateDialog()" />
     </div>
   </header>
 
-  <section class="filterbar">
-    <nz-select
-      class="f-select"
-      nzSize="small"
-      [ngModel]="store.stateFilter()"
-      (ngModelChange)="store.setFilters({ state: $event ?? '' })">
-      @for (opt of stateOptions; track opt.value) {
-        <nz-option [nzValue]="opt.value" [nzLabel]="opt.label" />
+  <section class="filter-strip">
+    <div class="f-left" role="tablist" aria-label="状态筛选">
+      @for (chip of statusChips; track chip.key) {
+        <button
+          type="button"
+          class="chip-filter"
+          [class.active]="store.stateFilter() === chip.key"
+          [attr.data-tone]="chip.tone"
+          nz-tooltip
+          nzTooltipPlacement="bottom"
+          [nzTooltipTitle]="chip.hint"
+          (click)="store.setFilters({ state: chip.key })">
+          @if (chip.tone !== 'all') {
+            <span [class]="'chip-dot dot-' + chip.tone"></span>
+          }
+          <span>{{ chip.label }}</span>
+          @if (chipCount(chip.key); as cnt) {
+            <span class="chip-cnt mono">{{ cnt }}</span>
+          }
+        </button>
       }
-    </nz-select>
+    </div>
 
-    <label class="virtual-toggle">
-      <nz-switch nzSize="small" [ngModel]="store.hideVirtual()" (ngModelChange)="store.hideVirtual.set($event)" />
-      <span>隐藏四向车虚段 (LanewayVirtual)</span>
-    </label>
+    <div class="f-right">
+      <div class="seg-pill" role="tablist" aria-label="虚段显示切换">
+        <button
+          type="button"
+          [class.active]="store.hideVirtual()"
+          nz-tooltip
+          nzTooltipTitle="隐藏四向车区委托虚段 (LanewayVirtual)"
+          (click)="store.hideVirtual.set(true)">
+          隐藏虚段
+          @if (store.hiddenVirtualCount() > 0 && store.hideVirtual()) {
+            <span class="seg-cnt mono">{{ store.hiddenVirtualCount() }}</span>
+          }
+        </button>
+        <button
+          type="button"
+          [class.active]="!store.hideVirtual()"
+          (click)="store.hideVirtual.set(false)">
+          含虚段
+        </button>
+      </div>
 
-    <nz-input-wrapper class="f-search">
-      <i nz-icon nzType="search" nzInputPrefix></i>
-      <input
-        nz-input
-        nzSize="small"
-        placeholder="搜索控制单号 / 指令号 / 设备 / 条码"
-        [ngModel]="store.keyword()"
-        (ngModelChange)="store.setFilters({ keyword: $event })" />
-    </nz-input-wrapper>
+      <div class="search-wrap">
+        <i nz-icon nzType="search" nzTheme="outline" class="search-icon"></i>
+        <input
+          class="input search-input"
+          placeholder="搜控制单 / 段号 / 设备 / 条码…"
+          [ngModel]="store.keyword()"
+          (ngModelChange)="store.setFilters({ keyword: $event })" />
+        @if (store.keyword()) {
+          <button
+            type="button"
+            class="clear-btn"
+            aria-label="清空搜索"
+            (click)="store.setFilters({ keyword: '' })">
+            <i nz-icon nzType="close-circle" nzTheme="fill"></i>
+          </button>
+        }
+      </div>
+    </div>
   </section>
 
   @if (store.loadError()) {
     <nz-alert nzType="error" [nzMessage]="store.loadError()" nzShowIcon />
   }
 
-  <div class="table-pane">
-    <nz-table
-      class="app-card-table"
-      [nzData]="store.visibleItems()"
-      [nzLoading]="store.loading()"
-      [nzShowPagination]="false"
-      [nzFrontPagination]="false"
-      nzSize="middle">
-      <thead>
-        <tr>
-          <th>状态</th>
-          <th>关联控制单 · 指令号</th>
-          <th>指令类型</th>
-          <th>起止设备与坐标</th>
-          <th>托盘条码</th>
-          <th>异常 / 时间</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of store.visibleItems(); track row.id) {
-          <tr [class]="'row-tone-' + row.stateTone">
-            <td>
-              <span [class]="'app-status tone-' + row.stateTone">
-                @if (row.stateRunning) { <span class="app-status-dot"></span> }
-                {{ row.stateLabel }}
-              </span>
-            </td>
-            <td>
-              <div class="col-main">
-                @if (row.task) {
-                  <button type="button" class="link-btn" (click)="store.jumpToBusinessOrder(row.task)">
-                    控制单 #{{ row.task }}
-                  </button>
-                } @else {
-                  <span>--</span>
-                }
-                <span class="sub">段 #{{ row.id }} @if (row.number) { · PLC {{ row.number }} }</span>
-              </div>
-            </td>
-            <td>
-              <strong>{{ row.typeLabel }}</strong>
-              @if (row.isLanewayVirtual) { <span class="virtual-pill">虚段</span> }
-            </td>
-            <td class="mono">
-              {{ row.originalDevice || '--' }}
-              @if (row.originalCoordinate) { ({{ row.originalCoordinate }}) }
-              →
-              {{ row.destinationDevice || '--' }}
-              @if (row.destinationCoordinate) { ({{ row.destinationCoordinate }}) }
-            </td>
-            <td class="mono">{{ row.barcode || '--' }}</td>
-            <td>
-              @if (row.errorText) {
-                <span class="err-text">{{ row.errorText }}</span>
-              } @else {
-                <span class="sub mono">生 {{ clockStr(row.generatedTime) }} · 完 {{ clockStr(row.completedTime) }}</span>
-              }
-            </td>
-            <td>
-              <div class="op-group">
-                <app-inline-confirm-btn
-                  label="重发"
-                  confirmText="确认重发？"
-                  icon="send"
-                  tone="primary"
-                  size="sm"
-                  [loading]="store.busyIds().has(row.id)"
-                  (confirmed)="store.resend(row)" />
-                <app-inline-confirm-btn
-                  label="推进完成"
-                  confirmText="强制完成？"
-                  icon="check-circle"
-                  tone="primary"
-                  size="sm"
-                  [loading]="store.busyIds().has(row.id)"
-                  (confirmed)="store.finishOrCancel(row, true)" />
-                <app-inline-confirm-btn
-                  label="取消"
-                  confirmText="确定取消？"
-                  icon="delete"
-                  tone="danger"
-                  size="sm"
-                  [loading]="store.busyIds().has(row.id)"
-                  (confirmed)="store.finishOrCancel(row, false)" />
-              </div>
-            </td>
-          </tr>
-        } @empty {
-          <tr><td colspan="7"><nz-empty nzNotFoundContent="当前筛选条件下暂无非四向车设备段指令" /></td></tr>
-        }
-      </tbody>
-    </nz-table>
+  <section class="table-pane">
+    <div class="table-scroll">
+      <nz-spin [nzSpinning]="store.loading()">
+        <table class="ws-card-table">
+          <colgroup>
+            <col class="col-status" />
+            <col class="col-order" />
+            <col class="col-type" />
+            <col class="col-route" />
+            <col class="col-barcode" />
+            <col class="col-time" />
+            <col class="col-ops" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th>状态</th>
+              <th>控制单 / 指令号</th>
+              <th>类型 / 序号</th>
+              <th>起止设备 / 当前位置</th>
+              <th>托盘条码</th>
+              <th>时间 / 异常备注</th>
+              <th class="th-ops">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of store.visibleItems(); track row.id) {
+              @let expanded = store.expandedId() === row.id;
+              <tr
+                [class]="'data-row row-tone-' + row.stateTone"
+                [class.selected]="expanded"
+                (click)="store.toggleExpand(row.id)">
+                <td>
+                  <span [class]="'app-status pill-compact tone-' + row.stateTone">
+                    @if (row.stateRunning) { <span class="app-status-dot pulse"></span> }
+                    {{ row.stateLabel }}
+                  </span>
+                </td>
 
-    <div class="pager-bar">
+                <td>
+                  <div class="cell-stack">
+                    @if (row.task) {
+                      <button
+                        type="button"
+                        class="inline-link mono"
+                        (click)="$event.stopPropagation(); store.jumpToBusinessOrder(row.task)">
+                        控制单 #{{ row.task }}
+                      </button>
+                    } @else {
+                      <span class="cell-main mono">--</span>
+                    }
+                    <span class="sub mono">
+                      段 #{{ row.id }}
+                      @if (row.number) { · PLC {{ row.number }} }
+                    </span>
+                  </div>
+                </td>
+
+                <td>
+                  <div class="cell-stack">
+                    <div class="type-line">
+                      <span class="cell-main">{{ row.typeLabel }}</span>
+                      @if (row.isLanewayVirtual) {
+                        <span class="virtual-pill">虚段</span>
+                      }
+                    </div>
+                    <span class="sub mono">
+                      优 {{ row.priority ?? '--' }} · 序 {{ row.order ?? '--' }} · 发 {{ row.sendCount ?? 0 }}
+                    </span>
+                  </div>
+                </td>
+
+                <td>
+                  <div class="cell-stack">
+                    <span
+                      class="route-text mono"
+                      [attr.title]="(row.originalDevice || '--') + (row.originalCoordinate ? ' (' + row.originalCoordinate + ')' : '') + ' → ' + (row.destinationDevice || '--') + (row.destinationCoordinate ? ' (' + row.destinationCoordinate + ')' : '')">
+                      {{ row.originalDevice || '--' }}
+                      @if (row.originalCoordinate) { <span class="coord">({{ row.originalCoordinate }})</span> }
+                      <span class="arrow">→</span>
+                      {{ row.destinationDevice || '--' }}
+                      @if (row.destinationCoordinate) { <span class="coord">({{ row.destinationCoordinate }})</span> }
+                    </span>
+                    <span class="sub mono">当前 {{ row.currentLocation || '--' }}</span>
+                  </div>
+                </td>
+
+                <td>
+                  <span class="barcode-text mono" [attr.title]="row.barcode">{{ row.barcode || '--' }}</span>
+                </td>
+
+                <td>
+                  <div class="cell-stack">
+                    @if (row.errorText) {
+                      <span
+                        class="err-line"
+                        [class.is-blocked]="row.state !== 'Error'"
+                        [attr.title]="row.errorText">
+                        {{ row.errorText }}
+                      </span>
+                      <span class="sub mono">{{ primaryTime(row).tag }} {{ primaryTime(row).value }}</span>
+                    } @else {
+                      <span class="time-line mono">
+                        <span class="t-tag">{{ primaryTime(row).tag }}</span>{{ primaryTime(row).value }}
+                      </span>
+                      @if (row.remark) {
+                        <span class="sub remark-line" [attr.title]="row.remark">{{ row.remark }}</span>
+                      } @else if (secondaryTime(row); as st) {
+                        <span class="sub mono"><span class="t-tag">{{ st.tag }}</span>{{ st.value }}</span>
+                      }
+                    }
+                  </div>
+                </td>
+
+                <td class="td-ops" (click)="$event.stopPropagation()">
+                  <div class="op-group">
+                    @if (row.isLanewayVirtual) {
+                      <button type="button" class="jump-btn" (click)="store.jumpToShuttleDispatch(row)">
+                        四向车 ↗
+                      </button>
+                    } @else {
+                      @if (row.canResend) {
+                        <app-inline-confirm-btn
+                          label="重发"
+                          confirmText="确认重发？"
+                          icon="send"
+                          tone="primary"
+                          size="sm"
+                          [loading]="store.busyIds().has(row.id)"
+                          (confirmed)="store.resend(row)" />
+                      }
+                      @if (row.canFinish) {
+                        <app-inline-confirm-btn
+                          label="推进完成"
+                          confirmText="强制完成？"
+                          icon="check-circle"
+                          tone="primary"
+                          size="sm"
+                          [loading]="store.busyIds().has(row.id)"
+                          (confirmed)="store.finishOrCancel(row, true)" />
+                        <app-inline-confirm-btn
+                          label="取消"
+                          confirmText="确定取消？"
+                          icon="delete"
+                          tone="danger"
+                          size="sm"
+                          [loading]="store.busyIds().has(row.id)"
+                          (confirmed)="store.finishOrCancel(row, false)" />
+                      }
+                    }
+                    <button
+                      type="button"
+                      class="expand-btn"
+                      [class.open]="expanded"
+                      [attr.aria-expanded]="expanded"
+                      [attr.title]="expanded ? '收起明细' : '展开明细'"
+                      (click)="store.toggleExpand(row.id)">
+                      <i nz-icon nzType="down" nzTheme="outline"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+
+              @if (expanded) {
+                <tr [class]="'detail-row row-tone-' + row.stateTone">
+                  <td colspan="7">
+                    <div class="detail-panel">
+                      <div class="detail-times">
+                        <div class="time-card">
+                          <span class="dt-label">创建时间</span>
+                          <span class="dt-val mono">{{ timeStr(row.createTime) }}</span>
+                        </div>
+                        <div class="time-card">
+                          <span class="dt-label">开始时间</span>
+                          <span class="dt-val mono">{{ timeStr(row.startedTime) }}</span>
+                        </div>
+                        <div class="time-card">
+                          <span class="dt-label">完成时间</span>
+                          <span class="dt-val mono">{{ timeStr(row.completedTime) }}</span>
+                        </div>
+                        <div class="time-card">
+                          <span class="dt-label">更新时间</span>
+                          <span class="dt-val mono">{{ timeStr(row.updateTime) }}</span>
+                        </div>
+                      </div>
+
+                      <div class="detail-meta-grid">
+                        <div class="meta-item">
+                          <span class="m-label">PLC 任务号</span>
+                          <span class="m-val mono">{{ row.number || '--' }}</span>
+                        </div>
+                        <div class="meta-item">
+                          <span class="m-label">优先级 / 序号</span>
+                          <span class="m-val mono">{{ row.priority ?? '--' }} / {{ row.order ?? '--' }}</span>
+                        </div>
+                        <div class="meta-item">
+                          <span class="m-label">发送次数</span>
+                          <span class="m-val mono">{{ row.sendCount ?? 0 }} 次</span>
+                        </div>
+                        <div class="meta-item">
+                          <span class="m-label">当前位置</span>
+                          <span class="m-val mono">{{ row.currentLocation || '--' }}</span>
+                        </div>
+                        <div class="meta-item span-2">
+                          <span class="m-label">任务参数</span>
+                          <span class="m-val mono break-all">{{ row.parameters || '--' }}</span>
+                        </div>
+                        <div class="meta-item span-2">
+                          <span class="m-label">异常 / 备注</span>
+                          <span class="m-val wrap-nice">
+                            @if (row.errorText) {
+                              <span [class]="row.state === 'Error' ? 'err-inline' : 'warn-inline'">{{ row.errorText }}</span>
+                            }
+                            @if (row.remark) {
+                              <span>{{ row.errorText ? ' · ' : '' }}{{ row.remark }}</span>
+                            }
+                            @if (!row.errorText && !row.remark) {
+                              <span class="muted">--</span>
+                            }
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
+            } @empty {
+              <tr class="empty-row">
+                <td colspan="7">
+                  <nz-empty nzNotFoundContent="当前筛选条件下暂无非四向车设备段指令" />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </nz-spin>
+    </div>
+
+    <footer class="pager-bar">
+      <div class="pager-summary mono">
+        本页显示 <strong>{{ store.visibleItems().length }}</strong> 条
+        @if (store.hideVirtual() && store.hiddenVirtualCount() > 0) {
+          · 已隐藏 <strong>{{ store.hiddenVirtualCount() }}</strong> 条虚段
+        }
+        · 共 <strong>{{ store.total() }}</strong> 条
+      </div>
       <nz-pagination
         nzSize="small"
         [nzPageIndex]="store.pageIndex()"
         [nzPageSize]="store.pageSize()"
         [nzTotal]="store.total()"
+        [nzPageSizeOptions]="[20, 30, 50, 100]"
         [nzShowSizeChanger]="true"
         (nzPageIndexChange)="store.setFilters({ pageIndex: $event })"
         (nzPageSizeChange)="store.setFilters({ pageSize: $event, pageIndex: 1 })" />
-    </div>
-  </div>
+    </footer>
+  </section>
 </div>

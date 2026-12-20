@@ -1,25 +1,26 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, NgZone, Output, ViewChild, inject } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { I18nService } from '@app/core/services/i18n.service';
-import { calcElapsedSeconds, formatDuration } from '../../models/duration.util';
-import { stamp } from '../../models/flow.model';
-import { frameText } from '../../models/history-export';
-import type { KernelDeviceTaskItem, PillTone } from '../../models/task-center.models';
+import type { KernelDeviceTaskItem } from '../../models/task-center.models';
 import { ExportRangeComponent, ExportRangeEvent } from '../controls/export-range.component';
+import { DeviceTaskTableComponent } from './device-task-table.component';
 
-const STATE_TONES: Record<string, PillTone> = {
-  Sent: 'orange',
-  Accepted: 'blue',
-  Unknown: 'red',
-  Completed: 'green',
-  Cancelled: 'gray'
-};
+const HEIGHT_KEY = 'taskCenter.deviceTaskPanel.height';
+const MIN_HEIGHT = 120;
 
-/** 调度台底部：车大任务（device_task）明细。未完成的置顶，结果未知的标红。 */
+function storedHeight(): number | null {
+  try {
+    const v = Number(localStorage.getItem(HEIGHT_KEY));
+    return Number.isFinite(v) && v >= MIN_HEIGHT ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 调度台底部：四向车设备指令面板（可折叠、上边沿可拖拽调整高度），明细表见 DeviceTaskTableComponent。 */
 @Component({
   selector: 'app-device-task-panel',
   standalone: true,
-  imports: [TranslatePipe, ExportRangeComponent],
+  imports: [TranslatePipe, ExportRangeComponent, DeviceTaskTableComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
@@ -28,47 +29,27 @@ const STATE_TONES: Record<string, PillTone> = {
       </button>
       @if (expanded) {
         <div class="seg" role="group">
-          <button type="button" [attr.aria-pressed]="onlyVehicle == null" (click)="onlySelectedChange.emit(false)">{{ key + 'all' | translate }}</button>
-          <button type="button" [attr.aria-pressed]="onlyVehicle != null" [disabled]="selectedVehicle == null" (click)="onlySelectedChange.emit(true)">
-            {{ key + 'onlySelected' | translate }}@if (selectedVehicle != null) { ({{ selectedVehicle }}) }
+          <button type="button" [attr.aria-pressed]="!onlySelected" (click)="onlySelectedChange.emit(false)">{{ key + 'all' | translate }}</button>
+          <button type="button" [attr.aria-pressed]="onlySelected" [disabled]="!selectedLabel && !onlySelected" (click)="onlySelectedChange.emit(true)">
+            {{ key + 'onlySelected' | translate }}@if (selectedLabel) { ({{ selectedLabel }}) }
           </button>
         </div>
         @if (activeCount) { <span class="app-status small tone-blue">{{ key + 'unfinished' | translate }} {{ activeCount }}</span> }
-        @if (unknownCount) { <span class="app-status small tone-red">{{ frameLabel('states', 'Unknown') }} {{ unknownCount }}</span> }
+        @if (unknownCount) { <span class="app-status small tone-red">{{ key + 'states.Unknown' | translate }} {{ unknownCount }}</span> }
       }
       <app-export-range [actions]="exportActions" [busy]="exporting" (run)="exportRun.emit($event)" />
     </header>
     @if (expanded) {
+      <div class="resize-grip" [attr.title]="key + 'resizeHint' | translate" (pointerdown)="startResize($event)"></div>
       @if (error) { <div class="error-line">{{ 'routes.device.kernelFlow.deviceTasksLoadFailed' | translate }}{{ error }}</div> }
-      <div class="scroll">
-        <table>
-          <thead><tr>@for (c of columns; track c) { <th>{{ key + c | translate }}</th> }</tr></thead>
-          <tbody>
-            @for (f of rows; track f.taskId) {
-              <tr [class.active]="f.active" [class.unknown]="f.state === 'Unknown'" [class.selected]="f.jobId != null && f.jobId === selectedJob"
-                [attr.title]="key + 'pickHint' | translate" (click)="pick.emit(f)">
-                <td><b>{{ f.rmsId ?? '--' }}</b></td>
-                <td class="ids" [attr.title]="f.jobId"><b>{{ f.taskNo || '--' }}</b>@if (f.jobId) { <small>{{ f.jobId }}</small> }</td>
-                <td>{{ f.barcode || '--' }}</td>
-                <td>{{ f.seq }}</td>
-                <td>{{ frameLabel('kinds', f.kind) }}</td>
-                <td>{{ f.fromCell || '--' }} → {{ f.toCell || '--' }}</td>
-                <td><span [class]="'app-status small tone-' + tone(f.state)">{{ frameLabel('states', f.state) }}</span></td>
-                <td>{{ time(f.createdAt) }}</td>
-                <td>{{ time(f.startedAt) }}</td>
-                <td>{{ time(f.finishedAt) }}</td>
-                <td>{{ used(f) }}</td>
-              </tr>
-            } @empty {
-              <tr class="blank"><td class="none" [attr.colspan]="columns.length">{{ key + (loading ? 'loading' : supported ? 'empty' : 'unsupported') | translate }}</td></tr>
-            }
-          </tbody>
-        </table>
+      <div #scroll class="scroll" [style.height.px]="height">
+        <app-device-task-table [tasks]="tasks" [loading]="loading" [supported]="supported" [selectedJob]="selectedJob" [pickable]="true" (pick)="pick.emit($event)" />
       </div>
     }
   `,
   styles: [`
     :host {
+      position: relative;
       flex: none;
       display: flex;
       flex-direction: column;
@@ -91,41 +72,34 @@ const STATE_TONES: Record<string, PillTone> = {
     .seg button[aria-pressed=true] { background: var(--app-bg-card); color: var(--app-primary); box-shadow: var(--app-shadow); }
     .app-status.small { padding: 0 8px; font-size: 11px; }
     .error-line { padding: 0 12px 6px; font-size: 12px; color: var(--app-error); }
-    .scroll { height: clamp(150px, 25vh, 300px); overflow: auto; border-top: 1px solid var(--app-border-split); }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--app-text); }
-    th, td { padding: 5px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--app-border-split); }
-    th { position: sticky; top: 0; z-index: 1; background: var(--app-bg-table-header); color: var(--app-text-2); font-weight: 600; }
-    tbody tr { cursor: pointer; }
-    tbody tr.selected td { font-weight: 600; color: var(--app-primary); }
-    tbody tr:hover { background: var(--app-bg-hover); }
-    tbody tr.active { background: var(--app-primary-bg); }
-    tr.active td:first-child { box-shadow: inset 4px 0 0 var(--app-primary); }
-    tbody tr.unknown { background: var(--app-error-bg); }
-    tr.unknown td:first-child { box-shadow: inset 4px 0 0 var(--app-error); }
-    .ids { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
-    .ids small { margin-left: 6px; font-size: 11px; color: var(--app-text-3); }
-    tr.blank { cursor: default; }
-    .none { padding: 26px; text-align: center; color: var(--app-text-3); }
+    .resize-grip { position: absolute; top: 0; left: 0; right: 0; height: 6px; cursor: ns-resize; z-index: 2; }
+    .resize-grip:hover, :host(.resizing) .resize-grip { background: var(--app-primary-bg); box-shadow: inset 0 2px 0 var(--app-primary); }
+    .scroll { overflow: auto; border-top: 1px solid var(--app-border-split); }
   `]
 })
 export class DeviceTaskPanelComponent {
-  private readonly i18n = inject(I18nService);
+  private readonly zone = inject(NgZone);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  @ViewChild('scroll') private scrollEl?: ElementRef<HTMLElement>;
 
   @Input() expanded = true;
   @Input() loading = false;
   @Input() supported = true;
   @Input() error = '';
-  /** 左侧选中任务的车号；onlyVehicle 是当前实际筛选的车号 */
-  @Input() selectedVehicle: number | null = null;
-  @Input() onlyVehicle: number | null = null;
+  /** 是否只看当前选中的作业；selectedLabel 是选中作业的显示名（无选中时为空，按钮禁用） */
+  @Input() onlySelected = false;
+  @Input() selectedLabel: string | null = null;
   /** 当前选中的作业号，属于它的行高亮 */
   @Input() selectedJob: string | null = null;
   @Input() exporting = '';
   @Input() set tasks(items: KernelDeviceTaskItem[]) {
-    const rank = (f: KernelDeviceTaskItem) => (!f.active ? 2 : f.state === 'Unknown' ? 0 : 1);
-    this.rows = [...items].sort((a, b) => rank(a) - rank(b));
+    this._tasks = items;
     this.activeCount = items.filter(f => f.active).length;
     this.unknownCount = items.filter(f => f.state === 'Unknown').length;
+  }
+  get tasks(): KernelDeviceTaskItem[] {
+    return this._tasks;
   }
 
   @Output() toggle = new EventEmitter<void>();
@@ -134,35 +108,49 @@ export class DeviceTaskPanelComponent {
   @Output() pick = new EventEmitter<KernelDeviceTaskItem>();
   @Output() exportRun = new EventEmitter<ExportRangeEvent>();
 
-  rows: KernelDeviceTaskItem[] = [];
+  private _tasks: KernelDeviceTaskItem[] = [];
   activeCount = 0;
   unknownCount = 0;
 
   readonly key = 'routes.device.kernelFlow.deviceTasks.';
-  readonly columns = ['vehicle', 'taskNo', 'barcode', 'seq', 'kind', 'path', 'state', 'createdAt', 'startedAt', 'finishedAt', 'duration'];
+  height = storedHeight() ?? 240;
   readonly exportActions = [
     { key: 'task', label: 'routes.device.kernelFlow.history.exportTasks' },
     { key: 'segment', label: 'routes.device.kernelFlow.history.exportSegments' }
   ];
 
-  frameLabel(group: 'kinds' | 'states', value: string): string {
-    return frameText(group, value, k => this.i18n.translate(k));
-  }
-
-  tone(state: string): PillTone {
-    return STATE_TONES[state] ?? 'gray';
-  }
-
-  /** 当天只显示时分秒，跨天带上月日。 */
-  time(value: string | null): string {
-    if (!value) return '--';
-    const full = stamp(value, true);
-    return full.startsWith(stamp(new Date().toISOString(), true).slice(0, 10)) ? full.slice(11) : full.slice(5);
-  }
-
-  /** 已结束用接口给的用时；未结束的显示到现在已过去多久。 */
-  used(f: KernelDeviceTaskItem): string {
-    if (f.seconds != null) return formatDuration(f.seconds);
-    return f.active ? formatDuration(calcElapsedSeconds(f.startedAt ?? f.createdAt)) + ' …' : '--';
+  /** 拖拽上边沿调整表格高度：拖动中直接改 DOM（zone 外），松手后写回并记住。 */
+  startResize(ev: PointerEvent): void {
+    const el = this.scrollEl?.nativeElement;
+    if (!el || ev.button !== 0) return;
+    ev.preventDefault();
+    const startY = ev.clientY;
+    const startH = el.offsetHeight;
+    const max = Math.max(MIN_HEIGHT, Math.round(window.innerHeight * 0.7));
+    const hostEl = this.host.nativeElement;
+    let next = startH;
+    this.zone.runOutsideAngular(() => {
+      const move = (e: PointerEvent) => {
+        next = Math.min(max, Math.max(MIN_HEIGHT, startH + startY - e.clientY));
+        el.style.height = `${next}px`;
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        hostEl.classList.remove('resizing');
+        this.zone.run(() => {
+          this.height = next;
+          this.cdr.markForCheck();
+        });
+        try {
+          localStorage.setItem(HEIGHT_KEY, String(next));
+        } catch {
+          // 浏览器禁用存储时只在本次会话生效
+        }
+      };
+      hostEl.classList.add('resizing');
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
   }
 }

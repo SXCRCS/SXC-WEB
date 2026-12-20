@@ -57,6 +57,24 @@ export const JOB_KIND_LABELS: Record<string, string> = {
   Reposition: '移车'
 };
 
+/** 四向车工单类型 rms_tasks.task_kind */
+export const RMS_TASK_KIND_LABELS: Record<number, string> = {
+  0: '倒库',
+  1: '入库',
+  2: '出库',
+  3: '移库',
+  4: '站台移库',
+  5: '换层',
+  97: '开始充电',
+  98: '结束充电',
+  99: '前往充电',
+  100: '手工避让'
+};
+
+export function rmsTaskKindLabel(kind: number | null | undefined): string | null {
+  return kind != null && Object.hasOwn(RMS_TASK_KIND_LABELS, kind) ? RMS_TASK_KIND_LABELS[kind] : kind != null ? String(kind) : null;
+}
+
 export const BUSINESS_TYPE_META: Record<string, { label: string; tone: PillTone }> = {
   '1': { label: '入库', tone: 'blue' },
   '2': { label: '出库', tone: 'orange' },
@@ -99,10 +117,23 @@ export const EQUIPMENT_STATE_META: Record<string, StatusMeta> = {
   Error: { label: '异常', tone: 'red' }
 };
 
+const EQUIPMENT_BLOCKED_META: StatusMeta = { label: '就绪受阻', tone: 'orange' };
+
+/** 固定设备任务页顶部的状态颜色说明，与列表状态胶囊同源。 */
+export const EQUIPMENT_STATE_LEGEND: readonly (StatusMeta & { hint: string })[] = [
+  { ...EQUIPMENT_STATE_META['Created'], hint: '指令已生成，等待前序段完成' },
+  { ...EQUIPMENT_STATE_META['Ready'], hint: '发送条件满足，等待下发 PLC' },
+  { ...EQUIPMENT_BLOCKED_META, hint: '发送检测不满足（前方设备未就绪等），满足后自动下发' },
+  { ...EQUIPMENT_STATE_META['Sent'], hint: '已写入 PLC，等待设备执行' },
+  { ...EQUIPMENT_STATE_META['Running'], hint: '设备执行中' },
+  { ...EQUIPMENT_STATE_META['Error'], hint: '设备报错，需要人工处理' },
+  { ...EQUIPMENT_STATE_META['Completed'], hint: '设备段已完成' }
+];
+
 export function equipmentStateMeta(state: string | null | undefined, errorText?: string | null): StatusMeta {
   const key = String(state ?? '').trim();
   if (key === 'Ready' && errorText) {
-    return { label: '就绪受阻', tone: 'orange' };
+    return EQUIPMENT_BLOCKED_META;
   }
   return Object.hasOwn(EQUIPMENT_STATE_META, key) ? EQUIPMENT_STATE_META[key] : { label: key || '未知', tone: 'gray' };
 }

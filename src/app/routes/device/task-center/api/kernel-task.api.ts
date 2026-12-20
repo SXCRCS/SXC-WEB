@@ -51,6 +51,24 @@ export class KernelTaskApi {
     return normalizeSiteRuntime(raw);
   }
 
+  /** 读取指定楼层已停用的充电位格码，失败时温和返回空数组。 */
+  async fetchDisabledChargers(layer: number): Promise<string[]> {
+    try {
+      const raw = await firstValueFrom(
+        this.http
+          .get<{ disabledChargers?: unknown }>(`${this.base}/floor-traffic`, {
+            params: { layer: String(layer) }
+          })
+          .pipe(timeout(8_000))
+      );
+      return Array.isArray(raw?.disabledChargers)
+        ? raw.disabledChargers.filter((c): c is string => typeof c === 'string')
+        : [];
+    } catch {
+      return [];
+    }
+  }
+
   async fetchUserOps(limit = 100): Promise<KernelUserOpItem[]> {
     const raw = await firstValueFrom(
       this.http
@@ -68,14 +86,19 @@ export class KernelTaskApi {
     return normalizeHistory(raw);
   }
 
+  /**
+   * 四向车设备指令。带作业号时后端实时表与历史表一起查；不带作业号时 history 为 true 查历史表 device_task_his，否则查实时表。
+   */
   async fetchDeviceTasks(params: {
     jobId?: string | null;
     rmsId?: number | null;
+    history?: boolean;
     limit?: number;
   }): Promise<{ supported: boolean; items: KernelDeviceTaskItem[] }> {
     const query: Record<string, string> = { limit: String(params.limit ?? 50) };
     if (params.jobId) query['jobId'] = params.jobId;
     if (params.rmsId != null) query['rmsId'] = String(params.rmsId);
+    if (params.history) query['history'] = 'true';
     try {
       const raw = await firstValueFrom(
         this.http.get<unknown>(`${this.base}/device-tasks`, { params: query }).pipe(timeout(8_000))
