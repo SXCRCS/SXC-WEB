@@ -26,6 +26,7 @@ import type {
   KernelDeviceTaskItem,
   KernelUserOpItem,
   KernelVehicleSummary,
+  PillTone,
   ShuttleTaskTicket,
   ShuttleTaskView
 } from '../models/task-center.models';
@@ -56,8 +57,8 @@ const JOB_STATUS_LABELS: Record<string, string> = {
   Executing: '执行中',
   Moving: '行驶中',
   PickedUp: '已取货',
-  InService: '服务中',
-  Closing: '收尾中',
+  InService: '充电中',
+  Closing: '自动取消终止',
   Completed: '已完成',
   Cancelled: '已取消',
   Canceled: '已取消',
@@ -81,6 +82,11 @@ function resolveJobSeverity(status: string) {
   }
   return { severity: 'active' as const, pillTone: 'blue' as const };
 }
+
+/** 调度页顶部的状态标签：列表只列未结束的作业，所以不含已完成、已取消。 */
+export const JOB_STATUS_CHIPS: readonly { label: string; tone: PillTone }[] =
+  ['ManualRequired', 'New', 'Claimed', 'Queued', 'Dispatched', 'PickedUp', 'InService', 'Closing']
+    .map(status => ({ label: JOB_STATUS_LABELS[status], tone: resolveJobSeverity(status).pillTone }));
 
 /** GET /api/kernel/vehicles */
 /** 站点运行态：字段名与后端 KernelSiteRuntimeView 一致；站点未运行过时后端返回空。 */

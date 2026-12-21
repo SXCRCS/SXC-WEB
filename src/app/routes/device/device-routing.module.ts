@@ -11,6 +11,7 @@ import { ShuttleCommandHistoryPage } from './task-center/pages/shuttle-command-h
 import { ShuttleCommandsPage } from './task-center/pages/shuttle-commands.page';
 import { ShuttleDispatchPage } from './task-center/pages/shuttle-dispatch.page';
 import { UserOpHistoryComponent } from './userops/user-op-history.component';
+import { EvasionHotspotComponent } from './evasion/evasion-hotspot.component';
 import { DevicerouteComponent } from './vehicle/deviceroute/deviceroute.component';
 import { VehiclesComponent } from './vehicle/vehicles/vehicles.component';
 
@@ -21,6 +22,7 @@ const routes: Routes = [
   { path: 'controlhis', component: ControlHistoryComponent },
   { path: 'rmstaskhis', component: RmsTaskHistoryComponent },
   { path: 'userops', component: UserOpHistoryComponent },
+  { path: 'evasion', component: EvasionHotspotComponent },
   {
     path: 'monitor',
     component: MonitorComponent

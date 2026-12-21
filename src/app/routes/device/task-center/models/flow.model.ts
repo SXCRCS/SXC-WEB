@@ -115,8 +115,8 @@ const kinds: Record<string, string> = {
 
 const statuses: Record<string, string> = {
   Pending: '待接收', Accepted: '已接收', VehicleExecuting: '执行中', VehicleCompleted: '待回执',
-  New: '待派车', Claimed: '已派车', Dispatched: '执行中', Queued: '排队中', PickedUp: '已取货', InService: '服务中',
-  Completed: '已完成', Closing: '收尾中', Cancelled: '已取消', ManualRequired: '需人工处理',
+  New: '待派车', Claimed: '已派车', Dispatched: '执行中', Queued: '排队中', PickedUp: '已取货', InService: '充电中',
+  Completed: '已完成', Closing: '自动取消终止', Cancelled: '已取消', ManualRequired: '需人工处理',
   Planning: '规划中', Executing: '执行中', Rejected: '已拒绝', Unreachable: '目标不可达', Superseded: '已替代', Dropped: '已撤回',
   Running: '执行中', Moving: '行驶中', Blocked: '受阻等待', Held: '暂停', Waiting: '等待中',
   Failed: '执行失败', Error: '异常', Fault: '设备故障', Offline: '车辆离线', Idle: '空闲', Unknown: '状态待核'
@@ -128,7 +128,7 @@ const eventTypes: Record<string, string> = {
   Dispatched: '任务下发',
   MoveSubmitted: '下发移动指令',
   PickedUp: '取货完成',
-  InService: '作业执行中',
+  InService: '充电中',
   Completed: '作业完成',
   Cancelled: '作业取消',
   ManualRequired: '转人工确认',

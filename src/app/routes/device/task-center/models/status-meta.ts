@@ -194,7 +194,7 @@ export function stepText(task: StepTask): string {
   if (no == null) return '';
   if (no === 0) return '等待派车';
   const state = task.status === 'ManualRequired' ? '待人工'
-    : task.status === 'Closing' ? '收尾中'
+    : task.status === 'Closing' ? '自动取消终止'
     : task.ticket?.wait ? '等待中'
     : task.status === 'Queued' || task.blocker ? '等待放行'
     : '执行中';

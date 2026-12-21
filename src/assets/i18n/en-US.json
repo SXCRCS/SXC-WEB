@@ -150,7 +150,7 @@
   },
   "shuttleCommands": {
     "title": "Shuttle commands",
-    "subtitle": "Shuttle segment commands (device_task); live holds running and just-finished ones, moved to Shuttle command history one minute after finishing",
+    "subtitle": "Shuttle segment commands in progress (device_task); finished ones are in Shuttle command history",
     "live": "Live",
     "history": "History",
     "vehicle": "Vehicle",
@@ -167,6 +167,56 @@
     "refresh": "Refresh",
     "limitHint": "Showing up to the latest {limit}",
     "failed": "Could not load device commands: "
+  },
+  "evasionHotspot": {
+    "title": "Yield hotspots",
+    "subtitle": "Track sections with the most yielding and delay (evasion_stat), with system suggestions",
+    "week": "Last 7 days",
+    "month": "Last 30 days",
+    "from": "From",
+    "to": "To",
+    "layer": "Level",
+    "allLayers": "All levels",
+    "layerName": "Level {layer}",
+    "refresh": "Refresh",
+    "export": "Export",
+    "reading": "Loading yield statistics…",
+    "failed": "Failed to load yield statistics.",
+    "badDate": "The end date cannot be earlier than the start date.",
+    "count": "{count} sections, {time} lost in total",
+    "empty": "No yielding in this period",
+    "segment": "Section",
+    "delay": "Time lost",
+    "perDay": "Per day",
+    "evades": "Yields",
+    "headOn": "Head-on",
+    "noSpot": "No free spot",
+    "traffic": "Passes",
+    "oneWay": "Soft one-way",
+    "trend": "By day",
+    "advice": "Suggestion",
+    "tips": {
+      "segment": "A stretch of track between two junctions, or one storage lane, shown by its end cells",
+      "delay": "Total time from starting to yield until heading back to the original goal",
+      "perDay": "Time lost ÷ days in the range",
+      "evades": "Times a vehicle had to yield here",
+      "headOn": "Times two vehicles blocked each other head-on",
+      "noSpot": "Times there was no free spot nearby to yield to",
+      "traffic": "→ from the first cell to the last, ← the other way; only counted where one-way is possible",
+      "oneWay": "Whether one-way is active now",
+      "trend": "Time lost on each day of the range; hover for the value",
+      "advice": "Based on the last two weeks; takes effect only after someone confirms it in the configuration"
+    },
+    "on": "Active",
+    "unit": "s",
+    "seconds": "{s} s",
+    "minutes": "{m} min {s} s",
+    "join": "; ",
+    "advices": {
+      "oneWay": "Suggest one-way {value}",
+      "stopped": "One-way {value} made things worse and was turned off; remove it from the configuration",
+      "reserve": "Suggest reserving lane entrance {value} as a yield spot"
+    }
   },
   "userOpHistory": {
     "title": "Operation log",
@@ -479,13 +529,16 @@
         "taskWait": {
           "lane": {
             "wait_inner": "Waiting for inbound to inner cell {cell}",
-            "inner_empty": "Inner cell {cell} is empty and has no inbound task",
-            "blocked": "Blocked by the pallet in cell {cell}; move it first",
+            "inner_empty": "Inner cell {cell} is empty with no task; please handle it on the page",
+            "blocked": "Path blocked by the pallet in cell {cell}",
             "wait_outbound": "Waiting for outbound from cell {cell}",
             "wait_inbound": "Waiting for inbound to cell {cell}"
           },
           "endpoint": {
             "occupied": "Vehicle {rmsId} is parked at the start or end"
+          },
+          "vehicle": {
+            "blocking": "Vehicle {rmsId} is blocking this task and cannot move by itself; manual handling needed"
           }
         },
         "traceLoadFailed": "Failed to load process traces; flows are hidden for this page: ",

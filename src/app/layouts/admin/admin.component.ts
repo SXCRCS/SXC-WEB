@@ -49,8 +49,8 @@ const RETIRED_MENU_URLS = new Set([
   '/device/kernel-flow'
 ]);
 
-// 设备组末尾固定顺序：报警记录、业务操作日志
-const DEVICE_TAIL_URLS = ['/device/alarms', '/device/userops'];
+// 设备组末尾固定顺序：报警记录、避让热点、业务操作日志
+const DEVICE_TAIL_URLS = ['/device/alarms', '/device/evasion', '/device/userops'];
 
 // 任务中心分组：业务任务、固定设备任务、四向车调度、四向车指令，按此顺序展示
 const TASK_MENU_URLS = ['/device/vcontrol', '/device/instruction', '/device/vtask', '/device/vcommand'];
@@ -69,6 +69,7 @@ const MENU_ROUTE_VISUALS: Record<string, { icon: string; dark: string; light: st
   '/device/controlhis': { icon: 'history', dark: '#c4b5fd', light: '#7c3aed' },
   '/device/rmstaskhis': { icon: 'container', dark: '#7dd3fc', light: '#0369a1' },
   '/device/alarms': { icon: 'bell', dark: '#fb7185', light: '#e11d48' },
+  '/device/evasion': { icon: 'fire', dark: '#fca5a5', light: '#dc2626' },
   '/device/userops': { icon: 'solution', dark: '#fdba74', light: '#c2410c' },
   '/basic/role': { icon: 'safety-certificate', dark: '#818cf8', light: '#4f46e5' },
   '/basic/user': { icon: 'user', dark: '#6ee7b7', light: '#047857' },

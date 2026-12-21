@@ -10,7 +10,7 @@ import { SiteFloorCacheService } from '../../device-core/site-floor-cache.servic
 import { EquipmentTaskApi } from '../api/equipment-task.api';
 import { KernelCommandApi } from '../api/kernel-command.api';
 import { KernelTaskApi } from '../api/kernel-task.api';
-import { mergeShuttleTasks } from '../api/normalizers';
+import { JOB_STATUS_CHIPS, mergeShuttleTasks } from '../api/normalizers';
 import { FlowSnapshot, problem } from '../models/flow.model';
 import { historySheet } from '../models/history-export';
 import { TASK_WAIT_KEY, stepText } from '../models/status-meta';
@@ -91,6 +91,8 @@ export class ShuttleWorkstationStore {
 
   readonly viewMode = signal<ShuttleViewMode>('task');
   readonly kindFilter = signal<ShuttleKindFilter>('all');
+  /** 按状态显示名筛选；null = 全部状态。 */
+  readonly statusFilter = signal<string | null>(null);
   readonly detailTab = signal<ShuttleDetailTab>('route');
   readonly siteRuntime = signal<KernelSiteRuntime | null>(null);
   readonly keyword = signal('');
@@ -151,11 +153,27 @@ export class ShuttleWorkstationStore {
     return counts;
   });
 
-  readonly filteredTasks = computed(() => {
+  private readonly kindTasks = computed(() => {
     const kind = this.kindFilter();
+    return kind === 'all' ? this.allTasks() : this.allTasks().filter(t => matchesKind(t, kind));
+  });
+
+  /** 顶部状态标签及数量（按当前类别统计）；人工移车等出现固定标签以外的状态时追加在后面。 */
+  readonly statusChips = computed(() => {
+    const chips = JOB_STATUS_CHIPS.map(c => ({ ...c, count: 0 }));
+    for (const t of this.kindTasks()) {
+      const chip = chips.find(c => c.label === t.statusLabel);
+      if (chip) chip.count++;
+      else chips.push({ label: t.statusLabel, tone: t.tone, count: 1 });
+    }
+    return { total: this.kindTasks().length, chips };
+  });
+
+  readonly filteredTasks = computed(() => {
+    const status = this.statusFilter();
     const keyword = this.keyword();
-    return this.allTasks().filter(item => {
-      if (kind !== 'all' && !matchesKind(item, kind)) return false;
+    return this.kindTasks().filter(item => {
+      if (status && item.statusLabel !== status) return false;
       const wait = item.ticket?.wait;
       const fields = [
         item.jobId,
@@ -286,6 +304,7 @@ export class ShuttleWorkstationStore {
         this.missedTargetId.set(null);
       } else if (target.kind === 'rmstask') {
         this.viewMode.set('task');
+        this.statusFilter.set(null);
         this.keyword.set(target.id);
       }
       void this.refresh(false);
@@ -346,6 +365,7 @@ export class ShuttleWorkstationStore {
     }
     this.viewMode.set('task');
     this.kindFilter.set('all');
+    this.statusFilter.set(null);
     this.keyword.set('');
     this.selectTask(task);
   }
@@ -589,6 +609,7 @@ export class ShuttleWorkstationStore {
       const hit = merged.find(t => t.flowId === this.pendingTargetId || t.jobId === this.pendingTargetId);
       if (hit) {
         this.kindFilter.set('all');
+        this.statusFilter.set(null);
         this.selectTask(hit);
       } else {
         this.missedTargetId.set(this.pendingTargetId);

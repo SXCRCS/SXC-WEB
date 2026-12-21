@@ -27,6 +27,22 @@
     </div>
   </header>
 
+  @if (store.viewMode() === 'task') {
+    <section class="filter-strip">
+      <div class="f-left">
+        <button type="button" class="chip-filter" [class.active]="!store.statusFilter()" (click)="store.statusFilter.set(null)">
+          全部状态 <span class="chip-cnt">{{ store.statusChips().total }}</span>
+        </button>
+        @for (chip of store.statusChips().chips; track chip.label) {
+          <button type="button" class="chip-filter" [class.active]="store.statusFilter() === chip.label" (click)="store.statusFilter.set(chip.label)">
+            <span class="chip-dot" [style.background]="toneColor(chip.tone)"></span>{{ chip.label }}
+            @if (chip.count) { <span class="chip-cnt">{{ chip.count }}</span> }
+          </button>
+        }
+      </div>
+    </section>
+  }
+
   <section class="filter-strip">
     <div class="f-left">
       <div class="seg-pill" role="tablist">

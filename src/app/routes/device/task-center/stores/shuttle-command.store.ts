@@ -5,7 +5,7 @@ import type { KernelDeviceTaskItem } from '../models/task-center.models';
 
 const POLL_MS = 5000;
 
-/** 四向车指令页：实时 device_task，定时刷新；可按车号、作业号过滤。历史在“四向车指令记录”页。 */
+/** 四向车指令页：只列 device_task 里未结束的指令，定时刷新；可按车号、作业号过滤。历史在“四向车指令记录”页。 */
 @Injectable()
 export class ShuttleCommandStore {
   private readonly destroyRef = inject(DestroyRef);
@@ -62,7 +62,8 @@ export class ShuttleCommandStore {
       });
       if (!current()) return;
       this.supported.set(res.supported);
-      this.items.set(res.items);
+      // 刚结束、还没归档的也在实时表里，这页不显示
+      this.items.set(res.items.filter(x => x.active));
       this.error.set('');
     } catch (err) {
       if (current()) this.error.set(problem(err, false));

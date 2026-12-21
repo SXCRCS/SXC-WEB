@@ -172,6 +172,13 @@
   }
 }
 
+.chip-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
 .chip-cnt {
   font-size: 11px;
   opacity: .78;
