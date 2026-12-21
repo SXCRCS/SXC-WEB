@@ -7,11 +7,13 @@ import { RouterService } from '@app/core/services/router.service';
 import { AttentionLink } from '../../attention/attention-link';
 import { FleetRealtimeStore } from '../../device-core/fleet-realtime.store';
 import { SiteFloorCacheService } from '../../device-core/site-floor-cache.service';
+import { EquipmentTaskApi } from '../api/equipment-task.api';
 import { KernelCommandApi } from '../api/kernel-command.api';
 import { KernelTaskApi } from '../api/kernel-task.api';
 import { mergeShuttleTasks } from '../api/normalizers';
 import { FlowSnapshot, problem } from '../models/flow.model';
 import { historySheet } from '../models/history-export';
+import { TASK_WAIT_KEY, stepText } from '../models/status-meta';
 import type {
   CommandReceipt,
   KernelDeviceTaskItem,
@@ -50,11 +52,19 @@ function matchesKind(task: ShuttleTaskView, filter: Exclude<ShuttleKindFilter, '
 }
 const DEVICE_TASK_POLL_MS = 10_000;
 
+/** 关键字按空白拆成多个词：每个词都要命中任意一个字段（AND），多个词可分别命中不同字段。 */
+function matchesSearch(fields: readonly (string | null | undefined)[], keyword: string): boolean {
+  const tokens = keyword.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!tokens.length) return true;
+  return tokens.every(t => fields.some(v => !!v && v.toLowerCase().includes(t)));
+}
+
 @Injectable()
 export class ShuttleWorkstationStore {
   private readonly destroyRef = inject(DestroyRef);
   private readonly taskApi = inject(KernelTaskApi);
   private readonly commandApi = inject(KernelCommandApi);
+  private readonly equipmentApi = inject(EquipmentTaskApi);
   private readonly floorCache = inject(SiteFloorCacheService);
   private readonly fleetRealtime = inject(FleetRealtimeStore);
   private readonly toast = inject(ToastService);
@@ -143,10 +153,10 @@ export class ShuttleWorkstationStore {
 
   readonly filteredTasks = computed(() => {
     const kind = this.kindFilter();
-    const kw = this.keyword().trim().toLowerCase();
+    const keyword = this.keyword();
     return this.allTasks().filter(item => {
       if (kind !== 'all' && !matchesKind(item, kind)) return false;
-      if (!kw) return true;
+      const wait = item.ticket?.wait;
       const fields = [
         item.jobId,
         item.flowId,
@@ -158,18 +168,30 @@ export class ShuttleWorkstationStore {
         item.sourceCell,
         item.destCell,
         item.currentCell,
-        item.assignedVehicle != null ? String(item.assignedVehicle) : ''
+        item.assignedVehicle != null ? String(item.assignedVehicle) : '',
+        item.tier != null ? `${item.tier}F` : '',
+        item.statusLabel,
+        item.kindLabel,
+        item.ticket?.taskKindLabel,
+        stepText(item),
+        wait ? this.i18n.translate(TASK_WAIT_KEY + wait.code, wait) : ''
       ];
-      return fields.some(v => v && v.toLowerCase().includes(kw));
+      return matchesSearch(fields, keyword);
     });
   });
 
-  /** 按车队看：按关键字过滤车辆卡片。 */
+  /** 按车队看：按关键字过滤车辆卡片；同样支持空格分隔多条件。 */
   readonly filteredVehicles = computed(() => {
-    const kw = this.keyword().trim().toLowerCase();
-    const list = this.vehicles();
-    if (!kw) return list;
-    return list.filter(v => [String(v.rmsId), v.currentCell, v.jobId, v.state].some(f => f && f.toLowerCase().includes(kw)));
+    const keyword = this.keyword();
+    return this.vehicles().filter(v => matchesSearch([
+      String(v.rmsId),
+      v.currentCell,
+      v.jobId,
+      v.state,
+      v.tier != null ? `${v.tier}F` : '',
+      this.i18n.translate('routes.device.kernelFlow.vehicleStates.' + v.state),
+      v.jobId ? `执行 ${v.jobId}` : '空闲'
+    ], keyword));
   });
 
   readonly selectedTask = computed(() => {
@@ -475,6 +497,28 @@ export class ShuttleWorkstationStore {
       if (receipt.outcome !== 'refused') {
         void this.refresh(false);
       }
+      return receipt;
+    });
+  }
+
+  /** 人工完成已解绑的作业：找到它在固定设备任务里的四向车段，完成本段或整单 */
+  async completeTask(lockKey: string, task: ShuttleTaskView, whole: boolean): Promise<CommandReceipt> {
+    return this.withLock(lockKey, async () => {
+      let receipt: CommandReceipt;
+      try {
+        const res = (await this.equipmentApi.listByTask(task.controlId!)) as any;
+        const row = res?.items?.find((i: any) => i.type === 'LanewayVirtual' && String(i.number) === task.ticket?.taskNo);
+        if (!row) {
+          receipt = { outcome: 'refused', message: '没有找到这个作业的固定设备指令，请刷新后再试' };
+        } else {
+          await this.equipmentApi.finishOrCancel(whole ? -row.id : row.id, true);
+          receipt = { outcome: 'ok', message: whole ? '已完成整单' : '已完成' };
+        }
+      } catch (err) {
+        receipt = { outcome: 'unconfirmed', silent: true, message: problem(err, true) };   // 原因已由请求拦截器弹出
+      }
+      this.handleReceiptToast(lockKey, receipt);
+      if (receipt.outcome !== 'refused') void this.refresh(false);
       return receipt;
     });
   }

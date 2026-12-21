@@ -49,6 +49,9 @@ const RETIRED_MENU_URLS = new Set([
   '/device/kernel-flow'
 ]);
 
+// 设备组末尾固定顺序：报警记录、业务操作日志
+const DEVICE_TAIL_URLS = ['/device/alarms', '/device/userops'];
+
 // 任务中心分组：业务任务、固定设备任务、四向车调度、四向车指令，按此顺序展示
 const TASK_MENU_URLS = ['/device/vcontrol', '/device/instruction', '/device/vtask', '/device/vcommand'];
 
@@ -66,6 +69,7 @@ const MENU_ROUTE_VISUALS: Record<string, { icon: string; dark: string; light: st
   '/device/controlhis': { icon: 'history', dark: '#c4b5fd', light: '#7c3aed' },
   '/device/rmstaskhis': { icon: 'container', dark: '#7dd3fc', light: '#0369a1' },
   '/device/alarms': { icon: 'bell', dark: '#fb7185', light: '#e11d48' },
+  '/device/userops': { icon: 'solution', dark: '#fdba74', light: '#c2410c' },
   '/basic/role': { icon: 'safety-certificate', dark: '#818cf8', light: '#4f46e5' },
   '/basic/user': { icon: 'user', dark: '#6ee7b7', light: '#047857' },
   '/basic/param': { icon: 'setting', dark: '#94a3b8', light: '#475569' },
@@ -232,18 +236,19 @@ export class AdminComponent implements OnDestroy {
       { key: 'device', items: [] as RouterItem[] },
       { key: 'system', items: [] as RouterItem[] }
     ];
-    // 只调整展示用分组：已授权的根级报警叶放在设备组末尾、系统组之前。
+    // 只调整展示用分组：已授权的根级报警记录、业务操作日志依次放在设备组末尾、系统组之前。
     // 沿用原对象的 active / media；不动路由树、默认首页或其他项的相对顺序。
-    let alarm: RouterItem | undefined;
+    const tail: RouterItem[] = [];
     (this.menu.items || []).forEach(item => {
-      if (item.url === '/device/alarms' && !item.children?.length) {
-        alarm ??= item;
+      if (DEVICE_TAIL_URLS.includes(item.url) && !item.children?.length) {
+        if (!tail.some(x => x.url === item.url)) tail.push(item);
         return;
       }
       const group = result.find(itemGroup => itemGroup.key === this.groupOf(item));
       group && group.items.push(item);
     });
-    if (alarm) result.find(group => group.key === 'device').items.push(alarm);
+    tail.sort((a, b) => DEVICE_TAIL_URLS.indexOf(a.url) - DEVICE_TAIL_URLS.indexOf(b.url));
+    result.find(group => group.key === 'device').items.push(...tail);
     // 任务中心各页按固定顺序展示，不依赖服务端菜单顺序
     const tasks = result.find(group => group.key === 'tasks');
     tasks.items.sort((a, b) => TASK_MENU_URLS.indexOf(this.firstUrl(a)) - TASK_MENU_URLS.indexOf(this.firstUrl(b)));

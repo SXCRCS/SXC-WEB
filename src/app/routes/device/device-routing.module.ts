@@ -10,6 +10,7 @@ import { EquipmentTasksPage } from './task-center/pages/equipment-tasks.page';
 import { ShuttleCommandHistoryPage } from './task-center/pages/shuttle-command-history.page';
 import { ShuttleCommandsPage } from './task-center/pages/shuttle-commands.page';
 import { ShuttleDispatchPage } from './task-center/pages/shuttle-dispatch.page';
+import { UserOpHistoryComponent } from './userops/user-op-history.component';
 import { DevicerouteComponent } from './vehicle/deviceroute/deviceroute.component';
 import { VehiclesComponent } from './vehicle/vehicles/vehicles.component';
 
@@ -19,6 +20,7 @@ const routes: Routes = [
   { path: 'applyhis', component: ApplyHistoryComponent },
   { path: 'controlhis', component: ControlHistoryComponent },
   { path: 'rmstaskhis', component: RmsTaskHistoryComponent },
+  { path: 'userops', component: UserOpHistoryComponent },
   {
     path: 'monitor',
     component: MonitorComponent

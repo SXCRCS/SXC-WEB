@@ -16,7 +16,7 @@ interface RmsTaskHisRow {
   startCell: string | null;
   endCell: string | null;
   rmsNo: number;
-  /** 999 完成，900 取消 */
+  /** 999 完成，900 取消，901 人工完成 */
   status: number;
   palletBarcode: string | null;
   remark: string | null;
@@ -123,7 +123,7 @@ export class RmsTaskHistoryComponent implements OnInit, OnDestroy {
 
   cells(x: RmsTaskHisRow): unknown[] {
     return [
-      this.time(x.endTime), this.i18n.translate(this.key + (x.status === 900 ? 'cancelled' : 'completed')), x.taskNo, x.relativeTaskNo > 0 ? x.relativeTaskNo : '', rmsTaskKindLabel(x.taskKind), x.taskLevel,
+      this.time(x.endTime), this.i18n.translate(this.key + (x.status === 900 ? 'cancelled' : x.status === 901 ? 'manualCompleted' : 'completed')), x.taskNo, x.relativeTaskNo > 0 ? x.relativeTaskNo : '', rmsTaskKindLabel(x.taskKind), x.taskLevel,
       x.rmsNo, x.palletBarcode, x.startCell, x.endCell, this.time(x.createTime), this.time(x.startTime), this.remark(x.remark), x.jobId
     ];
   }

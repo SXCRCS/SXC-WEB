@@ -1058,7 +1058,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
 
     const rmsItems: any[] = Array.isArray(rmsRes?.items) ? rmsRes.items : [];
     const rms = rmsItems
-      .filter(item => Number(item?.rmsNo) === rmsNo && item?.status !== 999 && item?.status !== 900)
+      .filter(item => Number(item?.rmsNo) === rmsNo && ![999, 900, 901].includes(item?.status))
       .sort((a, b) => Number(b?.taskNo || 0) - Number(a?.taskNo || 0))[0] || null;
 
     const flowItems: Flow[] = Array.isArray(flowRes?.items) ? flowRes.items : [];

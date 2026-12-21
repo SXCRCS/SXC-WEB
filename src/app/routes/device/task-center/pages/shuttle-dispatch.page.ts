@@ -126,6 +126,10 @@ export class ShuttleDispatchPage {
       void this.store.runRecoverFlow(task);
       return;
     }
+    if (action === 'CompleteStep' || action === 'CompleteOrder') {
+      void this.store.completeTask(`${action}:${task.id}`, task, action === 'CompleteOrder');
+      return;
+    }
     void this.store.runManualAction(`${action}:${task.id}`, {
       action,
       vehicle: task.assignedVehicle ?? undefined,

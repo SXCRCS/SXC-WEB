@@ -385,7 +385,7 @@
   col.col-status { width: 98px; }
   col.col-order { width: 124px; }
   col.col-type { width: 138px; }
-  col.col-route { width: 156px; }
+  col.col-route { width: 256px; }
   col.col-barcode { width: 162px; }
   col.col-time { width: auto; }
   col.col-ops { width: 370px; }
@@ -545,11 +545,11 @@
   font-size: 12.5px;
   font-weight: 600;
   color: var(--app-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  // 起止点必须看全：放不下时换行，不用省略号
+  overflow-wrap: anywhere;
 
   .coord {
+    white-space: nowrap;
     font-size: 11.5px;
     font-weight: 400;
     color: var(--app-text-2);
@@ -856,8 +856,9 @@
   color: var(--app-text-2);
 }
 
-@media (max-width: 1180px) {
+// 固定列合计 1148px，窄屏横向滚动，给时间 / 备注列留出宽度
+@media (max-width: 1500px) {
   .ws-card-table {
-    min-width: 960px;
+    min-width: 1300px;
   }
 }

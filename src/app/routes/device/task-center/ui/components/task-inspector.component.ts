@@ -3,7 +3,7 @@ import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { TranslatePipe } from '@ngx-translate/core';
 import { formatClockTime, formatDuration } from '../../models/duration.util';
 import { FlowStep, eventTypeLabel, stamp, stepClock, stepSeconds } from '../../models/flow.model';
-import { TASK_WAIT_KEY, TransportStep, canChangeEnd, cancelConfirmText, resendAsk, stepText, transportSteps, vehicleText } from '../../models/status-meta';
+import { TASK_WAIT_KEY, TransportStep, canChangeEnd, cancelConfirmText, completeConfirmText, isOutbound, resendAsk, stepText, transportSteps, vehicleText } from '../../models/status-meta';
 import type {
   KernelDeviceTaskItem,
   KernelUserOpItem,
@@ -17,7 +17,8 @@ import { SmartActionBtnComponent } from '../controls/smart-action-btn.component'
 import { RoutePermitStripComponent } from './route-permit-strip.component';
 
 export interface InspectorActionEvent {
-  action: ManualActionType | 'RecoverFlow';
+  /** CompleteStep 完成本段 / CompleteOrder 完成整单：走固定设备指令接口，不是内核命令 */
+  action: ManualActionType | 'RecoverFlow' | 'CompleteStep' | 'CompleteOrder';
   task: ShuttleTaskView;
   /** 重发时人确认的货物位置：true 在车上 */
   loaded?: boolean;
@@ -86,6 +87,14 @@ const TABS: { key: ShuttleDetailTab; label: string }[] = [
               } @else {
                 <app-inline-confirm-btn label="重新绑定车辆" confirmText="绑回原来做这单的车。确认车上就是本单的托盘？绑定后再点重发。" tone="primary" size="sm"
                   [loading]="isBusy('RebindJob:' + t.id)" (confirmed)="emitAction('RebindJob', t)" />
+                @if (t.controlId && t.ticket?.taskNo) {
+                  <app-inline-confirm-btn [label]="isOutbound(t) ? '完成本段' : '完成'" [confirmText]="completeConfirmText(t, false)" tone="primary" size="sm"
+                    [loading]="isBusy('CompleteStep:' + t.id)" (confirmed)="emitAction('CompleteStep', t)" />
+                  @if (isOutbound(t)) {
+                    <app-inline-confirm-btn label="完成整单" [confirmText]="completeConfirmText(t, true)" tone="primary" size="sm"
+                      [loading]="isBusy('CompleteOrder:' + t.id)" (confirmed)="emitAction('CompleteOrder', t)" />
+                  }
+                }
               }
             }
             @if (canChangeEnd(t)) {
@@ -426,6 +435,8 @@ export class TaskInspectorComponent {
   readonly evTypeLabel = eventTypeLabel;
   readonly vehicleText = vehicleText;
   readonly cancelConfirmText = cancelConfirmText;
+  readonly completeConfirmText = completeConfirmText;
+  readonly isOutbound = isOutbound;
   readonly resendAsk = resendAsk;
   readonly stepText = stepText;
   readonly canChangeEnd = canChangeEnd;
@@ -465,7 +476,7 @@ export class TaskInspectorComponent {
     if (t.errorText) return t.errorText;
     if (t.status === 'ManualRequired' && !t.isManual) {
       return t.assignedVehicle == null
-        ? '作业已与车解绑，内核不会再派车。请核对货物位置：货还在原来的车上就重新绑定车辆，否则取消作业。'
+        ? '作业已与车解绑，内核不会再派车。请核对货物位置：货还在原来的车上就重新绑定车辆；人工已处理好就点完成；不做了就取消作业。'
         : `${t.assignedVehicle} 号车停在${stepText(t)}，系统不会自动继续。请到现场处理好并复位，再点重发。`;
     }
     if (t.assignedVehicle == null) return '作业已入池，等待内核派车。';

@@ -67,7 +67,7 @@ export interface ShuttleTaskTicket {
   taskKind: number | null;
   /** task_kind 的中文名 */
   taskKindLabel: string | null;
-  /** 工单状态 rms_tasks.status：0 待派车 1 空车去起点 2 取货 3 载货去终点 4 放货；600 改车 900 取消 */
+  /** 工单状态 rms_tasks.status：0 待派车 1 空车去起点 2 取货 3 载货去终点 4 放货；600 改车 900 取消 901 人工完成 */
   taskStatus: number | null;
   /** 现在不能执行的原因；没有为空 */
   wait: TaskWait | null;

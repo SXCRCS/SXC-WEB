@@ -49,7 +49,8 @@
       </button>
       <input
         class="input"
-        placeholder="搜单号 / 车号 / 托盘 / 货位…"
+        placeholder="搜单号 / 车号 / 货位；空格分隔多条件…"
+        title="多个条件用空格分隔，需同时命中，如：25455 03-10-15、1001 11F、搬运 11F"
         [ngModel]="store.keyword()"
         (ngModelChange)="store.keyword.set($event)" />
     </div>

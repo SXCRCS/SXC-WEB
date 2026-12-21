@@ -40,6 +40,9 @@ export const USER_OP_LABELS: Record<string, string> = {
   ...MANUAL_ACTION_LABELS,
   DisableCharger: '停用充电位',
   EnableCharger: '启用充电位',
+  MoveToLayer: '移车到指定层',
+  SetCellGoods: '设置货位有无货',
+  ClearOrphan: '清除遗留任务',
   ResumeRequest: '恢复中断请求'
 };
 
@@ -255,6 +258,20 @@ export function cancelConfirmText(task: StepTask): string {
   return task.segment === 2
     ? `只作废作业，不会移动货物，系统也不知道货在哪；${order}已核对货物位置？`
     : `作业将作废；${order}确认取消？`;
+}
+
+/** 人工完成前的确认文字：系统不判断货在哪，只写明后果。whole = 完成整单 */
+export function completeConfirmText(task: ShuttleTaskView, whole: boolean): string {
+  const head = `控制单 #${task.controlId}（${task.barcode || '无条码'}），${task.sourceCell || '--'} → ${task.destCell || '--'}。`;
+  const effect = whole ? '后面的输送任务会删除，整单按完成报给 WMS。'
+    : isOutbound(task) ? '后面的输送任务会开始执行，请确认托盘已在输送机上。'
+    : '整单按完成报给 WMS，WMS 会认为货已在终点。';
+  return `${head}${effect}RCS 货位状态不会改，要手工改。确认完成？`;
+}
+
+/** 出库单在四向车之后还有输送段，完成要分“本段”和“整单” */
+export function isOutbound(task: ShuttleTaskView): boolean {
+  return task.ticket?.taskKind === 2;
 }
 
 export function severityFromFlowTone(tone: 'error' | 'hold' | 'done' | 'history' | 'normal'): { severity: TaskSeverity; pillTone: PillTone } {
