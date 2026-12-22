@@ -7,32 +7,33 @@ import { webApis } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { localAlarmTime } from '../alarms/alarm-record-metrics';
 import { USER_OP_LABELS, userOpLabel } from '../task-center/models/status-meta';
+import {
+  addDaysKey,
+  buildUserOpStats,
+  opActionTone,
+  OpTone,
+  UserOpPreset,
+  UserOpRow,
+  UserOpStatsReport
+} from './user-op-history.metrics';
 
-interface UserOpRow {
-  opType: string;
-  targetType: string;
-  targetId: string | null;
-  operatorId: string | null;
-  reason: string | null;
-  authorizationState: string;
-  cell: string | null;
-  layer: number | null;
-  message: string | null;
-  requestedAtUtc: string;
-}
 interface UserOpPage {
   items: UserOpRow[];
   total: number;
 }
 
-/** 业务操作日志：调度人工操作留痕（wcs_user_op），按操作日期、对象、操作人、操作类型、结果查 */
+/** 业务操作日志：KPI 概览 + 操作人操作次数排名 + 多条件筛选 + 美化明细表与导出 */
 @Component({
   selector: 'app-user-op-history',
   standalone: true,
   imports: [TranslatePipe],
   templateUrl: './user-op-history.component.html',
-  styleUrls: ['../alarms/alarms.component.scss', '../alarms/alarm-analysis.component.scss', '../alarms/charge-stats.component.scss'],
-  styles: 'td.wrap { min-width: 220px; max-width: 480px; white-space: normal; overflow-wrap: anywhere; }',
+  styleUrls: [
+    '../alarms/alarms.component.scss',
+    '../alarms/alarm-analysis.component.scss',
+    '../alarms/charge-stats.component.scss',
+    './user-op-history.component.scss'
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class UserOpHistoryComponent implements OnInit, OnDestroy {
@@ -40,95 +41,338 @@ export class UserOpHistoryComponent implements OnInit, OnDestroy {
   private change = inject(ChangeDetectorRef);
   private i18n = inject(I18nService);
   private exporter = inject(ExportService);
-  private request?: Subscription;
+  private listReq?: Subscription;
+  private statsReq?: Subscription;
   private readonly exportLimit = 20000;
+
   readonly key = 'userOpHistory.';
   readonly common = 'alarmAnalysis.';
-  readonly pageSize = 20;
+  readonly pageSizes = [20, 50, 100];
+  readonly presets: UserOpPreset[] = ['today', 'last7', 'month', 'year', 'all'];
+  readonly targetTypes = ['vehicle', 'cell', 'job', 'site'];
   readonly columns = ['time', 'action', 'target', 'place', 'operator', 'state', 'message', 'reason'];
-  /** 从“结果说明”列起文字较长，允许换行 */
-  readonly wrapFrom = this.columns.indexOf('message');
   readonly types = Object.entries(USER_OP_LABELS).map(([value, label]) => ({ value, label }));
-  date = '';
+
+  todayKey = '';
+  activePreset: UserOpPreset | '' = 'last7';
+  dateFrom = '';
+  dateTo = '';
   keyword = '';
   operator = '';
   opType = '';
   state = '';
+  targetType = '';
+  reasonKeyword = '';
+
+  pageSize = 20;
   page = 1;
   total = 0;
   rows: UserOpRow[] = [];
+  private clientRows: UserOpRow[] | null = null;
+  clientTruncated = false;
+
   loading = false;
   exporting = false;
   error = '';
 
-  ngOnInit(): void { this.today(); }
-  ngOnDestroy(): void { this.request?.unsubscribe(); }
+  statsLoading = false;
+  statsError = '';
+  stats?: UserOpStatsReport;
 
-  get pages(): number { return Math.max(1, Math.ceil(this.total / this.pageSize)); }
-
-  today(): void {
-    this.date = localAlarmTime(new Date()).slice(0, 10);
-    this.load();
+  ngOnInit(): void {
+    this.todayKey = localAlarmTime(new Date()).slice(0, 10);
+    this.applyPreset('last7', false);
+    this.loadAll();
   }
 
-  /** 日期留空查全部；库里存 UTC，按本地日期的起止时刻换算后查 */
-  private read(offset: number, limit: number) {
-    const params: Record<string, string> = { offset: String(offset), limit: String(limit) };
-    if (this.date) {
-      const from = new Date(`${this.date}T00:00:00`);
-      const to = new Date(from);
-      to.setDate(to.getDate() + 1);
-      params['from'] = from.toISOString();
-      params['to'] = to.toISOString();
+  ngOnDestroy(): void {
+    this.listReq?.unsubscribe();
+    this.statsReq?.unsubscribe();
+  }
+
+  get pages(): number {
+    return Math.max(1, Math.ceil(this.total / this.pageSize));
+  }
+
+  get hasClientFilters(): boolean {
+    return !!(this.targetType || this.reasonKeyword.trim());
+  }
+
+  get operatorSuggestions(): string[] {
+    return this.stats?.operators.map(o => o.operatorId).filter(Boolean) ?? [];
+  }
+
+  get activeFilterChips(): { id: string; label: string }[] {
+    const t = (k: string) => this.i18n.translate(this.key + k);
+    const chips: { id: string; label: string }[] = [];
+    if (this.keyword.trim()) chips.push({ id: 'keyword', label: `${t('keyword')}: ${this.keyword.trim()}` });
+    if (this.operator.trim()) chips.push({ id: 'operator', label: `${t('operator')}: ${this.operator.trim()}` });
+    if (this.opType) chips.push({ id: 'opType', label: `${t('action')}: ${userOpLabel(this.opType)}` });
+    if (this.state) chips.push({ id: 'state', label: `${t('state')}: ${t(this.state === 'Done' ? 'done' : 'rejected')}` });
+    if (this.targetType) chips.push({ id: 'targetType', label: `${t('targetTypeLabel')}: ${t(this.targetType)}` });
+    if (this.reasonKeyword.trim()) chips.push({ id: 'reasonKeyword', label: `${t('reason')}: ${this.reasonKeyword.trim()}` });
+    return chips;
+  }
+
+  loadAll(): void {
+    this.loadStats();
+    this.load(1);
+  }
+
+  applyPreset(preset: UserOpPreset, reload = true): void {
+    this.activePreset = preset;
+    if (preset === 'all') {
+      this.dateFrom = '';
+      this.dateTo = '';
+    } else if (preset === 'today') {
+      this.dateFrom = this.todayKey;
+      this.dateTo = this.todayKey;
+    } else if (preset === 'last7') {
+      this.dateFrom = addDaysKey(this.todayKey, -6);
+      this.dateTo = this.todayKey;
+    } else if (preset === 'month') {
+      const [y, m] = this.todayKey.split('-').map(Number);
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      this.dateFrom = `${y}-${pad(m)}-01`;
+      this.dateTo = `${y}-${pad(m)}-${pad(lastDay)}`;
+    } else {
+      const y = this.todayKey.slice(0, 4);
+      this.dateFrom = `${y}-01-01`;
+      this.dateTo = `${y}-12-31`;
     }
-    if (this.keyword.trim()) params['keyword'] = this.keyword.trim();
-    if (this.operator.trim()) params['operatorId'] = this.operator.trim();
-    if (this.opType) params['opType'] = this.opType;
-    if (this.state) params['state'] = this.state;
+    if (reload) this.loadAll();
+  }
+
+  onDateRangeChange(): void {
+    this.activePreset = '';
+    if (this.dateFrom && this.dateTo && this.dateFrom > this.dateTo) {
+      const tmp = this.dateFrom;
+      this.dateFrom = this.dateTo;
+      this.dateTo = tmp;
+    }
+    this.loadAll();
+  }
+
+  resetFilters(): void {
+    this.keyword = '';
+    this.operator = '';
+    this.opType = '';
+    this.state = '';
+    this.targetType = '';
+    this.reasonKeyword = '';
+    this.applyPreset('last7', true);
+  }
+
+  clearChip(id: string): void {
+    switch (id) {
+      case 'keyword': this.keyword = ''; break;
+      case 'operator': this.operator = ''; break;
+      case 'opType': this.opType = ''; break;
+      case 'state': this.state = ''; break;
+      case 'targetType': this.targetType = ''; break;
+      case 'reasonKeyword': this.reasonKeyword = ''; break;
+    }
+    this.load(1);
+  }
+
+  pickOperator(operatorId: string): void {
+    if (!operatorId) return;
+    this.operator = this.operator.trim() === operatorId ? '' : operatorId;
+    this.load(1);
+  }
+
+  pickOpType(opType: string): void {
+    this.opType = this.opType === opType ? '' : opType;
+    this.load(1);
+  }
+
+  onPageSizeChange(size: string): void {
+    const n = Number(size);
+    if (!this.pageSizes.includes(n)) return;
+    this.pageSize = n;
+    if (this.clientRows) {
+      this.page = 1;
+      this.sliceClientRows();
+      this.change.markForCheck();
+    } else {
+      this.load(1);
+    }
+  }
+
+  /** 将本地日期起止换算为 UTC ISO 时间窗传给后端 */
+  private dateRangeParams(): Record<string, string> {
+    const params: Record<string, string> = {};
+    if (this.dateFrom) {
+      params['from'] = new Date(`${this.dateFrom}T00:00:00`).toISOString();
+    }
+    if (this.dateTo) {
+      const next = new Date(`${this.dateTo}T00:00:00`);
+      next.setDate(next.getDate() + 1);
+      params['to'] = next.toISOString();
+    }
+    return params;
+  }
+
+  private read(offset: number, limit: number, ignoreFilters = false) {
+    const params: Record<string, string> = {
+      ...this.dateRangeParams(),
+      offset: String(offset),
+      limit: String(limit)
+    };
+    if (!ignoreFilters) {
+      if (this.keyword.trim()) params['keyword'] = this.keyword.trim();
+      if (this.operator.trim()) params['operatorId'] = this.operator.trim();
+      if (this.opType) params['opType'] = this.opType;
+      if (this.state) params['state'] = this.state;
+    }
     return this.http.get<UserOpPage>(webApis['default'] + '/api/kernel/user-ops/history', { params });
   }
 
+  loadStats(): void {
+    this.statsReq?.unsubscribe();
+    this.statsError = '';
+    this.statsLoading = true;
+    this.statsReq = this.read(0, this.exportLimit, true).pipe(
+      timeout(25000),
+      finalize(() => {
+        this.statsLoading = false;
+        this.change.markForCheck();
+      })
+    ).subscribe({
+      next: data => {
+        if (!Array.isArray(data?.items)) {
+          this.statsError = this.key + 'failed';
+          return;
+        }
+        this.stats = buildUserOpStats(
+          data.items,
+          data.total,
+          this.i18n.translate(this.key + 'unknownOperator'),
+          opType => userOpLabel(opType)
+        );
+      },
+      error: () => {
+        this.statsError = this.key + 'failed';
+      }
+    });
+  }
+
+  private applyClientFilters(items: UserOpRow[]): UserOpRow[] {
+    const tt = this.targetType;
+    const reasonQ = this.reasonKeyword.trim().toLowerCase();
+    return items.filter(x => {
+      if (tt && x.targetType !== tt) return false;
+      if (reasonQ && !(x.reason ?? '').toLowerCase().includes(reasonQ)) return false;
+      return true;
+    });
+  }
+
+  private sliceClientRows(): void {
+    if (!this.clientRows) return;
+    const start = (this.page - 1) * this.pageSize;
+    this.rows = this.clientRows.slice(start, start + this.pageSize);
+  }
+
   load(page = 1): void {
-    this.request?.unsubscribe();
+    if (this.hasClientFilters && this.clientRows && page !== 1) {
+      this.page = Math.min(this.pages, Math.max(1, page));
+      this.sliceClientRows();
+      this.change.markForCheck();
+      return;
+    }
+
+    this.listReq?.unsubscribe();
     this.page = page;
     this.error = '';
     this.loading = true;
-    this.request = this.read((page - 1) * this.pageSize, this.pageSize)
-      .pipe(timeout(12000), finalize(() => {
+    const useClient = this.hasClientFilters;
+    const req$ = useClient ? this.read(0, this.exportLimit) : this.read((page - 1) * this.pageSize, this.pageSize);
+
+    this.listReq = req$.pipe(
+      timeout(useClient ? 30000 : 12000),
+      finalize(() => {
         this.loading = false;
         this.change.markForCheck();
-      }))
-      .subscribe({
-        next: data => {
-          if (!Array.isArray(data?.items)) {
-            this.error = this.key + 'failed';
-            return;
-          }
+      })
+    ).subscribe({
+      next: data => {
+        if (!Array.isArray(data?.items)) {
+          this.error = this.key + 'failed';
+          return;
+        }
+        if (useClient) {
+          this.clientRows = this.applyClientFilters(data.items);
+          this.clientTruncated = data.total > data.items.length;
+          this.total = this.clientRows.length;
+          this.page = Math.min(this.pages, Math.max(1, page));
+          this.sliceClientRows();
+        } else {
+          this.clientRows = null;
+          this.clientTruncated = false;
           this.rows = data.items;
           this.total = data.total;
-        },
-        error: () => this.error = this.key + 'failed'
-      });
+        }
+      },
+      error: () => {
+        this.error = this.key + 'failed';
+      }
+    });
   }
 
-  cells(x: UserOpRow): unknown[] {
-    const t = (name: string, args?: object) => this.i18n.translate(this.key + name, args);
-    // 对象本身就是格时不再重复显示目标位置
-    const place = x.targetType === 'cell' ? '' : x.cell || (x.layer ? t('layer', { layer: x.layer }) : '');
+  localTime(utc: string): string {
+    return localAlarmTime(new Date(utc));
+  }
+
+  actionName(opType: string): string {
+    return userOpLabel(opType);
+  }
+
+  actionTone(opType: string): OpTone {
+    return opActionTone(opType);
+  }
+
+  targetTypeLabel(type: string): string {
+    return this.i18n.translate(this.key + type);
+  }
+
+  placeText(x: UserOpRow): string {
+    if (x.targetType === 'cell') return '';
+    return x.cell || (x.layer ? this.i18n.translate(this.key + 'layer', { layer: x.layer }) : '');
+  }
+
+  operatorInitial(id: string | null): string {
+    return (id?.trim() || '?').slice(0, 1).toUpperCase();
+  }
+
+  private exportCells(x: UserOpRow): unknown[] {
+    const t = (name: string) => this.i18n.translate(this.key + name);
     return [
-      localAlarmTime(new Date(x.requestedAtUtc)), userOpLabel(x.opType), x.targetId ? `${t(x.targetType)} ${x.targetId}` : '', place,
-      x.operatorId, t(x.authorizationState === 'Done' ? 'done' : 'rejected'), x.message, x.reason
+      this.localTime(x.requestedAtUtc),
+      this.actionName(x.opType),
+      x.targetId ? `${t(x.targetType)} ${x.targetId}` : '',
+      this.placeText(x),
+      x.operatorId,
+      t(x.authorizationState === 'Done' ? 'done' : 'rejected'),
+      x.message,
+      x.reason
     ];
   }
 
-  /** 导出当前条件下的全部记录，不只是本页 */
+  /** 导出当前筛选条件下的全部操作日志（上限 20,000 条） */
   async export(): Promise<void> {
     this.exporting = true;
     try {
       const data = await firstValueFrom(this.read(0, this.exportLimit).pipe(timeout(60000)));
-      const name = [this.i18n.translate(this.key + 'title'), this.date].filter(Boolean).join('_');
-      await this.exporter.save(name, this.columns.map(c => this.i18n.translate(this.key + c)),
-        data.items.map(x => this.cells(x)), data.total > data.items.length);
+      const filtered = this.hasClientFilters ? this.applyClientFilters(data.items) : data.items;
+      const scopeTag = this.dateFrom && this.dateTo ? `${this.dateFrom}_${this.dateTo}` : this.dateFrom || this.dateTo || '';
+      const name = [this.i18n.translate(this.key + 'title'), scopeTag].filter(Boolean).join('_');
+      await this.exporter.save(
+        name,
+        this.columns.map(c => this.i18n.translate(this.key + c)),
+        filtered.map(x => this.exportCells(x)),
+        data.total > data.items.length
+      );
     } catch {
       this.error = this.key + 'failed';
     } finally {

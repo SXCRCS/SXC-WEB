@@ -9,53 +9,400 @@
       <h1>{{key+'title'|translate}}</h1>
       <small>{{key+'subtitle'|translate}}</small>
     </div>
+    <div class="header-actions">
+      <button type="button" [disabled]="loading || shareLoading || rateLoading" (click)="loadAll(true)">{{key+'refresh'|translate}}</button>
+      <button type="button" class="primary" [disabled]="!total || exporting" (click)="export()">{{(exporting?'shared.export.busy':key+'export')|translate}}</button>
+    </div>
   </header>
-  <div class="analysis" [attr.aria-busy]="loading">
-    <section class="sheet">
-      <div class="filters">
-        <div class="calendar">
-          <input type="search" [value]="barcode" [placeholder]="key+'palletBarcode'|translate" [attr.aria-label]="key+'palletBarcode'|translate"
-            (change)="barcode=$any($event.target).value;load()">
-          <input type="search" inputmode="numeric" [value]="taskNo" [placeholder]="key+'taskNo'|translate" [attr.aria-label]="key+'taskNo'|translate"
-            (change)="taskNo=$any($event.target).value;load()">
-          <input type="search" inputmode="numeric" [value]="relativeTaskNo" [placeholder]="key+'relativeTaskNo'|translate" [attr.aria-label]="key+'relativeTaskNo'|translate"
-            (change)="relativeTaskNo=$any($event.target).value;load()">
-          <input type="search" inputmode="numeric" [value]="rmsNo" [placeholder]="key+'rmsNo'|translate" [attr.aria-label]="key+'rmsNo'|translate"
-            (change)="rmsNo=$any($event.target).value;load()">
-          <select [value]="kind" [attr.aria-label]="key+'taskKind'|translate" (change)="kind=$any($event.target).value;load()">
+
+  <div class="analysis">
+    <!-- 顶部双栏统计面板 -->
+    <div class="analytics-grid">
+      <!-- 左卡：每台车任务比例 -->
+      <section class="sheet stat-card" [attr.aria-busy]="shareLoading">
+        <div class="stat-head">
+          <div class="stat-title">
+            <h2>{{key+'shareTitle'|translate}}</h2>
+            @if (shareReport; as sr) {
+              <small>{{shareRangeInfo.label}} · {{key+'vehicleCountLabel'|translate:{count: sr.vehicleCount} }}</small>
+            }
+          </div>
+          <div class="stat-controls">
+            <div class="segment" role="group" [attr.aria-label]="key+'shareTitle'|translate">
+              @for (p of sharePeriods; track p) {
+                <button type="button" [attr.aria-pressed]="sharePeriod===p" (click)="loadShare(p)">{{key+'sharePeriod.'+p|translate}}</button>
+              }
+            </div>
+            <div class="segment" role="group">
+              <button type="button" [attr.aria-pressed]="shareView==='donut'" (click)="shareView='donut'">{{key+'viewDonut'|translate}}</button>
+              <button type="button" [attr.aria-pressed]="shareView==='bar'" (click)="shareView='bar'">{{key+'viewBar'|translate}}</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="stat-controls">
+          <div class="date-nav">
+            <button type="button" class="nav-arrow" [attr.aria-label]="key+'prev'|translate" (click)="loadShare(sharePeriod, shareRangeInfo.prevAnchor)">‹</button>
+            <input type="date" [value]="shareAnchor" [max]="todayKey" (change)="loadShare(sharePeriod, $any($event.target).value)">
+            <button type="button" class="nav-arrow" [attr.aria-label]="key+'next'|translate" [disabled]="!shareRangeInfo.hasNext" (click)="loadShare(sharePeriod, shareRangeInfo.nextAnchor)">›</button>
+            <button type="button" (click)="loadShare(sharePeriod, todayKey)">{{key+'today'|translate}}</button>
+          </div>
+        </div>
+
+        @if (shareLoading) {
+          <div class="stat-empty">{{key+'reading'|translate}}</div>
+        } @else if (shareError) {
+          <div class="stat-empty message error">{{shareError|translate}} <button type="button" (click)="loadShare(sharePeriod, shareAnchor, true)">{{common+'retry'|translate}}</button></div>
+        } @else if (shareReport; as sr) {
+          @if (sr.truncated) {
+            <div class="trunc-note">{{key+'statsTruncated'|translate:{loaded: sr.totalCount, total: sr.serverTotal} }}</div>
+          }
+          @if (!sr.totalCount) {
+            <div class="stat-empty">{{key+'emptyStats'|translate}}</div>
+          } @else {
+            @if (shareView === 'donut') {
+              <div class="share-body">
+                <div class="donut-wrap">
+                  <svg viewBox="0 0 100 100" role="img" [attr.aria-label]="key+'shareTitle'|translate">
+                    <circle class="donut-track" cx="50" cy="50" [attr.r]="donutRadius" fill="none" stroke-width="14"/>
+                    @for (s of sr.slices; track s.key) {
+                      <circle
+                        class="donut-seg"
+                        [class.dim]="hoveredSliceKey !== null && hoveredSliceKey !== s.key"
+                        [class.active]="hoveredSliceKey === s.key"
+                        cx="50" cy="50" [attr.r]="donutRadius" fill="none"
+                        [attr.stroke]="s.color"
+                        stroke-width="14"
+                        [attr.stroke-dasharray]="s.dashArray"
+                        [attr.stroke-dashoffset]="s.dashOffset"
+                        (pointerenter)="hoveredSliceKey=s.key"
+                        (pointerleave)="hoveredSliceKey=null"
+                        (click)="pickVehicleFromShare(s.rmsNo)"/>
+                    }
+                  </svg>
+                  <div class="donut-center">
+                    @if (hoveredSlice; as hs) {
+                      <b>{{hs.count}}</b>
+                      <span>{{hs.rmsNo > 0 ? (key+'vehicleTag'|translate:{no: hs.label}) : hs.label}}</span>
+                      <small>{{hs.percentText}}</small>
+                    } @else {
+                      <b>{{sr.totalCount}}</b>
+                      <span>{{key+'totalTasks'|translate}}</span>
+                    }
+                  </div>
+                </div>
+                <ul class="share-legend">
+                  @for (s of sr.slices; track s.key) {
+                    <li>
+                      <button type="button" class="legend-btn"
+                        [class.active]="hoveredSliceKey === s.key"
+                        [class.picked]="s.rmsNo > 0 && rmsNo === ''+s.rmsNo"
+                        [disabled]="s.rmsNo <= 0"
+                        (pointerenter)="hoveredSliceKey=s.key"
+                        (pointerleave)="hoveredSliceKey=null"
+                        (click)="pickVehicleFromShare(s.rmsNo)">
+                        <span class="swatch" [style.background]="s.color"></span>
+                        <span class="veh-name">{{s.rmsNo > 0 ? (key+'vehicleTag'|translate:{no: s.label}) : s.label}}</span>
+                        <span class="bar-track"><i [style.width.%]="s.percent" [style.background]="s.color"></i></span>
+                        <b>{{s.count}}</b>
+                        <span class="pct">{{s.percentText}}</span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              </div>
+            } @else {
+              <div class="share-bars-only">
+                <ul class="share-legend">
+                  @for (s of sr.slices; track s.key) {
+                    <li>
+                      <button type="button" class="legend-btn"
+                        [class.picked]="s.rmsNo > 0 && rmsNo === ''+s.rmsNo"
+                        [disabled]="s.rmsNo <= 0"
+                        (click)="pickVehicleFromShare(s.rmsNo)">
+                        <span class="swatch" [style.background]="s.color"></span>
+                        <span class="veh-name">{{s.rmsNo > 0 ? (key+'vehicleTag'|translate:{no: s.label}) : s.label}}</span>
+                        <span class="bar-track"><i [style.width.%]="s.percent" [style.background]="s.color"></i></span>
+                        <b>{{s.count}}</b>
+                        <span class="pct">{{s.percentText}}</span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+            <div class="share-foot">
+              <span>{{key+'clickVehicleHint'|translate}}</span>
+              <span>{{key+'totalTasks'|translate}}: <b>{{sr.totalCount}}</b></span>
+            </div>
+          }
+        }
+      </section>
+
+      <!-- 右卡：自动完成率 -->
+      <section class="sheet stat-card" [attr.aria-busy]="rateLoading">
+        <div class="stat-head">
+          <div class="stat-title">
+            <h2>{{key+'rateTitle'|translate}}</h2>
+            <small>{{key+'rateFormula'|translate}}</small>
+          </div>
+          <div class="stat-controls">
+            <div class="segment" role="group" [attr.aria-label]="key+'rateTitle'|translate">
+              @for (p of ratePeriods; track p) {
+                <button type="button" [attr.aria-pressed]="ratePeriod===p" (click)="loadRate(p)">{{key+'ratePeriod.'+p|translate}}</button>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="stat-controls">
+          <div class="date-nav">
+            <button type="button" class="nav-arrow" [attr.aria-label]="key+'prev'|translate" (click)="loadRate(ratePeriod, rateRangeInfo.prevAnchor)">‹</button>
+            <input type="date" [value]="rateAnchor" [max]="todayKey" (change)="loadRate(ratePeriod, $any($event.target).value)">
+            <button type="button" class="nav-arrow" [attr.aria-label]="key+'next'|translate" [disabled]="!rateRangeInfo.hasNext" (click)="loadRate(ratePeriod, rateRangeInfo.nextAnchor)">›</button>
+            <button type="button" (click)="loadRate(ratePeriod, todayKey)">{{key+'today'|translate}}</button>
+          </div>
+          <small>{{rateRangeInfo.label}}</small>
+        </div>
+
+        @if (rateLoading) {
+          <div class="stat-empty">{{key+'reading'|translate}}</div>
+        } @else if (rateError) {
+          <div class="stat-empty message error">{{rateError|translate}} <button type="button" (click)="loadRate(ratePeriod, rateAnchor, true)">{{common+'retry'|translate}}</button></div>
+        } @else if (rateReport; as rr) {
+          @if (rr.truncated) {
+            <div class="trunc-note">{{key+'statsTruncated'|translate:{loaded: rr.totalCount, total: rr.serverTotal} }}</div>
+          }
+          <div class="rate-kpi">
+            <div class="rate-hero">
+              <small>{{key+'autoRate'|translate}}</small>
+              <b>{{rr.autoRateText}}</b>
+            </div>
+            <div class="rate-breakdown">
+              <div class="stack-bar" role="img" [attr.aria-label]="key+'autoRate'|translate">
+                <span class="seg-auto" [style.width.%]="rr.autoShare"></span>
+                <span class="seg-manual" [style.width.%]="rr.manualShare"></span>
+                <span class="seg-cancel" [style.width.%]="rr.cancelledShare"></span>
+              </div>
+              <div class="rate-counts">
+                <div><small>{{key+'totalTasks'|translate}}</small><b>{{rr.totalCount}}</b></div>
+                <div class="cnt-auto"><small>{{key+'completed'|translate}}</small><b>{{rr.autoCompleted}}</b></div>
+                <div class="cnt-manual"><small>{{key+'manualCompleted'|translate}}</small><b>{{rr.manualCompleted}}</b></div>
+                <div class="cnt-cancel"><small>{{key+'cancelled'|translate}}</small><b>{{rr.cancelled}}</b></div>
+              </div>
+            </div>
+          </div>
+
+          @if (!rr.totalCount) {
+            <div class="stat-empty">{{key+'emptyStats'|translate}}</div>
+          } @else {
+            <div class="rate-chart-wrap">
+              <div class="rate-chart-head">
+                <span>{{key+'rateTrend'|translate}}</span>
+                @if (activeRateBucket; as ab) {
+                  <output>
+                    <strong>{{ab.label}}</strong>
+                    @if (ab.total > 0) {
+                      <span><b>{{ab.rate!.toFixed(1)}}%</b> ({{ab.autoCompleted}}/{{ab.total}})</span>
+                      @if (ab.manualCompleted > 0) { <span>{{key+'manualCompleted'|translate}} {{ab.manualCompleted}}</span> }
+                      @if (ab.cancelled > 0) { <span class="cancel-tag">{{key+'cancelled'|translate}} {{ab.cancelled}}</span> }
+                    } @else {
+                      <span>{{key+'noBucketData'|translate}}</span>
+                    }
+                  </output>
+                }
+              </div>
+              <div class="rate-plot" tabindex="0" role="slider" [attr.aria-label]="key+'rateTrend'|translate"
+                aria-valuemin="0" [attr.aria-valuemax]="rr.buckets.length - 1" [attr.aria-valuenow]="rateCursor"
+                (pointermove)="inspectRate($event)" (pointerdown)="inspectRate($event)" (keydown)="moveRateCursor($event)">
+                @for (tick of [100, 75, 50, 25, 0]; track tick; let i = $index) {
+                  <div class="rule" [style.top.%]="i * 25"><span>{{tick}}%</span></div>
+                }
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                  @for (seg of rr.segments; track $index) {
+                    <polyline [attr.points]="seg" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+                  }
+                </svg>
+                @for (b of rr.buckets; track b.key; let i = $index) {
+                  @if (b.y !== null) {
+                    <i class="dot-node" [class.active]="i === rateCursor" [style.left.%]="b.x" [style.top.%]="b.y"></i>
+                  } @else if (!b.future) {
+                    <i class="dot-empty" [style.left.%]="b.x"></i>
+                  }
+                  @if (i === 0 || i === rr.buckets.length - 1 || ratePeriod === 'year' || (ratePeriod === 'day' ? i % 4 === 0 : i % 5 === 0)) {
+                    <span class="axis" [class.later]="b.future" [style.left.%]="b.x">{{b.label}}</span>
+                  }
+                }
+                @if (activeRateBucket; as ab) {
+                  <span class="cursor" [style.left.%]="ab.x"></span>
+                }
+              </div>
+            </div>
+          }
+        }
+      </section>
+    </div>
+
+    <!-- 多条件筛选卡片 -->
+    <section class="sheet filter-sheet">
+      <div class="filter-top">
+        <div class="quick-presets" role="group" [attr.aria-label]="key+'dateRange'|translate">
+          @for (p of presets; track p) {
+            <button type="button" [attr.aria-pressed]="activePreset===p" (click)="applyPreset(p)">{{key+'preset.'+p|translate}}</button>
+          }
+        </div>
+        <div class="date-range">
+          <input type="date" [value]="dateFrom" [attr.aria-label]="key+'dateFrom'|translate" (change)="dateFrom=$any($event.target).value;onDateRangeChange()">
+          <span class="sep">~</span>
+          <input type="date" [value]="dateTo" [attr.aria-label]="key+'dateTo'|translate" (change)="dateTo=$any($event.target).value;onDateRangeChange()">
+        </div>
+        <div class="filter-actions">
+          <button type="button" class="primary" [disabled]="loading" (click)="load(1)">{{key+'search'|translate}}</button>
+          <button type="button" class="ghost" (click)="resetFilters()">{{key+'reset'|translate}}</button>
+          <button type="button" [class.active-toggle]="showMoreFilters" [attr.aria-expanded]="showMoreFilters" (click)="showMoreFilters=!showMoreFilters">
+            {{key+(showMoreFilters?'lessFilters':'moreFilters')|translate}}
+          </button>
+        </div>
+      </div>
+
+      <div class="filter-grid">
+        <div class="field">
+          <label for="rth-barcode">{{key+'palletBarcode'|translate}}</label>
+          <input id="rth-barcode" type="search" [value]="barcode" [placeholder]="key+'palletBarcode'|translate"
+            (input)="barcode=$any($event.target).value" (keyup.enter)="load(1)">
+        </div>
+        <div class="field">
+          <label for="rth-taskNo">{{key+'taskNo'|translate}}</label>
+          <input id="rth-taskNo" type="search" inputmode="numeric" [value]="taskNo" [placeholder]="key+'taskNo'|translate"
+            (input)="taskNo=$any($event.target).value" (keyup.enter)="load(1)">
+        </div>
+        <div class="field">
+          <label for="rth-relNo">{{key+'relativeTaskNo'|translate}}</label>
+          <input id="rth-relNo" type="search" inputmode="numeric" [value]="relativeTaskNo" [placeholder]="key+'relativeTaskNo'|translate"
+            (input)="relativeTaskNo=$any($event.target).value" (keyup.enter)="load(1)">
+        </div>
+        <div class="field">
+          <label for="rth-rmsNo">{{key+'rmsNo'|translate}}</label>
+          <input id="rth-rmsNo" type="search" inputmode="numeric" [value]="rmsNo" [placeholder]="key+'rmsNo'|translate"
+            (input)="rmsNo=$any($event.target).value" (keyup.enter)="load(1)">
+        </div>
+        <div class="field">
+          <label for="rth-kind">{{key+'taskKind'|translate}}</label>
+          <select id="rth-kind" [value]="kind" (change)="kind=$any($event.target).value;load(1)">
             <option value="">{{key+'allKinds'|translate}}</option>
             @for (k of kinds; track k.value) { <option [value]="k.value">{{k.label}}</option> }
           </select>
-          <input type="date" [value]="date" [attr.aria-label]="key+'date'|translate" (change)="date=$any($event.target).value;load()">
-          <button type="button" (click)="today()">{{key+'today'|translate}}</button>
-          <button type="button" (click)="date='';load()">{{key+'all'|translate}}</button>
-          <button type="button" [disabled]="loading" (click)="load(page)">{{key+'refresh'|translate}}</button>
         </div>
+        <div class="field">
+          <label for="rth-status">{{key+'status'|translate}}</label>
+          <select id="rth-status" [value]="statusFilter" (change)="statusFilter=$any($event.target).value;load(1)">
+            <option value="">{{key+'allStatuses'|translate}}</option>
+            <option value="999">{{key+'completed'|translate}}</option>
+            <option value="901">{{key+'manualCompleted'|translate}}</option>
+            <option value="900">{{key+'cancelled'|translate}}</option>
+          </select>
+        </div>
+
+        @if (showMoreFilters) {
+          <div class="field">
+            <label for="rth-startCell">{{key+'startCell'|translate}}</label>
+            <input id="rth-startCell" type="search" [value]="startCell" [placeholder]="key+'cellPlaceholder'|translate"
+              (input)="startCell=$any($event.target).value" (keyup.enter)="load(1)">
+          </div>
+          <div class="field">
+            <label for="rth-endCell">{{key+'endCell'|translate}}</label>
+            <input id="rth-endCell" type="search" [value]="endCell" [placeholder]="key+'cellPlaceholder'|translate"
+              (input)="endCell=$any($event.target).value" (keyup.enter)="load(1)">
+          </div>
+          <div class="field">
+            <label for="rth-jobId">{{key+'jobId'|translate}}</label>
+            <input id="rth-jobId" type="search" [value]="jobId" [placeholder]="key+'jobPlaceholder'|translate"
+              (input)="jobId=$any($event.target).value" (keyup.enter)="load(1)">
+          </div>
+        }
       </div>
+
+      @if (activeFilterChips.length) {
+        <div class="active-chips">
+          <span>{{key+'activeFilters'|translate}}</span>
+          @for (chip of activeFilterChips; track chip.id) {
+            <span class="chip">{{chip.label}} <button type="button" [attr.aria-label]="key+'removeChip'|translate" (click)="clearChip(chip.id)">×</button></span>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- 工单记录明细表 -->
+    <section class="sheet" [attr.aria-busy]="loading">
       @if (error) {
         <div role="alert" class="message error">{{error|translate}} <button type="button" (click)="load(page)">{{common+'retry'|translate}}</button></div>
       } @else {
-        <div class="scope">
-          <strong>{{date || (key+'all'|translate)}}</strong>
-          <span>{{loading ? (key+'reading'|translate) : (key+'count'|translate:{count: total})}}</span>
-          <button type="button" class="export" [disabled]="!total || exporting" (click)="export()">{{key+'export'|translate}}</button>
+        <div class="table-toolbar">
+          <strong>{{dateFrom || dateTo ? ((dateFrom || '…') + ' ~ ' + (dateTo || '…')) : (key+'all'|translate)}}</strong>
+          <span class="meta-text">{{loading ? (key+'reading'|translate) : (key+'count'|translate:{count: total})}}</span>
+          @if (cancelledInPage > 0) {
+            <span class="badge-cancelled">{{key+'pageCancelled'|translate:{count: cancelledInPage} }}</span>
+          }
+          @if (clientTruncated) {
+            <span class="trunc-note">{{key+'clientTruncated'|translate:{limit: 20000} }}</span>
+          }
+          <button type="button" class="export" [disabled]="!total || exporting" (click)="export()">{{(exporting?'shared.export.busy':key+'export')|translate}}</button>
         </div>
+
         <div class="scroll">
-          <table>
-            <thead><tr>@for(c of columns; track c){ <th>{{key+c|translate}}</th> }</tr></thead>
+          <table class="task-table">
+            <thead>
+              <tr>
+                @for (c of columns; track c) {
+                  <th>{{key+c|translate}}</th>
+                }
+              </tr>
+            </thead>
             <tbody>
-              @for(x of rows; track $index){
-                <tr>@for(cell of cells(x); track $index){ <td>{{cell || '—'}}</td> }</tr>
-              } @empty { @if(!loading){ <tr><td class="none" [attr.colspan]="columns.length">{{key+'empty'|translate}}</td></tr> } }
+              @for (x of rows; track x.taskNo + '-' + $index) {
+                @let dur = durationSeconds(x);
+                <tr [class.row-cancelled]="x.status === 900" [class.row-manual]="x.status === 901">
+                  <td><span [class]="'app-status small tone-' + statusTone(x.status)">{{statusLabel(x.status)}}</span></td>
+                  <td class="mono num-bold">{{x.taskNo}}</td>
+                  <td class="mono">{{x.relativeTaskNo > 0 ? x.relativeTaskNo : '—'}}</td>
+                  <td><span class="kind-pill">{{kindLabel(x.taskKind)}}</span></td>
+                  <td class="mono">{{x.taskLevel}}</td>
+                  <td>@if (x.rmsNo > 0) { <span class="veh-pill">{{x.rmsNo}}</span> } @else { — }</td>
+                  <td class="mono">{{x.palletBarcode || '—'}}</td>
+                  <td class="mono">{{x.startCell || '—'}}</td>
+                  <td class="mono">{{x.endCell || '—'}}</td>
+                  <td class="mono">{{timeText(x.createTime) || '—'}}</td>
+                  <td class="mono">{{timeText(x.startTime) || '—'}}</td>
+                  <td class="mono">{{timeText(x.endTime) || '—'}}</td>
+                  <td>
+                    <span class="duration-chip" [class.empty]="dur === null" [class.slow]="dur !== null && dur >= 300">{{durationText(x)}}</span>
+                  </td>
+                  <td class="remark-cell" [attr.title]="remarkText(x.remark) || null">{{remarkText(x.remark) || '—'}}</td>
+                  <td class="mono">{{x.jobId || '—'}}</td>
+                </tr>
+              } @empty {
+                @if (!loading) {
+                  <tr><td class="none" [attr.colspan]="columns.length">{{key+'empty'|translate}}</td></tr>
+                }
+              }
             </tbody>
           </table>
         </div>
-        @if (pages > 1) {
-          <div class="filters">
-            <div class="calendar">
+
+        @if (total > 0) {
+          <div class="pager-bar">
+            <span>{{key+'pageSummary'|translate:{total: total, page: page, pages: pages} }}</span>
+            <div class="pager-controls">
+              <select [value]="pageSize" [attr.aria-label]="key+'pageSize'|translate" (change)="onPageSizeChange($any($event.target).value)">
+                @for (sz of pageSizes; track sz) {
+                  <option [value]="sz">{{key+'perPage'|translate:{size: sz} }}</option>
+                }
+              </select>
+              <button type="button" [disabled]="loading || page===1" (click)="load(1)">«</button>
               <button type="button" [attr.aria-label]="key+'prev'|translate" [disabled]="loading || page===1" (click)="load(page-1)">‹</button>
               <span>{{page}} / {{pages}}</span>
               <button type="button" [attr.aria-label]="key+'next'|translate" [disabled]="loading || page===pages" (click)="load(page+1)">›</button>
+              <button type="button" [disabled]="loading || page===pages" (click)="load(pages)">»</button>
             </div>
           </div>
         }

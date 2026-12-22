@@ -2,61 +2,277 @@
   <header>
     <span class="bell">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/>
+        <path d="M12 8v4l3 3M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>
       </svg>
     </span>
     <div class="title">
       <h1>{{key+'title'|translate}}</h1>
       <small>{{key+'subtitle'|translate}}</small>
     </div>
+    <div class="header-actions">
+      <button type="button" [disabled]="loading || statsLoading" (click)="loadAll()">{{key+'refresh'|translate}}</button>
+      <button type="button" class="primary" [disabled]="!total || exporting" (click)="export()">{{(exporting?'shared.export.busy':key+'export')|translate}}</button>
+    </div>
   </header>
-  <div class="analysis" [attr.aria-busy]="loading">
-    <section class="sheet">
-      <div class="filters">
-        <div class="calendar">
-          <input type="search" [value]="keyword" [placeholder]="key+'keyword'|translate" [attr.aria-label]="key+'keyword'|translate"
-            (change)="keyword=$any($event.target).value;load()">
-          <input type="search" [value]="operator" [placeholder]="key+'operator'|translate" [attr.aria-label]="key+'operator'|translate"
-            (change)="operator=$any($event.target).value;load()">
-          <select [value]="opType" [attr.aria-label]="key+'action'|translate" (change)="opType=$any($event.target).value;load()">
+
+  <div class="analysis">
+    <!-- 顶部 4 格 KPI 概览 -->
+    <div class="kpi-strip">
+      <div class="kpi-card">
+        <small>{{key+'kpiTotal'|translate}}</small>
+        <div class="kpi-val"><b>{{stats?.totalCount ?? total}}</b></div>
+      </div>
+      <div class="kpi-card done">
+        <small>{{key+'kpiDone'|translate}}</small>
+        <div class="kpi-val">
+          <b>{{stats?.doneCount ?? 0}}</b>
+          @if (stats) { <span class="kpi-sub">{{stats.successRateText}}</span> }
+        </div>
+      </div>
+      <div class="kpi-card rejected">
+        <small>{{key+'kpiRejected'|translate}}</small>
+        <div class="kpi-val"><b>{{stats?.rejectedCount ?? 0}}</b></div>
+      </div>
+      <div class="kpi-card actors">
+        <small>{{key+'kpiActors'|translate}}</small>
+        <div class="kpi-val"><b>{{stats?.operatorCount ?? 0}}</b></div>
+      </div>
+    </div>
+
+    <!-- 操作人操作次数排名 + 高频操作类型分布 -->
+    <div class="rank-grid">
+      <section class="sheet rank-card" [attr.aria-busy]="statsLoading">
+        <div class="card-head">
+          <h2>{{key+'operatorRankTitle'|translate}}</h2>
+          <small>{{key+'clickOperatorHint'|translate}}</small>
+        </div>
+        @if (statsLoading) {
+          <div class="rank-empty">{{key+'reading'|translate}}</div>
+        } @else if (statsError) {
+          <div class="rank-empty message error">{{statsError|translate}} <button type="button" (click)="loadStats()">{{common+'retry'|translate}}</button></div>
+        } @else if (stats; as st) {
+          @if (st.truncated) {
+            <div class="trunc-note">{{key+'statsTruncated'|translate:{loaded: st.totalCount, total: st.serverTotal} }}</div>
+          }
+          @if (!st.operators.length) {
+            <div class="rank-empty">{{key+'rankEmpty'|translate}}</div>
+          } @else {
+            <ol class="op-rank-list">
+              @for (op of st.operators; track op.operatorId || 'unknown') {
+                <li>
+                  <button type="button" class="op-rank-btn"
+                    [class.picked]="!!op.operatorId && operator.trim() === op.operatorId"
+                    [disabled]="!op.operatorId"
+                    (click)="pickOperator(op.operatorId)">
+                    <span class="rank-badge"
+                      [class.top1]="op.rank === 1"
+                      [class.top2]="op.rank === 2"
+                      [class.top3]="op.rank === 3">{{op.rank}}</span>
+                    <span class="op-person">
+                      <span class="avatar">{{op.initial}}</span>
+                      <strong [attr.title]="op.displayName">{{op.displayName}}</strong>
+                    </span>
+                    <span class="stack-progress">
+                      <span class="track">
+                        <span class="fill-wrap" [style.width.%]="op.barWidthPercent">
+                          <span class="ok" [style.width.%]="op.doneRatio"></span>
+                          <span class="rej" [style.width.%]="100 - op.doneRatio"></span>
+                        </span>
+                      </span>
+                      <span class="sub-meta">
+                        <span class="ok-txt">{{key+'done'|translate}} {{op.done}}</span>
+                        @if (op.rejected > 0) {
+                          <span class="rej-txt">{{key+'rejected'|translate}} {{op.rejected}}</span>
+                        }
+                        <span>{{key+'topOpPrefix'|translate}}: {{op.topOpLabel}}</span>
+                      </span>
+                    </span>
+                    <span class="op-count">{{op.total}}</span>
+                    <span class="op-share">{{op.shareText}}</span>
+                  </button>
+                </li>
+              }
+            </ol>
+          }
+        }
+      </section>
+
+      <section class="sheet rank-card" [attr.aria-busy]="statsLoading">
+        <div class="card-head">
+          <h2>{{key+'actionRankTitle'|translate}}</h2>
+          <small>{{key+'clickActionHint'|translate}}</small>
+        </div>
+        @if (statsLoading) {
+          <div class="rank-empty">{{key+'reading'|translate}}</div>
+        } @else if (stats && stats.topActions.length) {
+          <ol class="action-list">
+            @for (a of stats.topActions; track a.opType) {
+              <li>
+                <button type="button" class="action-btn"
+                  [class.picked]="opType === a.opType"
+                  (click)="pickOpType(a.opType)">
+                  <span class="act-name" [attr.title]="a.label">{{a.label}}</span>
+                  <span class="track"><i [class]="'tone-' + a.tone" [style.width.%]="a.barWidthPercent"></i></span>
+                  <b>{{a.count}}</b>
+                  <span class="pct">{{a.shareText}}</span>
+                </button>
+              </li>
+            }
+          </ol>
+        } @else {
+          <div class="rank-empty">{{key+'rankEmpty'|translate}}</div>
+        }
+      </section>
+    </div>
+
+    <!-- 多条件筛选卡片 -->
+    <section class="sheet filter-sheet">
+      <div class="filter-top">
+        <div class="quick-presets" role="group" [attr.aria-label]="key+'dateRange'|translate">
+          @for (p of presets; track p) {
+            <button type="button" [attr.aria-pressed]="activePreset===p" (click)="applyPreset(p)">{{key+'preset.'+p|translate}}</button>
+          }
+        </div>
+        <div class="date-range">
+          <input type="date" [value]="dateFrom" [attr.aria-label]="key+'dateFrom'|translate" (change)="dateFrom=$any($event.target).value;onDateRangeChange()">
+          <span class="sep">~</span>
+          <input type="date" [value]="dateTo" [attr.aria-label]="key+'dateTo'|translate" (change)="dateTo=$any($event.target).value;onDateRangeChange()">
+        </div>
+        <div class="filter-actions">
+          <button type="button" class="primary" [disabled]="loading" (click)="load(1)">{{key+'search'|translate}}</button>
+          <button type="button" class="ghost" (click)="resetFilters()">{{key+'reset'|translate}}</button>
+        </div>
+      </div>
+
+      <div class="filter-grid">
+        <div class="field">
+          <label for="uop-kw">{{key+'keyword'|translate}}</label>
+          <input id="uop-kw" type="search" [value]="keyword" [placeholder]="key+'keyword'|translate"
+            (input)="keyword=$any($event.target).value" (keyup.enter)="load(1)">
+        </div>
+        <div class="field">
+          <label for="uop-actor">{{key+'operator'|translate}}</label>
+          <input id="uop-actor" type="search" list="uop-actor-list" [value]="operator" [placeholder]="key+'operator'|translate"
+            (input)="operator=$any($event.target).value" (keyup.enter)="load(1)">
+          <datalist id="uop-actor-list">
+            @for (name of operatorSuggestions; track name) {
+              <option [value]="name"></option>
+            }
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="uop-type">{{key+'action'|translate}}</label>
+          <select id="uop-type" [value]="opType" (change)="opType=$any($event.target).value;load(1)">
             <option value="">{{key+'allTypes'|translate}}</option>
             @for (t of types; track t.value) { <option [value]="t.value">{{t.label}}</option> }
           </select>
-          <select [value]="state" [attr.aria-label]="key+'state'|translate" (change)="state=$any($event.target).value;load()">
+        </div>
+        <div class="field">
+          <label for="uop-state">{{key+'state'|translate}}</label>
+          <select id="uop-state" [value]="state" (change)="state=$any($event.target).value;load(1)">
             <option value="">{{key+'allStates'|translate}}</option>
             <option value="Done">{{key+'done'|translate}}</option>
             <option value="Rejected">{{key+'rejected'|translate}}</option>
           </select>
-          <input type="date" [value]="date" [attr.aria-label]="key+'date'|translate" (change)="date=$any($event.target).value;load()">
-          <button type="button" (click)="today()">{{key+'today'|translate}}</button>
-          <button type="button" (click)="date='';load()">{{key+'all'|translate}}</button>
-          <button type="button" [disabled]="loading" (click)="load(page)">{{key+'refresh'|translate}}</button>
+        </div>
+        <div class="field">
+          <label for="uop-target-type">{{key+'targetTypeLabel'|translate}}</label>
+          <select id="uop-target-type" [value]="targetType" (change)="targetType=$any($event.target).value;load(1)">
+            <option value="">{{key+'allTargetTypes'|translate}}</option>
+            @for (tt of targetTypes; track tt) {
+              <option [value]="tt">{{key+tt|translate}}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="uop-reason">{{key+'reason'|translate}}</label>
+          <input id="uop-reason" type="search" [value]="reasonKeyword" [placeholder]="key+'reasonPlaceholder'|translate"
+            (input)="reasonKeyword=$any($event.target).value" (keyup.enter)="load(1)">
         </div>
       </div>
+
+      @if (activeFilterChips.length) {
+        <div class="active-chips">
+          <span>{{key+'activeFilters'|translate}}</span>
+          @for (chip of activeFilterChips; track chip.id) {
+            <span class="chip">{{chip.label}} <button type="button" (click)="clearChip(chip.id)">×</button></span>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- 操作日志明细表 -->
+    <section class="sheet" [attr.aria-busy]="loading">
       @if (error) {
         <div role="alert" class="message error">{{error|translate}} <button type="button" (click)="load(page)">{{common+'retry'|translate}}</button></div>
       } @else {
-        <div class="scope">
-          <strong>{{date || (key+'all'|translate)}}</strong>
-          <span>{{loading ? (key+'reading'|translate) : (key+'count'|translate:{count: total})}}</span>
-          <button type="button" class="export" [disabled]="!total || exporting" (click)="export()">{{key+'export'|translate}}</button>
+        <div class="table-toolbar">
+          <strong>{{dateFrom || dateTo ? ((dateFrom || '…') + ' ~ ' + (dateTo || '…')) : (key+'all'|translate)}}</strong>
+          <span class="meta-text">{{loading ? (key+'reading'|translate) : (key+'count'|translate:{count: total})}}</span>
+          @if (clientTruncated) {
+            <span class="trunc-note">{{key+'clientTruncated'|translate:{limit: 20000} }}</span>
+          }
+          <button type="button" class="export" [disabled]="!total || exporting" (click)="export()">{{(exporting?'shared.export.busy':key+'export')|translate}}</button>
         </div>
+
         <div class="scroll">
-          <table>
-            <thead><tr>@for(c of columns; track c){ <th>{{key+c|translate}}</th> }</tr></thead>
+          <table class="op-table">
+            <thead>
+              <tr>@for (c of columns; track c) { <th>{{key+c|translate}}</th> }</tr>
+            </thead>
             <tbody>
-              @for(x of rows; track $index){
-                <tr>@for(cell of cells(x); track $index){ <td [class.wrap]="$index >= wrapFrom">{{cell || '—'}}</td> }</tr>
-              } @empty { @if(!loading){ <tr><td class="none" [attr.colspan]="columns.length">{{key+'empty'|translate}}</td></tr> } }
+              @for (x of rows; track $index) {
+                <tr [class.row-rejected]="x.authorizationState !== 'Done'">
+                  <td class="mono">{{localTime(x.requestedAtUtc)}}</td>
+                  <td><span [class]="'op-tag tone-' + actionTone(x.opType)">{{actionName(x.opType)}}</span></td>
+                  <td>
+                    @if (x.targetId) {
+                      <span class="target-cell">
+                        <span class="t-badge">{{targetTypeLabel(x.targetType)}}</span>
+                        <b class="mono">{{x.targetId}}</b>
+                      </span>
+                    } @else { — }
+                  </td>
+                  <td class="mono">{{placeText(x) || '—'}}</td>
+                  <td>
+                    @if (x.operatorId) {
+                      <button type="button" class="actor-link" (click)="pickOperator(x.operatorId)">
+                        <span class="mini-av">{{operatorInitial(x.operatorId)}}</span>
+                        <span>{{x.operatorId}}</span>
+                      </button>
+                    } @else { — }
+                  </td>
+                  <td>
+                    <span [class]="'app-status small ' + (x.authorizationState === 'Done' ? 'tone-green' : 'tone-red')">
+                      {{key + (x.authorizationState === 'Done' ? 'done' : 'rejected') | translate}}
+                    </span>
+                  </td>
+                  <td class="wrap">{{x.message || '—'}}</td>
+                  <td class="wrap">{{x.reason || '—'}}</td>
+                </tr>
+              } @empty {
+                @if (!loading) {
+                  <tr><td class="none" [attr.colspan]="columns.length">{{key+'empty'|translate}}</td></tr>
+                }
+              }
             </tbody>
           </table>
         </div>
-        @if (pages > 1) {
-          <div class="filters">
-            <div class="calendar">
+
+        @if (total > 0) {
+          <div class="pager-bar">
+            <span>{{key+'pageSummary'|translate:{total: total, page: page, pages: pages} }}</span>
+            <div class="pager-controls">
+              <select [value]="pageSize" [attr.aria-label]="key+'pageSize'|translate" (change)="onPageSizeChange($any($event.target).value)">
+                @for (sz of pageSizes; track sz) {
+                  <option [value]="sz">{{key+'perPage'|translate:{size: sz} }}</option>
+                }
+              </select>
+              <button type="button" [disabled]="loading || page===1" (click)="load(1)">«</button>
               <button type="button" [attr.aria-label]="key+'prev'|translate" [disabled]="loading || page===1" (click)="load(page-1)">‹</button>
               <span>{{page}} / {{pages}}</span>
               <button type="button" [attr.aria-label]="key+'next'|translate" [disabled]="loading || page===pages" (click)="load(page+1)">›</button>
+              <button type="button" [disabled]="loading || page===pages" (click)="load(pages)">»</button>
             </div>
           </div>
         }

@@ -93,12 +93,14 @@ export class KernelTaskApi {
    */
   async fetchDeviceTasks(params: {
     jobId?: string | null;
+    routeId?: string | null;
     rmsId?: number | null;
     history?: boolean;
     limit?: number;
   }): Promise<{ supported: boolean; items: KernelDeviceTaskItem[] }> {
     const query: Record<string, string> = { limit: String(params.limit ?? 50) };
     if (params.jobId) query['jobId'] = params.jobId;
+    if (params.routeId) query['routeId'] = params.routeId;
     if (params.rmsId != null) query['rmsId'] = String(params.rmsId);
     if (params.history != null) query['history'] = String(params.history);
     try {

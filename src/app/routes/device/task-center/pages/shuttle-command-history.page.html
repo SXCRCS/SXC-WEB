@@ -1,23 +1,148 @@
-<div class="cmd-shell">
-  <header class="cmd-topbar">
-    <h2>{{ key + 'title' | translate }}</h2>
-    <span class="sub-tag">{{ key + 'subtitle' | translate }}</span>
+<section class="cmd-his-page" [attr.aria-label]="key + 'title' | translate">
+  <header class="page-head">
+    <span class="head-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 6h16M4 12h10M4 18h7M17 15l2 2 4-4"/>
+      </svg>
+    </span>
+    <div class="head-title">
+      <h1>{{ key + 'title' | translate }}</h1>
+      <small>{{ key + 'subtitle' | translate }}</small>
+    </div>
+    <div class="head-actions">
+      <button type="button" [disabled]="store.loading()" (click)="store.refresh(); store.loadChart()">{{ key + 'refresh' | translate }}</button>
+      <button type="button" class="primary" [disabled]="!store.filteredItems().length || store.exporting()" (click)="store.exportFiltered()">
+        {{ (store.exporting() ? 'shared.export.busy' : key + 'export') | translate }}
+      </button>
+    </div>
   </header>
 
-  <section class="cmd-filters">
-    <input type="search" inputmode="numeric" [value]="store.vehicle()" [placeholder]="key + 'vehicle' | translate"
-      [attr.aria-label]="key + 'vehicle' | translate" (change)="store.setFilters({ vehicle: $any($event.target).value })">
-    <input type="search" class="wide" [value]="store.jobId()" [placeholder]="key + 'jobId' | translate"
-      [attr.aria-label]="key + 'jobId' | translate" (change)="store.setFilters({ jobId: $any($event.target).value })">
-    <button type="button" class="refresh" [disabled]="store.loading()" (click)="store.refresh()">{{ key + 'refresh' | translate }}</button>
-    <span class="hint">{{ key + 'limitHint' | translate: { limit: store.limit } }}</span>
+  <!-- 每台车总作业时长折线图（按日 / 按月 / 按年） -->
+  <app-vehicle-duration-chart
+    [model]="store.chartModel()"
+    [period]="store.chartPeriod()"
+    [anchor]="store.chartAnchor()"
+    [today]="store.today"
+    [loading]="store.chartLoading()"
+    [error]="store.chartError()"
+    [selectedVehicle]="store.vehicle()"
+    (periodChange)="store.setChartPeriod($event)"
+    (anchorChange)="store.setChartAnchor($event)"
+    (refresh)="store.loadChart()"
+    (pickVehicle)="store.pickVehicleFromChart($event)" />
+
+  <!-- 美化多条件筛选卡片 -->
+  <section class="sheet filter-card">
+    <div class="filter-grid">
+      <div class="field">
+        <label for="ch-veh">{{ key + 'vehicle' | translate }}</label>
+        <input id="ch-veh" type="search" inputmode="numeric" [value]="store.vehicle()"
+          [placeholder]="key + 'vehiclePlaceholder' | translate"
+          (input)="store.setFilter('vehicle', $any($event.target).value)"
+          (keyup.enter)="store.refresh()">
+      </div>
+      <div class="field">
+        <label for="ch-job">{{ key + 'jobId' | translate }}</label>
+        <input id="ch-job" type="search" [value]="store.jobId()"
+          [placeholder]="key + 'jobPlaceholder' | translate"
+          (input)="store.setFilter('jobId', $any($event.target).value)"
+          (keyup.enter)="store.refresh()">
+      </div>
+      <div class="field">
+        <label for="ch-route">{{ key + 'routeId' | translate }}</label>
+        <input id="ch-route" type="search" [value]="store.routeId()"
+          [placeholder]="key + 'routePlaceholder' | translate"
+          (input)="store.setFilter('routeId', $any($event.target).value)"
+          (keyup.enter)="store.refresh()">
+      </div>
+      <div class="field">
+        <label for="ch-barcode">{{ key + 'barcode' | translate }}</label>
+        <input id="ch-barcode" type="search" [value]="store.barcode()"
+          [placeholder]="key + 'barcode' | translate"
+          (input)="store.setFilter('barcode', $any($event.target).value)">
+      </div>
+      <div class="field">
+        <label for="ch-kind">{{ key + 'kind' | translate }}</label>
+        <select id="ch-kind" [value]="store.kind()" (change)="store.setFilter('kind', $any($event.target).value)">
+          <option value="">{{ key + 'allKinds' | translate }}</option>
+          @for (k of kindOptions; track k) {
+            <option [value]="k">{{ dtKey + 'kinds.' + k | translate }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="ch-state">{{ key + 'state' | translate }}</label>
+        <select id="ch-state" [value]="store.state()" (change)="store.setFilter('state', $any($event.target).value)">
+          <option value="">{{ key + 'allStates' | translate }}</option>
+          @for (s of stateOptions; track s) {
+            <option [value]="s">{{ dtKey + 'states.' + s | translate }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="ch-axis">{{ key + 'axis' | translate }}</label>
+        <select id="ch-axis" [value]="store.axis()" (change)="store.setFilter('axis', $any($event.target).value)">
+          <option value="">{{ key + 'allAxes' | translate }}</option>
+          <option value="0">{{ dtKey + 'axes.0' | translate }}</option>
+          <option value="1">{{ dtKey + 'axes.1' | translate }}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="ch-cell">{{ key + 'cellOrPlc' | translate }}</label>
+        <input id="ch-cell" type="search" [value]="store.cellOrPlc()"
+          [placeholder]="key + 'cellOrPlcPlaceholder' | translate"
+          (input)="store.setFilter('cellOrPlc', $any($event.target).value)">
+      </div>
+      <div class="field">
+        <label for="ch-from">{{ key + 'dateFrom' | translate }}</label>
+        <input id="ch-from" type="date" [value]="store.dateFrom()"
+          (change)="store.setFilter('dateFrom', $any($event.target).value)">
+      </div>
+      <div class="field">
+        <label for="ch-to">{{ key + 'dateTo' | translate }}</label>
+        <input id="ch-to" type="date" [value]="store.dateTo()"
+          (change)="store.setFilter('dateTo', $any($event.target).value)">
+      </div>
+    </div>
+
+    <div class="filter-footer">
+      <div class="active-chips">
+        @if (store.activeChips().length) {
+          <span>{{ key + 'activeFilters' | translate }}</span>
+          @for (chip of store.activeChips(); track chip.key) {
+            <span class="chip">{{ chip.label }} <button type="button" (click)="store.clearChip(chip.key)">×</button></span>
+          }
+        } @else {
+          <span class="hint-text">{{ key + 'filterTip' | translate: { limit: store.limit } }}</span>
+        }
+      </div>
+      <div class="btn-group">
+        <button type="button" class="primary" [disabled]="store.loading()" (click)="store.refresh()">{{ key + 'search' | translate }}</button>
+        <button type="button" class="ghost" (click)="store.resetFilters()">{{ key + 'reset' | translate }}</button>
+      </div>
+    </div>
   </section>
 
   @if (store.error()) {
     <div role="alert" class="error-line">{{ key + 'failed' | translate }}{{ store.error() }}</div>
   }
 
-  <div class="cmd-table">
-    <app-device-task-table [tasks]="store.items()" [loading]="store.loading()" [supported]="store.supported()" />
-  </div>
-</div>
+  <!-- 指令明细表卡片 -->
+  <section class="sheet table-card">
+    <div class="table-meta">
+      @let sum = store.summary();
+      <strong>{{ key + 'summaryText' | translate: { shown: sum.shown, loaded: sum.loaded } }}</strong>
+      <span class="stat-pill">{{ key + 'routeCount' | translate: { count: sum.routeCount } }}</span>
+      <span class="stat-pill">{{ key + 'vehicleCount' | translate: { count: sum.vehicleCount } }}</span>
+      <span class="stat-pill">{{ key + 'totalDuration' | translate: { time: sum.totalTimeText } }}</span>
+      <span class="route-legend">
+        <i class="sw-light"></i>
+        <i class="sw-dark"></i>
+        <span>{{ key + 'routeStripeLegend' | translate }}</span>
+      </span>
+    </div>
+    <div class="table-scroll">
+      <app-device-task-table [tasks]="store.filteredItems()" [loading]="store.loading()" [supported]="store.supported()" />
+    </div>
+  </section>
+</section>
