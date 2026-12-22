@@ -979,6 +979,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this._device = e;
+    this._loadLogicGoods();
     if (e.type !== 'rgv') {
       this.vehicleTask = null;
       this.vehicleTaskLoading = false;
@@ -1116,6 +1117,18 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  /** 选中的站台是不是逻辑有货；不是站台为 null */
+  public logicGoods: boolean | null = null;
+
+  /** 只有输送机可能是站台；读回来时已经换了设备就丢掉 */
+  private async _loadLogicGoods(): Promise<void> {
+    const device = this._device;
+    this.logicGoods = null;
+    if (device?.logicType !== 'conveyor') return;
+    const res: any = await this._httpService.get(`devices/${device.id}/logic-goods`).catch(() => null);
+    if (this._device === device) this.logicGoods = res?.hasGoods ?? null;
+  }
+
   public command = async (command: string) => {
     if (this._device.type === 'rgv') {
       if (await this._dialogService.confirm(this._i18nService.translate('shared.notification.confirm'))) {
@@ -1132,11 +1145,13 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    if (await this._dialogService.confirm(this._i18nService.translate('shared.notification.confirm'))) {
+    const confirm = command === 'logic-on' ? 'routes.device.monitor.logicOnConfirm' : command === 'logic-off' ? 'routes.device.monitor.logicOffConfirm' : 'shared.notification.confirm';
+    if (await this._dialogService.confirm(this._i18nService.translate(confirm, { device: this._device.id }))) {
       const res = await this._httpService.post(`devices/${this._device.id}/command`, { command }).catch(() => undefined);
       if (res !== undefined) {
         this._toastService.show(this._i18nService.translate('shared.notification.success'));
       }
+      this._loadLogicGoods();
     }
 
   };

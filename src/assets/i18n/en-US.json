@@ -667,6 +667,15 @@
           },
           "vehicle": {
             "blocking": "Vehicle {rmsId} is blocking this task and cannot move by itself; manual handling needed"
+          },
+          "port": {
+            "goods": "Outlet {cell} has goods, waiting for pickup (since {since})",
+            "logic": "Outlet {cell} is empty but still marked as loaded (since {since}); check and clear the mark",
+            "empty": "Inlet {cell} has no goods yet (since {since})",
+            "busy": "Station {cell} is not ready (since {since})",
+            "error": "Station {cell} cannot be read (since {since}); check device communication",
+            "car": "Waiting for vehicle {rmsId} to leave station {cell}",
+            "full": "Enough vehicles are heading to outlet {cell}; dispatch on hold (since {since})"
           }
         },
         "traceLoadFailed": "Failed to load process traces; flows are hidden for this page: ",
@@ -1498,6 +1507,13 @@
         "exportEmpty": "No data to export.",
         "refresh": "Refresh",
         "reset": "Reset",
+        "logicGoods": "Marked as loaded",
+        "logicYes": "Yes",
+        "logicNo": "No",
+        "logicOn": "Mark loaded",
+        "logicOff": "Clear mark",
+        "logicOnConfirm": "Mark station {device} as loaded? Vehicles will not drop here until it is cleared.",
+        "logicOffConfirm": "Check on site that station {device} is empty first. Vehicles will drop here after clearing. Clear the mark?",
         "ack": "Ack",
         "enable": "Enable",
         "disable": "Disable device",

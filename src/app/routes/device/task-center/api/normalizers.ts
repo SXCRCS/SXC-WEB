@@ -442,9 +442,12 @@ export function normalizeEquipmentTasks(
       try {
         const parsed = typeof row.error === 'string' ? JSON.parse(row.error) : row.error;
         if (parsed?.error) {
-          errorText = row.state === 'Error' && parsed.device
-            ? `${parsed.error}（${parsed.device}）`
-            : String(parsed.error);
+          // 没发出去的原因存的是错误码（如 09011），换成文字；语言文件里没有的原样显示
+          const reason = String(parsed.error);
+          const reasonKey = `server.${reason}`;
+          const reasonText = /^\d{5}$/.test(reason) ? translate(reasonKey) : reasonKey;
+          errorText = reasonText !== reasonKey ? reasonText : reason;
+          if (row.state === 'Error' && parsed.device) errorText += `（${parsed.device}）`;
         } else if (typeof row.error === 'string') {
           errorText = row.error;
         }

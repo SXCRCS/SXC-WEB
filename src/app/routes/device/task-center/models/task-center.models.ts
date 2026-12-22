@@ -79,6 +79,8 @@ export interface TaskWait {
   cell?: string;
   barcode?: string;
   rmsId?: number;
+  /** 从什么时候开始等（MM-dd HH:mm），只有等站台时才有 */
+  since?: string;
 }
 
 export interface ShuttleTaskView {

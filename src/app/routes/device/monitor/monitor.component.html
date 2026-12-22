@@ -331,10 +331,14 @@
           <span>{{ alarm }}</span>
         </div>
 
-        <div class="detail-fields" *ngIf="device?.instruction?.barcode || deviceRawItems().length">
+        <div class="detail-fields" *ngIf="device?.instruction?.barcode || logicGoods !== null || deviceRawItems().length">
           <div *ngIf="device?.instruction?.barcode">
             <span>{{ 'routes.device.monitor.task' | translate }}</span>
             <b>{{ device.instruction.barcode }}　{{ device.instruction.original }} → {{ device.instruction.destination }}</b>
+          </div>
+          <div *ngIf="logicGoods !== null">
+            <span>{{ 'routes.device.monitor.logicGoods' | translate }}</span>
+            <b>{{ (logicGoods ? 'routes.device.monitor.logicYes' : 'routes.device.monitor.logicNo') | translate }}</b>
           </div>
           <div *ngFor="let item of deviceRawItems()">
             <span>{{ item.label }}</span>
@@ -364,6 +368,16 @@
             <i nz-icon nzType="check-square"></i>
             <span>{{ 'routes.device.monitor.ack' | translate }}</span>
           </button>
+          @if (logicGoods !== null) {
+            <button nz-button nzSize="small" [disabled]="logicGoods" (click)="command('logic-on')">
+              <i nz-icon nzType="inbox"></i>
+              <span>{{ 'routes.device.monitor.logicOn' | translate }}</span>
+            </button>
+            <button nz-button nzSize="small" [disabled]="!logicGoods" (click)="command('logic-off')">
+              <i nz-icon nzType="delete"></i>
+              <span>{{ 'routes.device.monitor.logicOff' | translate }}</span>
+            </button>
+          }
           <button
             nz-button
             nzSize="small"

@@ -667,6 +667,15 @@
           },
           "vehicle": {
             "blocking": "{rmsId} 号车挡住任务，它自己走不了，请人工处理"
+          },
+          "port": {
+            "goods": "出口 {cell} 有货，等待取走（{since} 起）",
+            "logic": "出口 {cell} 没货，但逻辑有货没清（{since} 起），请核对后清除",
+            "empty": "入口 {cell} 还没有货（{since} 起）",
+            "busy": "站台 {cell} 设备还没准备好（{since} 起）",
+            "error": "站台 {cell} 读不到（{since} 起），请检查设备通信",
+            "car": "等待 {rmsId} 号车离开站台 {cell}",
+            "full": "去出口 {cell} 的车已经够多，先不派（{since} 起）"
           }
         },
         "traceLoadFailed": "流程留痕读取失败，本页单据暂不显示流程：",
@@ -1500,6 +1509,13 @@
         "exportEmpty": "没有可导出的数据。",
         "refresh": "刷新",
         "reset": "复位",
+        "logicGoods": "逻辑有货",
+        "logicYes": "有",
+        "logicNo": "没有",
+        "logicOn": "置逻辑有货",
+        "logicOff": "清逻辑有货",
+        "logicOnConfirm": "确认把站台 {device} 标成逻辑有货？车不会再往这里放货，直到清除。",
+        "logicOffConfirm": "请先到现场确认站台 {device} 上没有货。清除后车会往这里放货，确认清除？",
         "ack": "应答",
         "enable": "启用",
         "disable": "停用设备",
