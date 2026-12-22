@@ -32,7 +32,7 @@ import { MonitorScannerComponent } from './scanner/scanner.component';
 import { MonitorBinComponent } from './bin/bin.component';
 import { VehicleControllerComponent } from './vehicle-controller/vehicle-controller.component'; // yzc - 车辆遥控器
 import { MoveVehicleComponent } from './move-vehicle.component';
-import { executeManualLift, ManualLiftAction } from './manual-lift';
+import { executeManualLift, manualActionKey, ManualLiftAction } from './manual-lift';
 import { formatRegisterAllSummary } from './register-all-summary';
 import { InstructionConfig } from '../device-core/instruction.config';
 
@@ -1589,13 +1589,13 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  // 四向车原地单步取货（顶升）/ 放货（放下）
+  // 四向车原地单步取货（顶升）/ 放货（放下）、去充电 / 结束充电
   public manualLift = async (action: ManualLiftAction): Promise<void> => {
     if (this.liftAction || !this._device || this._device.type !== 'rgv') {
       return;
     }
     const vehicleId = this._device.id;
-    const confirmKey = action === 'PickUp' ? 'vehicleController.pickUpConfirm' : 'vehicleController.dropOffConfirm';
+    const confirmKey = manualActionKey(action) + 'Confirm';
     const confirmed = await this._dialogService.confirm(
       this._i18nService.translate(confirmKey, { id: vehicleId })
     );
@@ -1604,7 +1604,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     }
     this.liftAction = action;
     try {
-      const reason = action === 'PickUp' ? '监控详情栏原地顶升取货' : '监控详情栏原地放下放货';
+      const reason = '监控详情栏' + { PickUp: '原地顶升取货', DropOff: '原地放下放货', GoCharge: '去充电', EndCharge: '结束充电' }[action];
       const res = await executeManualLift(
         this._httpService,
         this._i18nService,

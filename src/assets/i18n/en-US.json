@@ -462,7 +462,15 @@
     "pickUpRejected": "Kernel rejected lift (pick-up)",
     "dropOffRejected": "Kernel rejected lower (drop-off)",
     "actionTimeout": "Confirmation timed out. The command may already be sent. Check pallet status before retrying.",
-    "actionUnknown": "Unable to confirm result. Check pallet status before retrying."
+    "actionUnknown": "Unable to confirm result. Check pallet status before retrying.",
+    "goCharge": "Charge",
+    "endCharge": "Stop charging",
+    "goChargeConfirm": "Send vehicle {id} to charge? The system picks the charger, charges to 100% and assigns no tasks meanwhile.",
+    "endChargeConfirm": "Stop charging vehicle {id}? It will leave the charger and only recharge automatically when the battery is low.",
+    "goChargeRejected": "Cannot go to charge",
+    "endChargeRejected": "Cannot stop charging",
+    "goChargeSuccess": "Charge command sent",
+    "endChargeSuccess": "Charging stopped"
   },
   "shared": {
     "notification": {
@@ -1234,6 +1242,44 @@
             "ElevatorSend": "ElevatorSend",
             "pickup": "pickup",
             "send": "send"
+          }
+        },
+        "fourWayVehicle": {
+          "error": {
+            "1": "Emergency stop activated",
+            "2": "Motor not activated",
+            "3": "Low battery alarm",
+            "4": "Large straight encoder error",
+            "5": "Large cross encoder error",
+            "6": "Straight drive alarm",
+            "7": "Cross drive alarm",
+            "8": "Lift drive alarm",
+            "9": "Straight positioning: no locating point detected",
+            "10": "Cross positioning: no locating point detected",
+            "11": "Positioning timeout",
+            "12": "Positioning not enabled",
+            "13": "Code scan failed",
+            "14": "Obstacle in straight aisle",
+            "15": "Obstacle in cross aisle",
+            "16": "Goods not centered on vehicle when picking up",
+            "17": "Lift upper limit alarm",
+            "18": "Lift out of sync alarm",
+            "19": "Pallet tilted or dropped alarm",
+            "20": "Command format error",
+            "21": "Straight servo drive communication lost",
+            "22": "Elevator not detected",
+            "23": "Battery communication timeout",
+            "24": "Scanner communication timeout",
+            "25": "Radar communication timeout",
+            "26": "Lift not initialized",
+            "27": "Other error",
+            "28": "Network abnormal",
+            "29": "Vehicle number error",
+            "30": "Straight wheel maintenance due",
+            "31": "Lift wheel maintenance due",
+            "32": "Cross servo drive communication lost",
+            "33": "Lift servo drive communication lost",
+            "-1": "Vehicle reported an error (no fault code)"
           }
         },
         "rgv": {

@@ -33,7 +33,9 @@ export const MANUAL_ACTION_LABELS: Record<ManualActionType, string> = {
   ResendJob: '重发当前任务',
   UnbindJob: '确认与车解绑',
   RebindJob: '重新绑定车辆',
-  ChangeEnd: '改终点'
+  ChangeEnd: '改终点',
+  GoCharge: '去充电',
+  EndCharge: '结束充电'
 };
 
 export const USER_OP_LABELS: Record<string, string> = {

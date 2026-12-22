@@ -28,7 +28,9 @@ export type ManualActionType =
   | 'ResendJob'
   | 'UnbindJob'
   | 'RebindJob'
-  | 'ChangeEnd';
+  | 'ChangeEnd'
+  | 'GoCharge'
+  | 'EndCharge';
 
 export interface ManualCommandRequest {
   action: ManualActionType;

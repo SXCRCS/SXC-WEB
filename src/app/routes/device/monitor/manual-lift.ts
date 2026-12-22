@@ -1,7 +1,12 @@
 import { HttpService } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
 
-export type ManualLiftAction = 'PickUp' | 'DropOff';
+export type ManualLiftAction = 'PickUp' | 'DropOff' | 'GoCharge' | 'EndCharge';
+
+/** 动作对应的文案前缀：vehicleController.<前缀>Confirm / Rejected / Success */
+export function manualActionKey(action: ManualLiftAction): string {
+  return 'vehicleController.' + action.replace(/^./, c => c.toLowerCase());
+}
 
 export interface ManualLiftResult {
   ok: boolean;
@@ -23,7 +28,7 @@ function formatRefusal(body: any, i18n: I18nService, action: ManualLiftAction): 
   const detail = typeof body?.attemptedValue === 'number'
     ? String(body.attemptedValue)
     : cleanText(body?.attemptedValue);
-  const fallback = i18n.translate(action === 'PickUp' ? 'vehicleController.pickUpRejected' : 'vehicleController.dropOffRejected');
+  const fallback = i18n.translate(manualActionKey(action) + 'Rejected');
   const reason = label || message || cleanText(code) || fallback;
   return [...new Set([reason, message, detail].filter(Boolean))].join(' · ').slice(0, 590);
 }
@@ -51,7 +56,7 @@ export async function executeManualLift(
     if (result?.done !== true) {
       return { ok: false, message: i18n.translate('vehicleController.actionUnknown') };
     }
-    const fallbackOk = i18n.translate(action === 'PickUp' ? 'vehicleController.pickUpSuccess' : 'vehicleController.dropOffSuccess');
+    const fallbackOk = i18n.translate(manualActionKey(action) + 'Success');
     return { ok: true, message: cleanText(result.message) || fallbackOk };
   } catch (e: any) {
     const status = Number(e?.status);

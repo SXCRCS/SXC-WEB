@@ -551,6 +551,26 @@
           <button
             nz-button
             nzSize="small"
+            *ngIf="device?.data.enabled"
+            [disabled]="!!liftAction"
+            [nzLoading]="liftAction === 'GoCharge'"
+            (click)="manualLift('GoCharge')">
+            <i nz-icon nzType="thunderbolt"></i>
+            <span>{{ 'vehicleController.goCharge' | translate }}</span>
+          </button>
+          <button
+            nz-button
+            nzSize="small"
+            *ngIf="device?.data.enabled"
+            [disabled]="!!liftAction"
+            [nzLoading]="liftAction === 'EndCharge'"
+            (click)="manualLift('EndCharge')">
+            <i nz-icon nzType="poweroff"></i>
+            <span>{{ 'vehicleController.endCharge' | translate }}</span>
+          </button>
+          <button
+            nz-button
+            nzSize="small"
             *ngIf="canVehicleController && device?.data.enabled"
             (click)="openVehicleController()">
             <i nz-icon nzType="control"></i>
