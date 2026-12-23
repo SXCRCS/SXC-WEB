@@ -36,13 +36,16 @@
         </div>
         <div class="scroll">
           <table>
-            <thead><tr>@for (c of columns; track c) { <th [attr.title]="key+'tips.'+c|translate">{{key+c|translate}}</th> }</tr></thead>
+            <thead><tr>@for (c of columns; track c) { <th [attr.title]="key+'tips.'+c|translate" [attr.aria-sort]="sort===c?'descending':null">@if (sortable.includes(c)) { <button type="button" class="sort" [class.on]="sort===c" (click)="sort=c">{{key+c|translate}}{{sort===c?' ↓':''}}</button> } @else { {{key+c|translate}} }</th> }</tr></thead>
             <tbody>
               @for (x of rows; track x.segment) {
                 <tr>
                   <td>{{segment(x)}}</td>
-                  <td>{{time(x.delaySeconds)}}<span class="bar" [style.width.%]="share(x)"></span></td>
+                  <td>{{time(lost(x))}}<span class="bar" [style.width.%]="share(x)"></span></td>
                   <td>{{perDay(x)}}</td>
+                  <td>{{time(x.holdSeconds)}}</td>
+                  <td>{{time(x.queueSeconds)}}</td>
+                  <td>{{time(x.delaySeconds)}}</td>
                   <td>{{x.evades}}</td>
                   <td>{{x.headOn}}</td>
                   <td>{{x.noSpot}}</td>

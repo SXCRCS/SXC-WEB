@@ -14,6 +14,7 @@ const DETAIL_RULES: Rule[] = [
   [/^车不在线，上次报的位置可能已过时，跳过$/, 'skipOffline', []],
   [/^本次运行还没收到车上报的位置，跳过$/, 'skipNoReport', []],
   [/^正在作业，跳过$/, 'skipWorking', []],
+  [/^车正在动或处于手动，停稳并切回自动后再登记，跳过$/, 'skipMoving', []],
   [/^有排队中的移车请求，跳过$/, 'skipQueued', []],
   [/^已登记到 (.+?)，等待定位确认$/, 'registered', ['cell']],
   [/^已向适配层发出作废全部命令（请求 (.+?)），等确认后登记到 (.+?)（上限 (\d+) 拍）$/, 'invalidating', ['request', 'cell', 'ticks']],

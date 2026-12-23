@@ -474,6 +474,9 @@ export class TaskInspectorComponent {
   summary(t: ShuttleTaskView): string {
     if (t.blocker?.reason) return t.blocker.reason;
     if (t.errorText) return t.errorText;
+    if (t.ticket?.wait?.code === 'pickup.no_goods') {
+      return `${t.assignedVehicle} 号车取完货，有货开关报无货，托板保持升着、停在原地。开关处理好、报有货后会自动出发；确实没取到货，就用遥控放下托板，再点确认与车解绑。`;
+    }
     if (t.status === 'ManualRequired' && !t.isManual) {
       return t.assignedVehicle == null
         ? '作业已与车解绑，内核不会再派车。请核对货物位置：货还在原来的车上就重新绑定车辆；人工已处理好就点完成；不做了就取消作业。'

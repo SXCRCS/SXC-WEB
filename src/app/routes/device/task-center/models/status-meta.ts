@@ -187,7 +187,7 @@ export function parseTaskWait(remark: unknown): TaskWait | null {
 /** 还没开始送货的搬运作业可以改终点：待派车、待人工、驮着货等待 */
 export function canChangeEnd(task: ShuttleTaskView): boolean {
   return !task.isManual && task.kind === 'Transport' && !!task.jobId
-    && (task.status === 'New' || task.status === 'ManualRequired' || (task.status === 'PickedUp' && !!task.ticket?.wait));
+    && (task.status === 'New' || task.status === 'ManualRequired' || (task.status === 'PickedUp' && !!task.ticket?.wait && !task.ticket.wait.code.startsWith('traffic.')));
 }
 
 /** 列表里的当前步骤，如“第 3/4 步 · 载货去终点（执行中）”。 */

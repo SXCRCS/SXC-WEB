@@ -266,7 +266,7 @@
   },
   "evasionHotspot": {
     "title": "Yield hotspots",
-    "subtitle": "Track sections with the most yielding and delay (evasion_stat), with system suggestions",
+    "subtitle": "Most congested track sections: time lost to waiting, queuing and yielding (evasion_stat), with system suggestions",
     "week": "Last 7 days",
     "month": "Last 30 days",
     "from": "From",
@@ -280,9 +280,12 @@
     "failed": "Failed to load yield statistics.",
     "badDate": "The end date cannot be earlier than the start date.",
     "count": "{count} sections, {time} lost in total",
-    "empty": "No yielding in this period",
+    "empty": "No waiting, queuing or yielding in this period",
     "segment": "Section",
-    "delay": "Time lost",
+    "lost": "Total lost",
+    "hold": "Waiting",
+    "queue": "Queuing",
+    "delay": "Yielding",
     "perDay": "Per day",
     "evades": "Yields",
     "headOn": "Head-on",
@@ -293,15 +296,18 @@
     "advice": "Suggestion",
     "tips": {
       "segment": "A stretch of track between two junctions, or one storage lane, shown by its end cells",
+      "lost": "Waiting + queuing + yielding, nothing counted twice",
+      "hold": "Time vehicles with a route stood still for another vehicle; counted on the section they could not enter",
+      "queue": "Time vehicles without a route waited for the way to clear; counted on the section where they stood",
       "delay": "Total time from starting to yield until heading back to the original goal",
-      "perDay": "Time lost ÷ days in the range",
+      "perDay": "Total lost ÷ days in the range",
       "evades": "Times a vehicle had to yield here",
       "headOn": "Times two vehicles blocked each other head-on",
       "noSpot": "Times there was no free spot nearby to yield to",
       "traffic": "→ from the first cell to the last, ← the other way; only counted where one-way is possible",
       "oneWay": "Whether one-way is active now",
-      "trend": "Time lost on each day of the range; hover for the value",
-      "advice": "Based on the last two weeks; takes effect only after someone confirms it in the configuration"
+      "trend": "Total time lost on each day of the range; hover for the value",
+      "advice": "Based on yielding in the last two weeks (waiting and queuing not considered); takes effect only after someone confirms it in the configuration"
     },
     "on": "Active",
     "unit": "s",
@@ -668,13 +674,31 @@
             "inner_empty": "Inner cell {cell} is empty with no task; please handle it on the page",
             "blocked": "Path blocked by the pallet in cell {cell}",
             "wait_outbound": "Waiting for outbound from cell {cell}",
-            "wait_inbound": "Waiting for inbound to cell {cell}"
+            "wait_inbound": "Waiting for inbound to cell {cell}",
+            "no_goods": "Start cell {cell} is empty; no vehicle is sent. Correct the cell state if it has goods, otherwise cancel the task"
+          },
+          "start": {
+            "duplicate": "2 or more tasks have the same start {cell} and cannot be executed. Cancel the extra ones"
           },
           "endpoint": {
             "occupied": "Vehicle {rmsId} is parked at the start or end"
           },
           "vehicle": {
             "blocking": "Vehicle {rmsId} is blocking this task and cannot move by itself; manual handling needed"
+          },
+          "traffic": {
+            "blocked": "Traffic ahead, waiting for vehicle {rmsId} to clear",
+            "queued": "Traffic ahead, waiting for the way to clear",
+            "stalled": "Vehicle {rmsId} has a clear way but is not moving; waiting for it to go on. Check on site if it stays still"
+          },
+          "lift": {
+            "leaving": "Cancel requested; vehicle {rmsId} is still at the lift and will be cancelled automatically once it leaves"
+          },
+          "route": {
+            "none": "No route to {cell} on the map. Change the destination"
+          },
+          "pickup": {
+            "no_goods": "Vehicle {rmsId} finished pickup at {cell} but its load sensor reports empty; it is waiting there. Check on site; it leaves automatically once the sensor reports a load"
           },
           "port": {
             "goods": "Outlet {cell} has goods, waiting for pickup (since {since})",
@@ -1279,7 +1303,8 @@
             "31": "Lift wheel maintenance due",
             "32": "Cross servo drive communication lost",
             "33": "Lift servo drive communication lost",
-            "-1": "Vehicle reported an error (no fault code)"
+            "-1": "Vehicle reported an error (no fault code)",
+            "relocate": "Positioning error: drive the vehicle back onto the floor code with the remote, then reset it"
           }
         },
         "rgv": {
@@ -1579,6 +1604,8 @@
           "skipOffline": "offline, last reported position may be outdated, skipped",
           "skipNoReport": "no position reported since this run started, skipped",
           "skipWorking": "working, skipped",
+
+          "skipMoving": "Moving or in manual mode, skipped; register after it stops and is back in auto",
           "skipQueued": "has a queued move request, skipped",
           "registered": "registered at {cell}, awaiting position confirmation",
           "invalidating": "sent cancel-all commands to the adapter (request {request}), will register at {cell} once confirmed (limit {ticks} ticks)",

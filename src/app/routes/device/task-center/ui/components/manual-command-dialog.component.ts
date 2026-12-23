@@ -114,7 +114,7 @@ export class ManualCommandDialogComponent implements OnInit {
 
   readonly actionOptions: { value: ManualActionType; label: string }[] = (
     [
-      'Move', 'PickUp', 'DropOff', 'SelfRecover', 'Reset',
+      'Move', 'PickUp', 'DropOff', 'Reset',
       'PauseDispatch', 'ResumeDispatch', 'Disable', 'Enable',
       'QuarantineCell', 'ReleaseCell', 'RegisterPosition', 'RegisterAllPositions'
     ] as ManualActionType[]

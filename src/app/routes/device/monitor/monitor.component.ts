@@ -563,13 +563,20 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     return Number.isFinite(value) ? `${Math.round(value)}%` : '--';
   }
 
-  // yzc - 当前报警：后台按协议 warnType/warnCode 翻译好的文本（如 1600259 系统错误 259：托盘感知异常），无报警返回空串
+  // 当前报警：车报的故障码 + 协议说明；taskResult 4 = 定位异常；异常但没有故障码按 -1 显示
   public vehicleErrorText(id: string): string {
-    const raw = this._vehicles[id]?.raw;
-    if (!raw?.ErrorText || !Number(raw?.WarnType)) {
-      return '';
-    }
-    return raw.FaultCodeTotal ? `${raw.FaultCodeTotal} ${raw.ErrorText}` : raw.ErrorText;
+    const vehicle = this._vehicles[id], raw = vehicle?.raw;
+    if (!vehicle || vehicle.state === 'offline' || vehicle.state === 'disabled') return '';
+    const label = (code: string) => {
+      const key = `routes.device.types.fourWayVehicle.error.${code}`;
+      const text = this._i18nService.translate(key);
+      return text && text !== key ? text : '';
+    };
+    const alarms = String(raw?.ErrorList ?? '').split(';').filter(code => code)
+      .map(code => label(code) ? `${code}：${label(code)}` : code);
+    if (Number(raw?.taskResult) === 4) alarms.push(label('relocate'));
+    if (!alarms.length && vehicle.state === 'error') alarms.push(label('-1'));
+    return alarms.join('；');
   }
 
   // yzc - 非车辆设备（输送线等）详情用：状态取设备自身数据，禁用优先
