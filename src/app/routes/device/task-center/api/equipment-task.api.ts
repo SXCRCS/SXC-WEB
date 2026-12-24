@@ -30,7 +30,8 @@ export class EquipmentTaskApi {
 
   list(query: EquipmentTaskQuery = {}): Promise<unknown> {
     const params: Record<string, string> = {
-      sort: query.sort || '~generatedTime',
+      // 控制单号从小到大，同一张单按执行序号
+      sort: query.sort || 'task,index',
       offset: String(query.offset ?? 0),
       limit: String(query.limit ?? 30)
     };
