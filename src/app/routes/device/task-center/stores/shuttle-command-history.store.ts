@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { ExportService } from '@app/core/services/export.service';
 import { I18nService } from '@app/core/services/i18n.service';
+import type { ActionResult } from '@app/shared/components/action-button/action-button.component';
 import { KernelTaskApi } from '../api/kernel-task.api';
 import {
   buildVehicleDurationChart,
@@ -51,7 +52,6 @@ export class ShuttleCommandHistoryStore {
   readonly loading = signal(true);
   readonly supported = signal(true);
   readonly error = signal('');
-  readonly exporting = signal(false);
 
   // 图表状态（按日 / 按月 / 按年）
   readonly chartPeriod = signal<CommandDurationPeriod>('month');
@@ -219,10 +219,8 @@ export class ShuttleCommandHistoryStore {
     }
   }
 
-  async exportFiltered(): Promise<void> {
+  async exportFiltered(): Promise<ActionResult> {
     const rows = this.filteredItems();
-    if (!rows.length || this.exporting()) return;
-    this.exporting.set(true);
     try {
       const t = (k: string) => this.i18n.translate(`routes.device.kernelFlow.deviceTasks.${k}`);
       const headers = [
@@ -249,9 +247,9 @@ export class ShuttleCommandHistoryStore {
         f.seconds != null ? formatDuration(f.seconds) : ''
       ]);
       const name = this.i18n.translate('shuttleCommandHistory.title');
-      await this.exporter.save(name, headers, cells, false);
-    } finally {
-      this.exporting.set(false);
+      return await this.exporter.saveReport(name, headers, cells);
+    } catch (e) {
+      return this.exporter.fail(e);
     }
   }
 }

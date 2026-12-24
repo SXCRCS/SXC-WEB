@@ -1,0 +1,17 @@
+// 全站控件外观。NG-ZORRO 自带的颜色、尺寸、切角、过渡在编译主题时处理（scripts/build-nz-themes.js），
+// 这里只写它没有的部分。页面不要再写按钮、分段、输入框的样式。
+@import 'button.scss';
+@import 'field.scss';
+@import 'choice.scss';
+@import 'overlay.scss';
+@import 'loading.scss';
+@import 'tile.scss';
+
+:focus {
+  outline: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}

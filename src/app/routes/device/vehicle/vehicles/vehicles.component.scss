@@ -1,1 +1,293 @@
-/* 车辆信息列表样式统一在 crud 模板 */
+// 车辆信息：外壳、筛选条、表格用全局 ws-*，这里只写车辆行和诊断面板
+:host {
+  display: block;
+  height: 100%;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+.search-input {
+  width: 260px;
+  max-width: 100%;
+}
+
+.skeleton-wrap {
+  padding: 18px 20px;
+}
+
+.vehicles-table {
+  .data-row {
+    cursor: pointer;
+  }
+
+  .col-car { width: 12%; }
+  .col-status { width: 13%; }
+  .col-pos { width: 17%; }
+  .col-bat { width: 16%; }
+  .col-mode { width: 17%; }
+  .col-task { width: 13%; }
+  .col-ops {
+    width: 12%;
+    text-align: right;
+  }
+}
+
+.car-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+
+  .expand-arrow {
+    font-size: 11px;
+    color: var(--app-text-3);
+    transition: transform var(--app-dur-fast) var(--app-ease-out);
+
+    &.is-open {
+      transform: rotate(90deg);
+      color: var(--app-primary);
+    }
+  }
+
+  .car-id {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--app-text);
+  }
+
+  .fault-icon {
+    color: var(--app-error);
+    font-size: 14px;
+  }
+}
+
+.pos-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.cell-code {
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--app-text);
+}
+
+.bat-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  max-width: 160px;
+}
+
+.bat-track {
+  position: relative;
+  flex: 1;
+  min-width: 56px;
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-text-3) 18%, transparent);
+  overflow: hidden;
+
+  .bat-fill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    transform-origin: left center;
+    background: var(--app-text-3);
+    transition: transform var(--app-dur-base) var(--app-ease-out);
+  }
+
+  &[data-tone='high'] .bat-fill { background: var(--app-success); }
+  &[data-tone='mid'] .bat-fill { background: var(--app-orange); }
+  &[data-tone='low'] .bat-fill { background: var(--app-error); }
+}
+
+.bat-pct {
+  min-width: 34px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-text-2);
+
+  &[data-tone='high'] { color: var(--app-success-text, var(--app-success)); }
+  &[data-tone='mid'] { color: var(--app-orange-text, var(--app-orange)); }
+  &[data-tone='low'] { color: var(--app-error); }
+}
+
+.charge-icon {
+  color: var(--app-purple-text, var(--app-purple));
+  font-size: 13px;
+}
+
+.mode-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.task-link {
+  color: var(--app-info-text, var(--app-primary));
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.ops-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+// ===== 行内展开 · 硬件诊断面板 =====
+.vehicle-diag {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.diag-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--app-border-split);
+}
+
+.diag-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  strong {
+    font-size: 13.5px;
+    font-weight: 650;
+    color: var(--app-text);
+  }
+}
+
+.diag-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.diag-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.diag-card {
+  background: var(--app-bg-table-header);
+  border: 1px solid var(--app-border-split);
+  border-radius: var(--app-shape);
+  corner-shape: var(--app-corner);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.diag-card-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--app-text);
+}
+
+.diag-kv {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+
+  > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+  }
+
+  dt {
+    color: var(--app-text-2);
+    flex: none;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--app-text);
+    font-weight: 500;
+    text-align: right;
+    word-break: break-all;
+  }
+
+  .diag-sub {
+    color: var(--app-text-3);
+    font-size: 11px;
+  }
+
+  .text-error {
+    color: var(--app-error);
+    font-weight: 650;
+  }
+}
+
+.diag-fault-box {
+  margin-top: 2px;
+  padding: 8px 10px;
+  border-radius: var(--app-shape-sm);
+  corner-shape: var(--app-corner);
+  background: var(--app-success-bg);
+  color: var(--app-success-text, var(--app-success));
+  font-size: 12px;
+
+  &.has-fault {
+    background: var(--app-error-bg);
+    color: var(--app-error);
+  }
+
+  .fault-title,
+  .fault-ok {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+  }
+
+  .fault-item {
+    margin-top: 4px;
+    line-height: 1.45;
+    word-break: break-word;
+  }
+}
+
+// ===== 响应式断点 =====
+@container (max-width: 1100px) {
+  .diag-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 760px) {
+  .search-input {
+    width: 100%;
+  }
+
+  .diag-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

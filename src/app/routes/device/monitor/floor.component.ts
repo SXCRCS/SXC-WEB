@@ -6,6 +6,9 @@ import { FloorCell, FloorConveyorFrame, FloorEquipment, FloorMap, FloorRailCar, 
 import { BlockArrow, FloorBlock, FloorTraffic, VehicleRoute, blockArrows, trafficBlocks, trafficRoutes } from './floor-traffic';
 import { FloorWindow, PlanDetail, PlanPoint, PlanSize, clamp, planDetail, planProjection } from './floor-viewport';
 import { MapKeyComponent } from './map-key.component';
+import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzIconModule } from 'ng-zorro-antd/icon';
+import { SegmentComponent, SegmentItemDirective } from '@app/shared/components/segment/segment.component';
 
 export interface ConveyorArrowSpec {
   railSpan: number;
@@ -17,7 +20,7 @@ export interface ConveyorArrowSpec {
 @Component({
   selector: 'app-monitor-floor',
   standalone: true,
-  imports: [PercentPipe, TranslatePipe, MapKeyComponent],
+  imports: [PercentPipe, TranslatePipe, MapKeyComponent, NzButtonModule, NzIconModule, SegmentComponent, SegmentItemDirective],
   templateUrl: './floor.component.html',
   styleUrls: ['./floor.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -65,6 +68,7 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly chevronMd = 'M-3.5 -4.1L-.4 -4.1L3.7 0L-.4 4.1L-3.5 4.1L.6 0Z';
   readonly chevronSm = 'M-2.9 -3.4L-.3 -3.4L3.1 0L-.3 3.4L-2.9 3.4L.5 0Z';
   private readonly arrowCache = new Map<number, ConveyorArrowSpec>();
+  private readonly _railCarLastDir = new Map<string, -1 | 1>();
   private dragged = false;
   private timer: ReturnType<typeof setTimeout>;
   private request = 0;
@@ -518,6 +522,69 @@ export class FloorComponent implements AfterViewInit, OnChanges, OnDestroy {
     const y2 = Math.round((wid - pad - 3.8) * 100) / 100, y3 = Math.round((wid - pad) * 100) / 100;
     return `M${cx - tip} ${y0}L${cx + tip} ${y0}L${cx + halfW} ${y1}V${y2}` +
       `L${cx + tip} ${y3}L${cx - tip} ${y3}L${cx - halfW} ${y2}V${y1}Z`;
+  }
+
+  /** 计算单叉轨道车当前 2D 货叉沿局部 Y 轴的伸缩位移（px；中位为 0） */
+  railCarForkShift(car: FloorRailCar): number {
+    const state = this.railCarState(car);
+    const data = car.data?.data;
+    if (state === 'offline' || state === 'disabled' || data?.raw?.fork1Middle !== false) return 0;
+    const turn = car.turn;
+    // 车体局部 +Y 轴在屏幕上的单位方向向量
+    const lyx = !turn ? 0 : turn.includes('rotate(90)') ? -1 : turn.includes('rotate(180)') ? 0 : 1;
+    const lyy = !turn ? 1 : turn.includes('rotate(90)') ? 0 : turn.includes('rotate(180)') ? -1 : 0;
+    const tx = -lyy, ty = lyx;
+    const cx = car.x + car.width / 2, cy = car.y + car.height / 2;
+    let dir: -1 | 1 | null = null;
+    const targetId = data?.forkTarget ? String(data.forkTarget) : '';
+    const equip = this.map?.equipment ?? [];
+    if (targetId) {
+      const target = equip.find(e => e.id === targetId);
+      if (target) {
+        const dx = target.x + target.width / 2 - cx;
+        const dy = target.y + target.height / 2 - cy;
+        dir = (dx * lyx + dy * lyy) >= 0 ? 1 : -1;
+      }
+    }
+    if (dir === null) {
+      const maxAlong = Math.max(car.along * 0.65, 36);
+      const maxSide = car.across * 2.2;
+      let posHit: FloorEquipment | null = null, posDist = Infinity;
+      let negHit: FloorEquipment | null = null, negDist = Infinity;
+      for (const e of equip) {
+        if (e.kind !== 'conveyor') continue;
+        const dx = e.x + e.width / 2 - cx;
+        const dy = e.y + e.height / 2 - cy;
+        if (Math.abs(dx * tx + dy * ty) > maxAlong) continue;
+        const side = dx * lyx + dy * lyy;
+        const dist = Math.abs(side);
+        if (dist < 1 || dist > maxSide) continue;
+        if (side > 0 && dist < posDist) { posHit = e; posDist = dist; }
+        else if (side < 0 && dist < negDist) { negHit = e; negDist = dist; }
+      }
+      if (posHit && !negHit) dir = 1;
+      else if (negHit && !posHit) dir = -1;
+      else if (posHit && negHit) {
+        const carLoaded = !!data?.loaded;
+        const posLoaded = !!posHit.data?.data?.loaded;
+        const negLoaded = !!negHit.data?.data?.loaded;
+        if (!carLoaded && posLoaded !== negLoaded) dir = posLoaded ? 1 : -1;
+        else if (carLoaded && posLoaded !== negLoaded) dir = posLoaded ? -1 : 1;
+      }
+    }
+    const finalDir: -1 | 1 = dir ?? this._railCarLastDir.get(car.id) ?? 1;
+    this._railCarLastDir.set(car.id, finalDir);
+    return Math.round(finalDir * car.across * 0.52 * 10) / 10;
+  }
+
+  /** 将局部 Y 轴货叉位移映射为外层 SVG 屏幕坐标系位移（供随动货物使用） */
+  railCarCargoShift(car: FloorRailCar, shift: number): PlanPoint {
+    if (!shift) return { x: 0, y: 0 };
+    const turn = car.turn;
+    if (!turn) return { x: 0, y: shift };
+    if (turn.includes('rotate(90)')) return { x: -shift, y: 0 };
+    if (turn.includes('rotate(180)')) return { x: 0, y: -shift };
+    return { x: shift, y: 0 };
   }
 
   /** 计算单叉轨道车正立车号牌的屏幕中心（精确落在双叉齿之间的中空舱内，绝不压挡货叉或电柜） */

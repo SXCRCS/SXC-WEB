@@ -25,19 +25,13 @@
       }
     </div>
 
-    <nz-radio-group
-      class="layer-switch" [class.many-levels]="layer?.items?.length > 4"
-      nzSize="small"
-      nzButtonStyle="solid"
-      [ngModel]="layer?.selected"
-      (ngModelChange)="layerChanged($event)">
-      <label *ngIf="has3D" nz-radio-button [nzValue]="-1">{{ 'routes.device.monitor.overview' | translate }}</label>
-      <label
-        nz-radio-button
+    <app-segment class="layer-switch" [value]="layer?.selected" (valueChange)="layerChanged($event)">
+      <button *ngIf="has3D" [appSegmentItem]="-1">{{ 'routes.device.monitor.overview' | translate }}</button>
+      <button
         *ngFor="let item of layer?.items; let index = index"
         [attr.title]="levelLabel(item, index)"
-        [nzValue]="index">{{ layer.items.length > 4 ? (index + 1) + 'F' : levelLabel(item, index) }}</label>
-    </nz-radio-group>
+        [appSegmentItem]="index">{{ layer.items.length > 4 ? (index + 1) + 'F' : levelLabel(item, index) }}</button>
+    </app-segment>
 
     <div class="toolbar-right">
       <nz-input-wrapper class="search-input">
@@ -47,7 +41,7 @@
           [(ngModel)]="searchValue"
           [placeholder]="'routes.device.monitor.search' | translate"
           (keydown.enter)="searchDevice()">
-        <button nz-button nzType="text" nzSize="small" nzInputSuffix (click)="searchDevice()">
+        <button nz-button nzType="text" nzSize="small" nzInputSuffix type="button" [attr.aria-label]="'routes.device.monitor.search' | translate" (click)="searchDevice()">
           <i nz-icon nzType="search"></i>
         </button>
       </nz-input-wrapper>
@@ -56,6 +50,7 @@
         @if (floor) {
           <button
             nz-button
+            type="button"
             nzSize="small"
             nz-tooltip
             [nzTooltipTitle]="(floorTall ? 'routes.device.monitor.floor.wide' : 'routes.device.monitor.floor.original') | translate"
@@ -67,6 +62,7 @@
 
         <button
           nz-button
+          type="button"
           nzSize="small"
           [nzType]="pickMode ? 'primary' : 'default'"
           *ngIf="canPickTask && floor"
@@ -75,30 +71,40 @@
           <span class="action-label">{{ (pickMode ? 'routes.device.monitor.pickTaskCancel' : 'routes.device.monitor.pickTask') | translate }}</span>
         </button>
 
-        <button
-          nz-button
-          nzSize="small"
-          nz-tooltip
-          type="button"
-          [nzLoading]="registerAllPending"
-          [disabled]="registerAllPending"
-          [nzTooltipTitle]="'routes.device.monitor.registerAllTip' | translate"
-          (click)="registerAllPositions()">
-          <i nz-icon nzType="aim"></i>
-          <span class="action-label">{{ 'routes.device.monitor.registerAll' | translate }}</span>
-        </button>
+        <app-action-button
+          size="sm"
+          icon="aim"
+          class="action-compact"
+          [label]="'routes.device.monitor.registerAll' | translate"
+          [run]="registerAllPositions" />
+
+        @if (mockWmsEnabled) {
+          <button
+            nz-button
+            type="button"
+            nzSize="small"
+            nz-tooltip
+            [nzTooltipTitle]="'wmsSimulation.title' | translate"
+            (click)="openMockWmsTask()">
+            <i nz-icon nzType="experiment"></i>
+            <span class="action-label">{{ 'wmsSimulation.entry' | translate }}</span>
+          </button>
+        }
 
         <button
           nz-button
+          type="button"
           nzSize="small"
           nz-tooltip
           [nzTooltipTitle]="'routes.device.monitor.error' | translate"
+          [attr.aria-label]="'routes.device.monitor.error' | translate"
           (click)="error()">
           <i nz-icon nzType="warning"></i>
         </button>
 
         <button
           nz-button
+          type="button"
           nzSize="small"
           class="map-fullscreen-btn"
           *ngIf="has3D"
@@ -111,15 +117,18 @@
 
         <button
           nz-button
+          type="button"
           nzSize="small"
           nz-tooltip
           [nzTooltipTitle]="(isFullscreen ? 'layouts.admin.fullscreen_exit' : 'layouts.admin.fullscreen') | translate"
+          [attr.aria-label]="(isFullscreen ? 'layouts.admin.fullscreen_exit' : 'layouts.admin.fullscreen') | translate"
           (click)="toggleFullscreen()">
           <i nz-icon [nzType]="isFullscreen ? 'fullscreen-exit' : 'fullscreen'"></i>
         </button>
 
         <button
           nz-button
+          type="button"
           nzSize="small"
           class="aside-toggle-btn"
           [nzType]="asideVisible ? 'primary' : 'default'"
@@ -154,17 +163,15 @@
       @if (floor) {
         @if (pickMode && pickHint) {
           <div class="floor-hint" (document:keydown.escape)="togglePickTaskMode()">
-            <div class="pick-types" role="group" [attr.aria-label]="'routes.device.monitor.pickTask' | translate">
+            <app-segment class="pick-types" [value]="pickType" (valueChange)="setPickType($event)" [label]="'routes.device.monitor.pickTask' | translate">
               @for (type of pickTypes; track type) {
-                <button type="button" [attr.aria-pressed]="pickType === type" (click)="pickType !== type && setPickType(type)">
-                  {{ ('routes.device.monitor.pickType.' + type) | translate }}
-                </button>
+                <button [appSegmentItem]="type">{{ ('routes.device.monitor.pickType.' + type) | translate }}</button>
               }
-            </div>
+            </app-segment>
             <span role="status">{{ pickHint }}</span>
           </div>
         }
-        <app-monitor-floor [map]="floor" [vehicles]="floorVehicles" [loaded]="loadedCells" [disabledChargers]="disabledChargers"
+        <app-monitor-floor [paused]="parked" [map]="floor" [vehicles]="floorVehicles" [loaded]="loadedCells" [disabledChargers]="disabledChargers"
           [selected]="device?.id" [pickMode]="pickMode" [pickType]="pickType" [start]="pickStart"
           (inspect)="inspectFloor($event)" (inspectCharger)="inspectCharger($event)" (pickCell)="onCellPick($event)" (editCell)="editFloorCell($event)" />
       }
@@ -175,13 +182,12 @@
         </div>
         <div class="dock-island dock-controls">
           @if (layer?.items?.length > 1) {
-            <div class="spread-switch" role="group">
-              <button type="button" [class.active]="spread" [attr.aria-pressed]="spread" (click)="setSpread(true)">{{ 'routes.device.monitor.floor.spread' | translate }}</button>
-              <button type="button" [class.active]="!spread" [attr.aria-pressed]="!spread" (click)="setSpread(false)">{{ 'routes.device.monitor.floor.stack' | translate }}</button>
-            </div>
+            <app-segment [value]="spread" (valueChange)="setSpread($event)">
+              <button [appSegmentItem]="true">{{ 'routes.device.monitor.floor.spread' | translate }}</button>
+              <button [appSegmentItem]="false">{{ 'routes.device.monitor.floor.stack' | translate }}</button>
+            </app-segment>
           }
-          <button type="button" class="view-reset" (click)="resetView()">{{ 'routes.device.monitor.floor.reset' | translate }}</button>
-          <span class="view-hint">{{ 'routes.device.monitor.floor.viewHint' | translate }}</span>
+          <button nz-button nzType="text" nzSize="small" type="button" (click)="resetView()">{{ 'routes.device.monitor.floor.reset' | translate }}</button>
         </div>
       </footer>
     </section>
@@ -195,21 +201,25 @@
         <div class="aside-bar-actions">
           <button
             nz-button
+            type="button"
             nzType="text"
             nzSize="small"
             class="aside-pin-btn"
             [class.is-pinned]="asidePinned"
             nz-tooltip
             [nzTooltipTitle]="(asidePinned ? 'routes.device.monitor.dashboard.asideUnpin' : 'routes.device.monitor.dashboard.asidePin') | translate"
+            [attr.aria-label]="(asidePinned ? 'routes.device.monitor.dashboard.asideUnpin' : 'routes.device.monitor.dashboard.asidePin') | translate"
             (click)="toggleAsidePin()">
             <i nz-icon nzType="pushpin" [nzTheme]="asidePinned ? 'fill' : 'outline'"></i>
           </button>
           <button
             nz-button
+            type="button"
             nzType="text"
             nzSize="small"
             nz-tooltip
             [nzTooltipTitle]="'routes.device.monitor.dashboard.asideHide' | translate"
+            [attr.aria-label]="'routes.device.monitor.dashboard.asideHide' | translate"
             (click)="collapseAside()">
             <i nz-icon nzType="menu-unfold"></i>
           </button>
@@ -262,9 +272,10 @@
         </header>
         <div class="panel-body vehicle-list">
           <button
-            class="vehicle-item"
+            type="button"
+            class="app-tile vehicle-item"
             *ngFor="let item of vehicles; trackBy: trackById"
-            [class.selected]="device?.id === item.id"
+            [class.is-on]="device?.id === item.id"
             (click)="detail(vehicleDetail(item.id))">
             <span class="vehicle-icon"><i nz-icon nzType="car"></i></span>
             <span class="vehicle-main">
@@ -279,7 +290,7 @@
                 {{ vehicleStateLabel(item.id) | translate }}
               </span>
               <span class="vehicle-battery-row">
-                <span class="vehicle-battery"><span [style.width.%]="vehicleBattery(item.id)"></span></span>
+                <span class="vehicle-battery"><span [style.transform]="'scaleX(' + vehicleBattery(item.id) / 100 + ')'"></span></span>
                 <span class="vehicle-battery-text">{{ vehicleBatteryText(item.id) }}</span>
               </span>
             </span>
@@ -301,7 +312,7 @@
             [style.borderColor]="deviceStateColor()">
             {{ 'routes.device.monitor.states.' + deviceStateKey() | translate }}
           </span>
-          <button nz-button nzType="text" class="panel-close" (click)="detail(null)">
+          <button nz-button nzType="text" nzSize="small" type="button" class="panel-close" [attr.aria-label]="'shared.dialog.close' | translate" (click)="detail(null)">
             <i nz-icon nzType="close"></i>
           </button>
         </header>
@@ -347,39 +358,17 @@
         </div>
 
         <div class="detail-actions">
-          <button nz-button nzSize="small" *ngIf="device?.data.enabled === false" (click)="command('enable')">
-            <i nz-icon nzType="unlock"></i>
-            <span>{{ 'routes.device.monitor.enable' | translate }}</span>
-          </button>
-          <button nz-button nzSize="small" *ngIf="device?.data.enabled" (click)="command('refresh')">
-            <i nz-icon nzType="reload"></i>
-            <span>{{ 'routes.device.monitor.refresh' | translate }}</span>
-          </button>
-          <button nz-button nzSize="small" *ngIf="device?.data.enabled" (click)="command('reset')">
-            <i nz-icon nzType="undo"></i>
-            <span>{{ 'routes.device.monitor.reset' | translate }}</span>
-          </button>
-          <button
-            nz-button
-            nzSize="small"
-            *ngIf="device?.data.enabled"
-            [disabled]="device?.data.state !== 'finished'"
-            (click)="command('acknowledge')">
-            <i nz-icon nzType="check-square"></i>
-            <span>{{ 'routes.device.monitor.ack' | translate }}</span>
-          </button>
+          <app-action-button size="sm" icon="unlock" [key]="device.id" *ngIf="device?.data.enabled === false" [label]="'routes.device.monitor.enable' | translate" [confirm]="'action.ask.enableDevice' | translate: { name: device.id }" [run]="() => command('enable')" />
+          <app-action-button size="sm" icon="reload" [key]="device.id" *ngIf="device?.data.enabled" [label]="'routes.device.monitor.refresh' | translate" [run]="() => command('refresh')" />
+          <app-action-button size="sm" icon="undo" [key]="device.id" *ngIf="device?.data.enabled" [label]="'routes.device.monitor.reset' | translate" [hold]="true" tone="danger" [run]="() => command('reset')" />
+          <app-action-button size="sm" icon="check-square" [key]="device.id" *ngIf="device?.data.enabled" [label]="'routes.device.monitor.ack' | translate" [hold]="true" tone="danger" [disabled]="device?.data.state !== 'finished'" [run]="() => command('acknowledge')" />
           @if (logicGoods !== null) {
-            <button nz-button nzSize="small" [disabled]="logicGoods" (click)="command('logic-on')">
-              <i nz-icon nzType="inbox"></i>
-              <span>{{ 'routes.device.monitor.logicOn' | translate }}</span>
-            </button>
-            <button nz-button nzSize="small" [disabled]="!logicGoods" (click)="command('logic-off')">
-              <i nz-icon nzType="delete"></i>
-              <span>{{ 'routes.device.monitor.logicOff' | translate }}</span>
-            </button>
+            <app-action-button size="sm" icon="inbox" [key]="device.id" [label]="'routes.device.monitor.logicOn' | translate" [confirm]="'routes.device.monitor.logicOnConfirm' | translate: { device: device.id }" [disabled]="logicGoods" [run]="() => command('logic-on')" />
+            <app-action-button size="sm" icon="delete" [key]="device.id" [label]="'routes.device.monitor.logicOff' | translate" [confirm]="'routes.device.monitor.logicOffConfirm' | translate: { device: device.id }" [disabled]="!logicGoods" [run]="() => command('logic-off')" />
           }
           <button
             nz-button
+            type="button"
             nzSize="small"
             nzType="primary"
             *ngIf="device?.data.enabled && device?.logicType === 'railCar'"
@@ -387,14 +376,14 @@
             <i nz-icon nzType="send"></i>
             <span>{{ 'routes.device.monitor.manual' | translate }}</span>
           </button>
-          <button nz-button nzSize="small" nz-dropdown [nzDropdownMenu]="$deviceCommand" *ngIf="device?.data.enabled">
+          <button nz-button nzSize="small" type="button" nz-dropdown [nzDropdownMenu]="$deviceCommand" *ngIf="device?.data.enabled">
             <i nz-icon nzType="more"></i>
             <span>{{ 'routes.device.monitor.more' | translate }}</span>
           </button>
           <nz-dropdown-menu #$deviceCommand="nzDropdownMenu">
             <ul nz-menu nzMode="vertical">
               <li nz-menu-item (click)="instruct()">{{ 'routes.device.monitor.manual' | translate }}</li>
-              <li nz-menu-item (click)="command('disable')">{{ 'routes.device.monitor.disable' | translate }}</li>
+              <li nz-menu-item (click)="disable()">{{ 'routes.device.monitor.disable' | translate }}</li>
             </ul>
           </nz-dropdown-menu>
         </div>
@@ -411,7 +400,7 @@
             [style.borderColor]="vehicleStateColor(device?.id)">
             {{ vehicleStateLabel(device?.id) | translate }}
           </span>
-          <button nz-button nzType="text" class="panel-close" (click)="detail(null)">
+          <button nz-button nzType="text" nzSize="small" type="button" class="panel-close" [attr.aria-label]="'shared.dialog.close' | translate" (click)="detail(null)">
             <i nz-icon nzType="close"></i>
           </button>
         </header>
@@ -447,7 +436,7 @@
             @if (vehicleTask) {
               <span class="vtask-status">{{ vehicleTask.statusLabel }}</span>
               @if (canOpenFlow) {
-                <button type="button" class="vtask-link" (click)="openVehicleTaskFlow()">追踪 ↗</button>
+                <button nz-button nzType="text" nzSize="small" type="button" class="vtask-link" (click)="openVehicleTaskFlow()">追踪<i nz-icon nzType="arrow-right"></i></button>
               }
             } @else {
               <span class="vtask-empty">{{ vehicleTaskLoading ? '读取中…' : '暂无执行中大任务' }}</span>
@@ -493,81 +482,60 @@
         </div>
 
         <div class="detail-actions">
-          <button nz-button nzSize="small" *ngIf="device?.data.enabled === false" (click)="command('enable')">
-            <i nz-icon nzType="unlock"></i>
-            <span>{{ 'routes.device.monitor.enable' | translate }}</span>
-          </button>
-          <button nz-button nzSize="small" *ngIf="device?.data.enabled" (click)="command('refresh')">
-            <i nz-icon nzType="reload"></i>
-            <span>{{ 'routes.device.monitor.refresh' | translate }}</span>
-          </button>
-          <button nz-button nzSize="small" *ngIf="device?.data.enabled" (click)="command('reset')">
-            <i nz-icon nzType="undo"></i>
-            <span>{{ 'routes.device.monitor.reset' | translate }}</span>
-          </button>
-          <button
-            nz-button
-            nzSize="small"
-            *ngIf="device?.data.enabled"
-            [disabled]="device?.data.state !== 'finished'"
-            (click)="command('acknowledge')">
-            <i nz-icon nzType="check-square"></i>
-            <span>{{ 'routes.device.monitor.ack' | translate }}</span>
-          </button>
-          <button nz-button nzSize="small" nz-dropdown [nzDropdownMenu]="$command" *ngIf="device?.data.enabled">
+          <app-action-button size="sm" icon="unlock" [key]="device.id" *ngIf="device?.data.enabled === false" [label]="'routes.device.monitor.enable' | translate" [confirm]="'action.ask.enableVehicle' | translate: { name: device.id }" [run]="() => command('enable')" />
+          <app-action-button size="sm" icon="reload" [key]="device.id" *ngIf="device?.data.enabled" [label]="'routes.device.monitor.refresh' | translate" [confirm]="'shared.notification.confirm' | translate" [run]="() => command('refresh')" />
+          <app-action-button size="sm" icon="undo" [key]="device.id" *ngIf="device?.data.enabled" [label]="'routes.device.monitor.reset' | translate" [confirm]="'shared.notification.confirm' | translate" [run]="() => command('reset')" />
+          <app-action-button size="sm" icon="check-square" [key]="device.id" *ngIf="device?.data.enabled" [label]="'routes.device.monitor.ack' | translate" [confirm]="'shared.notification.confirm' | translate" [disabled]="device?.data.state !== 'finished'" [run]="() => command('acknowledge')" />
+          <button nz-button nzSize="small" type="button" nz-dropdown [nzDropdownMenu]="$command" *ngIf="device?.data.enabled">
             <i nz-icon nzType="more"></i>
             <span>{{ 'routes.device.monitor.more' | translate }}</span>
           </button>
           <nz-dropdown-menu #$command="nzDropdownMenu">
             <ul nz-menu nzMode="vertical">
               <li nz-menu-item (click)="instruct()">{{ 'routes.device.monitor.manual' | translate }}</li>
-              <li nz-menu-item (click)="command('disable')">{{ 'routes.device.monitor.disable' | translate }}</li>
+              <li nz-menu-item (click)="disable()">{{ 'routes.device.monitor.disable' | translate }}</li>
             </ul>
           </nz-dropdown-menu>
-          <button
-            nz-button
-            nzSize="small"
+          <app-action-button
             *ngIf="device?.data.enabled"
-            [disabled]="!!liftAction"
-            [nzLoading]="liftAction === 'PickUp'"
-            nz-tooltip
-            [nzTooltipTitle]="'vehicleController.pickUp' | translate"
-            (click)="manualLift('PickUp')">
-            <i nz-icon nzType="arrow-up"></i>
-            <span>{{ 'vehicleController.pickUpShort' | translate }}</span>
-          </button>
-          <button
-            nz-button
-            nzSize="small"
+            size="sm"
+            icon="arrow-up"
+            tone="danger"
+            [hold]="true"
+            [label]="'vehicleController.pickUpShort' | translate"
+            [hint]="'vehicleController.pickUp' | translate"
+            [key]="device.id"
+            [disabled]="liftBlocked('PickUp')"
+            [run]="() => manualLift('PickUp')" />
+          <app-action-button
             *ngIf="device?.data.enabled"
-            [disabled]="!!liftAction"
-            [nzLoading]="liftAction === 'DropOff'"
-            nz-tooltip
-            [nzTooltipTitle]="'vehicleController.dropOff' | translate"
-            (click)="manualLift('DropOff')">
-            <i nz-icon nzType="arrow-down"></i>
-            <span>{{ 'vehicleController.dropOffShort' | translate }}</span>
-          </button>
-          <button
-            nz-button
-            nzSize="small"
+            size="sm"
+            icon="arrow-down"
+            tone="danger"
+            [hold]="true"
+            [label]="'vehicleController.dropOffShort' | translate"
+            [hint]="'vehicleController.dropOff' | translate"
+            [key]="device.id"
+            [disabled]="liftBlocked('DropOff')"
+            [run]="() => manualLift('DropOff')" />
+          <app-action-button
             *ngIf="device?.data.enabled"
-            [disabled]="!!liftAction"
-            [nzLoading]="liftAction === 'GoCharge'"
-            (click)="manualLift('GoCharge')">
-            <i nz-icon nzType="thunderbolt"></i>
-            <span>{{ 'vehicleController.goCharge' | translate }}</span>
-          </button>
-          <button
-            nz-button
-            nzSize="small"
+            size="sm"
+            icon="thunderbolt"
+            [label]="'vehicleController.goCharge' | translate"
+            [confirm]="'vehicleController.goChargeConfirm' | translate: { id: device.id }"
+            [key]="device.id"
+            [disabled]="liftBlocked('GoCharge')"
+            [run]="() => manualLift('GoCharge')" />
+          <app-action-button
             *ngIf="device?.data.enabled"
-            [disabled]="!!liftAction"
-            [nzLoading]="liftAction === 'EndCharge'"
-            (click)="manualLift('EndCharge')">
-            <i nz-icon nzType="poweroff"></i>
-            <span>{{ 'vehicleController.endCharge' | translate }}</span>
-          </button>
+            size="sm"
+            icon="poweroff"
+            [label]="'vehicleController.endCharge' | translate"
+            [confirm]="'vehicleController.endChargeConfirm' | translate: { id: device.id }"
+            [key]="device.id"
+            [disabled]="liftBlocked('EndCharge')"
+            [run]="() => manualLift('EndCharge')" />
           <button
             nz-button
             nzSize="small"
@@ -583,7 +551,7 @@
     <button
       *ngIf="!asideVisible"
       type="button"
-      class="aside-expand-tab"
+      class="app-tile aside-expand-tab"
       nz-tooltip
       nzTooltipPlacement="left"
       [nzTooltipTitle]="'routes.device.monitor.dashboard.asideShow' | translate"

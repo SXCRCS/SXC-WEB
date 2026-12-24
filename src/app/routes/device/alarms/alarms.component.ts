@@ -10,18 +10,29 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Subscription, timeout, finalize } from 'rxjs';
 import { webApis } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
-import { DialogService } from '@app/core/services/dialog.service';
+import { ToastService } from '@app/core/services/toast.service';
 import { ExportService } from '@app/core/services/export.service';
+import { NzInputModule } from 'ng-zorro-antd/input';
+import { NzSelectModule } from 'ng-zorro-antd/select';
+import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
+import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
+import { DateRangeComponent } from '@app/shared/components/date/date-range.component';
+import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzIconModule } from 'ng-zorro-antd/icon';
+import { ActionButtonComponent, ActionResult } from '@app/shared/components/action-button/action-button.component';
+import { SegmentComponent, SegmentItemDirective } from '@app/shared/components/segment/segment.component';
+import { RollNumberComponent } from '@app/shared/components/roll-number/roll-number.component';
+import { NzPaginationModule } from 'ng-zorro-antd/pagination';
 
 const key = 'routes.device.alarms.';
 
 @Component({
   selector: 'app-alarms',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, AlarmAnalysisComponent, ChargeStatsComponent],
+  imports: [FormsModule, TranslatePipe, NzButtonModule, NzIconModule, NzInputModule, NzSelectModule, NzSkeletonModule, NzTooltipModule, DateRangeComponent, ActionButtonComponent, NzPaginationModule, SegmentComponent, SegmentItemDirective, RollNumberComponent, AlarmAnalysisComponent, ChargeStatsComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './alarms.component.html',
-  styleUrls: ['./alarms.component.scss']
+  styleUrls: ['./alarms.page.scss']
 })
 export class AlarmsComponent implements OnInit, OnDestroy {
   readonly links=inject(AttentionLink);
@@ -56,7 +67,7 @@ export class AlarmsComponent implements OnInit, OnDestroy {
   private request?: Subscription;
   private language?: Subscription;
 
-  constructor(private http: HttpClient, private i18n: I18nService, private dialogs: DialogService, private exporter: ExportService) {}
+  constructor(private http: HttpClient, private i18n: I18nService, private toast: ToastService, private exporter: ExportService) {}
 
   private readonly t = (name: string, params?: {}) => this.i18n.translate(name, params);
 
@@ -90,21 +101,26 @@ export class AlarmsComponent implements OnInit, OnDestroy {
     this.refresh();
   }
 
-  refresh(): void {
-    if (this.loading) return;
+  refresh(): Promise<ActionResult> {
+    if (this.loading) return Promise.resolve('cancelled');
     this.loading = true;
     this.error = '';this.focusNote='';
     const source = this.source;
     // 使用与 HttpService 一致的 HttpClient 和拦截器，保留 Token、会话与权限弹窗。
     // 订阅取消会中止底层请求，快速切换来源时旧响应不能冲掉当前表格。
+    let result: ActionResult = 'cancelled';
+    let done: (r: ActionResult) => void;
+    const settled = new Promise<ActionResult>(resolve => done = resolve);
     this.request = this.http.get<AlarmBatch>(webApis['default'] + '/api/kernel/alarm-records', { params: { source } })
-      .pipe(timeout(12000), finalize(() => this.loading = false))
+      .pipe(timeout(12000), finalize(() => { this.loading = false; done(result); }))
       .subscribe({
         next: batch => {
           if (!validBatch(batch, source)) {
+            result = 'failed';
             this.fail(this.i18n.translate(key + 'invalid'));
             return;
           }
+          result = 'done';
           this.rows = batch.items.map(x => this.format(x));
           this.truncated = batch.truncated;
           this.levels = [...new Set(this.rows.map(x => x.level).filter(Boolean))];
@@ -127,6 +143,7 @@ export class AlarmsComponent implements OnInit, OnDestroy {
           }
         },
         error: e => {
+          result = 'failed';
           const handled = [0, 401, 403, 419, 428, 500, 555].includes(e.status);
           if ([401, 403, 419, 428].includes(e.status)) {
             this.rows = [];
@@ -142,11 +159,12 @@ export class AlarmsComponent implements OnInit, OnDestroy {
           this.fail(text, handled);
         }
       });
+    return settled;
   }
 
   private fail(text: string, handled = false): void {
     this.error = text;
-    if (!handled) this.dialogs.actionAlert(text);
+    if (!handled) this.toast.fail(text);
   }
 
   levelLabel(level: string): string {
@@ -162,9 +180,9 @@ export class AlarmsComponent implements OnInit, OnDestroy {
   }
 
   /** 导出当前筛选后的全部行，不只是本页。 */
-  export(): void {
+  export(): Promise<ActionResult> {
     const sheet = alarmSheet(this.filtered, this.t);
-    void this.exporter.save(this.t(key + 'title') + '_' + this.t(key + this.source), sheet.headers, sheet.rows, this.truncated);
+    return this.exporter.saveReport(this.t(key + 'title') + '_' + this.t(key + this.source), sheet.headers, sheet.rows, this.truncated);
   }
 
   reset(): void {

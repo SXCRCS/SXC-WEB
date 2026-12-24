@@ -1,57 +1,62 @@
-<section class="ledger" [attr.aria-label]="key+'title'|translate">
-  <header>
-    <span class="bell">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/>
-      </svg>
-    </span>
-    <div class="title">
-      <h1>{{key+'title'|translate}}</h1>
-      <small>{{key+'subtitle'|translate}}</small>
+<section class="ws-page" [attr.aria-label]="key+'title'|translate">
+  <header class="ws-topbar">
+    <div class="ws-topbar-l">
+      <h2 class="ws-title">{{key+'title'|translate}}</h2>
+      <div class="ws-kpi-group">
+        <span class="ws-kpi-pill tone-primary">
+          <span class="ws-kpi-dot"></span>
+          {{date || (key+'all'|translate)}}
+        </span>
+        <span class="ws-kpi-pill tone-blue">
+          <span class="ws-kpi-dot"></span>
+          @if (loading) {
+            {{key+'reading'|translate}}
+          } @else {
+            <strong><app-roll-number [value]="total" /></strong>
+          }
+        </span>
+      </div>
+    </div>
+    <div class="ws-topbar-r">
+      <app-action-button [label]="key+'refresh'|translate" icon="reload" size="sm" [disabled]="loading" [run]="() => load(page)" />
+      <app-action-button tone="primary" [label]="key+'export'|translate" icon="download" size="sm" [disabled]="!total" [run]="() => export()" />
     </div>
   </header>
-  <div class="analysis" [attr.aria-busy]="loading">
-    <section class="sheet">
-      <div class="filters">
-        <div class="calendar">
-          <input type="search" [value]="barcode" [placeholder]="key+'barcode'|translate" [attr.aria-label]="key+'barcode'|translate"
-            (change)="barcode=$any($event.target).value;load()">
-          <input type="search" [value]="device" [placeholder]="key+'device'|translate" [attr.aria-label]="key+'device'|translate"
-            (change)="device=$any($event.target).value;load()">
-          <input type="date" [value]="date" [attr.aria-label]="key+'date'|translate" (change)="date=$any($event.target).value;load()">
-          <button type="button" (click)="today()">{{key+'today'|translate}}</button>
-          <button type="button" (click)="date='';load()">{{key+'all'|translate}}</button>
-          <button type="button" [disabled]="loading" (click)="load(page)">{{key+'refresh'|translate}}</button>
-        </div>
+
+  <section class="ws-filter-bar">
+    <div class="ws-filter-row">
+      <input nz-input nzSize="small" class="f-in" type="text" [value]="barcode" [placeholder]="key+'barcode'|translate" [attr.aria-label]="key+'barcode'|translate"
+        (change)="barcode=$any($event.target).value;load()">
+      <input nz-input nzSize="small" class="f-in" type="text" [value]="device" [placeholder]="key+'device'|translate" [attr.aria-label]="key+'device'|translate"
+        (change)="device=$any($event.target).value;load()">
+      <app-date-field size="sm" [clearable]="true" [value]="date" [label]="key+'date'|translate" (valueChange)="date=$event;load()" />
+      <app-segment size="sm" [value]="quickDate" (valueChange)="pickQuickDate($event)" [label]="key+'date'|translate">
+        <button appSegmentItem="today">{{key+'today'|translate}}</button>
+        <button appSegmentItem="all">{{key+'all'|translate}}</button>
+      </app-segment>
+    </div>
+  </section>
+
+  <section class="ws-table-pane" [attr.aria-busy]="loading">
+    @if (error) {
+      <div role="alert" class="ws-alert-error">{{error|translate}} <button nz-button nzSize="small" type="button" (click)="load(page)">{{common+'retry'|translate}}</button></div>
+    } @else {
+      <div class="ws-table-scroll">
+        <table class="ws-table">
+          <thead><tr>@for (c of columns; track c) { <th>{{key+c|translate}}</th> }</tr></thead>
+          <tbody>
+            @for (x of rows; track $index) {
+              <tr>@for (cell of cells(x); track $index) { <td>{{cell || '—'}}</td> }</tr>
+            } @empty { @if (!loading) { <tr><td class="none" [attr.colspan]="columns.length">{{key+'empty'|translate}}</td></tr> } }
+          </tbody>
+        </table>
       </div>
-      @if (error) {
-        <div role="alert" class="message error">{{error|translate}} <button type="button" (click)="load(page)">{{common+'retry'|translate}}</button></div>
-      } @else {
-        <div class="scope">
-          <strong>{{date || (key+'all'|translate)}}</strong>
+      @if (pages > 1) {
+        <div class="ws-pager-bar">
           <span>{{loading ? (key+'reading'|translate) : (key+'count'|translate:{count: total})}}</span>
-          <button type="button" class="export" [disabled]="!total || exporting" (click)="export()">{{key+'export'|translate}}</button>
+          <nz-pagination nzSize="small" [nzPageIndex]="page" [nzPageSize]="pageSize" [nzTotal]="total" [nzHideOnSinglePage]="false" [nzDisabled]="loading" (nzPageIndexChange)="load($event)" />
         </div>
-        <div class="scroll">
-          <table>
-            <thead><tr>@for(c of columns; track c){ <th>{{key+c|translate}}</th> }</tr></thead>
-            <tbody>
-              @for(x of rows; track $index){
-                <tr>@for(cell of cells(x); track $index){ <td>{{cell || '—'}}</td> }</tr>
-              } @empty { @if(!loading){ <tr><td class="none" [attr.colspan]="columns.length">{{key+'empty'|translate}}</td></tr> } }
-            </tbody>
-          </table>
-        </div>
-        @if (pages > 1) {
-          <div class="filters">
-            <div class="calendar">
-              <button type="button" [attr.aria-label]="key+'prev'|translate" [disabled]="loading || page===1" (click)="load(page-1)">‹</button>
-              <span>{{page}} / {{pages}}</span>
-              <button type="button" [attr.aria-label]="key+'next'|translate" [disabled]="loading || page===pages" (click)="load(page+1)">›</button>
-            </div>
-          </div>
-        }
       }
-    </section>
-  </div>
+    }
+  </section>
 </section>

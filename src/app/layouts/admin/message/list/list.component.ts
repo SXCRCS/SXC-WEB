@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Output, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
 import { SelectionModel } from '@angular/cdk/collections';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import moment from 'moment';
@@ -6,6 +6,7 @@ import { appSettings } from '@app/core/services/setting.service';
 import { EventService } from '@app/core/services/event.service';
 import { HttpService } from '@app/core/services/http.service';
 import { RouterService } from '@app/core/services/router.service';
+import { ActionResult } from '@app/shared/components/action-button/action-button.component';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -101,8 +102,8 @@ export class MessageListComponent {
   @Output('mark')
   public markEvent: EventEmitter<{ id: number[], flag: boolean }> = new EventEmitter();
 
-  @Output('delete')
-  public deleteEvent: EventEmitter<number[]> = new EventEmitter();
+  @Input()
+  public remove: (id: number[]) => Promise<ActionResult>;
 
   public refresh = async (e?: any) => {
     if (e) {
@@ -182,9 +183,7 @@ export class MessageListComponent {
     });
   };
 
-  public delete = () => {
-    this.deleteEvent.emit(this._selection.selected.map(item => item.id));
-  };
+  public delete = () => this.remove(this._selection.selected.map(item => item.id));
 
   public read = (id: number) => {
     this._routerService.navigate('/message', { id });

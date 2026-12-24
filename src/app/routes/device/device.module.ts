@@ -1,6 +1,5 @@
 import { NgModule } from '@angular/core';
 import { SharedModule } from '@app/shared/shared.module';
-import { TemplatesModule } from '../.templates/templates.module';
 import { AttentionComponent } from './attention/attention.component';
 import { DailyTasksComponent } from './daily-tasks/daily-tasks.component';
 import { DeviceRoutingModule } from './device-routing.module';
@@ -15,7 +14,6 @@ import { MoveVehicleComponent } from './monitor/move-vehicle.component';
 import { MonitorScannerComponent } from './monitor/scanner/scanner.component';
 import { VehicleControllerComponent } from './monitor/vehicle-controller/vehicle-controller.component'; // yzc - 车辆遥控器
 import { DevicerouteComponent } from './vehicle/deviceroute/deviceroute.component'; //  路径状态
-import { DevicerouteEditComponent } from './vehicle/deviceroute/edit/devicerouteedit.component';
 import { VehiclesComponent } from './vehicle/vehicles/vehicles.component';
 
 @NgModule({
@@ -27,9 +25,6 @@ import { VehiclesComponent } from './vehicle/vehicles/vehicles.component';
     MonitorScannerComponent,
     MonitorBinComponent,
     VehicleControllerComponent, // yzc - 车辆遥控器
-    VehiclesComponent,
-    DevicerouteComponent,
-    DevicerouteEditComponent,
   ],
   imports: [
     FloorComponent,
@@ -37,9 +32,10 @@ import { VehiclesComponent } from './vehicle/vehicles/vehicles.component';
     CapacityComponent,
     AttentionComponent,
     DailyTasksComponent,
+    VehiclesComponent,
+    DevicerouteComponent,
     SharedModule,
-    DeviceRoutingModule,
-    TemplatesModule
+    DeviceRoutingModule
   ]
 })
 export class DeviceModule { }

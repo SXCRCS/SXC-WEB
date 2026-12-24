@@ -6,6 +6,9 @@ import { CardLoginComponent } from './auth/login/card-login.component'; // add f
 import { ExpireComponent } from './auth/expire/expire.component';
 import { InitialComponent } from './auth/initial/initial.component';
 import { AdminComponent } from './admin/admin.component';
+import { MenuIndicatorDirective } from './admin/motion/menu-indicator.directive';
+import { PageIconDirective } from './admin/motion/page-icon.directive';
+import { PageMotionDirective } from './admin/motion/page-motion.directive';
 import { ProfileComponent } from './admin/profile/profile.component';
 import { PasswordComponent } from './admin/password/password.component';
 import { MessageComponent } from './admin/message/message.component';
@@ -27,7 +30,10 @@ import { MessageContentComponent } from './admin/message/content/content.compone
     MessageContentComponent
   ],
   imports: [
-    SharedModule
+    SharedModule,
+    MenuIndicatorDirective,
+    PageIconDirective,
+    PageMotionDirective
   ]
 })
 export class LayoutsModule { }

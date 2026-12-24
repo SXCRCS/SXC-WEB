@@ -12,6 +12,8 @@ export interface EquipmentTaskQuery {
   originalDevice?: string;
   barcode?: string;
   number?: string;
+  /** 不要四向车虚段（LanewayVirtual） */
+  excludeVirtual?: boolean;
 }
 
 export interface CreateEquipmentTaskPayload {
@@ -35,6 +37,7 @@ export class EquipmentTaskApi {
       offset: String(query.offset ?? 0),
       limit: String(query.limit ?? 30)
     };
+    if (query.excludeVirtual) params['excludeVirtual'] = 'true';
     if (query.state) params['state'] = query.state;
     if (query.task) params['task'] = query.task;
     if (query.originalDevice) params['originalDevice'] = query.originalDevice;
@@ -46,6 +49,7 @@ export class EquipmentTaskApi {
     );
   }
 
+  /** 一张控制单的全部指令，含四向车虚段（判断取消本段会不会连带取消整单） */
   listByTask(task: string): Promise<unknown> {
     return this.http.get('instructions', { task });
   }

@@ -109,6 +109,7 @@ export function normalizeVehicles(raw: unknown): KernelVehicleSummary[] {
       tier: intOrNull(item.lastLayer),
       currentCell: str(item.currentCell),
       online: item.online === true,
+      enabled: typeof item.enabled === 'boolean' ? item.enabled : null,
       jobId: str(item.jobId),
       routeId: str(item.currentRouteId),
       confirmedStep: intOrNull(item.confirmedStep),
@@ -431,9 +432,7 @@ export function normalizeEquipmentTasks(
 
   const items: EquipmentTaskItem[] = rows.map((row: any) => {
     const rawType = String(row?.type ?? '');
-    const typeKey = rawType === 'LanewayVirtual'
-      ? 'routes.device.types.laneway.instructions.virtual'
-      : i18nMap[rawType] || rawType;
+    const typeKey = i18nMap[rawType] || rawType;
     const translated = typeKey.startsWith('routes.') ? translate(typeKey) : typeKey;
     const typeLabel = translated && translated !== typeKey ? translated : rawType;
 

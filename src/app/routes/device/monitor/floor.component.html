@@ -60,6 +60,9 @@
       <linearGradient id="fork-steel">
         <stop stop-color="#96a8bc"/><stop offset=".32" stop-color="#f7fafe"/><stop offset=".62" stop-color="#d5e0ec"/><stop offset="1" stop-color="#8498ae"/>
       </linearGradient>
+      <linearGradient id="fork-mid-steel">
+        <stop stop-color="#5d738d"/><stop offset=".35" stop-color="#c2d4e7"/><stop offset=".65" stop-color="#8ca3bc"/><stop offset="1" stop-color="#4c627b"/>
+      </linearGradient>
       <linearGradient id="canopy-white" x2="0" y2="1">
         <stop stop-color="#ffffff"/><stop offset=".55" stop-color="#ecf3fb"/><stop offset="1" stop-color="#ccd9e8"/>
       </linearGradient>
@@ -626,6 +629,9 @@
       @let fx2 = rLen - 19.8;
       @let bayMid = (fx1 + fx2) / 2;
       @let tagPos = railCarTagCenter(rcar);
+      @let forkShift = railCarForkShift(rcar);
+      @let forkMidShift = forkShift * 0.48;
+      @let cargoShift = railCarCargoShift(rcar, forkShift);
       <g class="unit rail-car" [class.selected]="rcar.id === selected" [class.pass]="pickMode"
          [attr.transform]="'translate('+rcar.x+' '+rcar.y+')'" role="button"
          [attr.aria-label]="rcar.id" [attr.tabindex]="pickMode ? -1 : 0"
@@ -655,7 +661,10 @@
               <!-- 浅钢色下沉货叉工作舱（不发黑）与双向取放提示微箭 -->
               <rect x="7.0" y="9.6" [attr.width]="rLen - 23.0" [attr.height]="rWid - 19.2" rx="1.8" class="rcar-deck-simple"/>
               <line [attr.x1]="bayMid" y1="11.2" [attr.x2]="bayMid" [attr.y2]="rWid - 11.2" class="rcar-shaft-simple"/>
-              <path class="rcar-dir-simple" [attr.d]="'M'+(bayMid - 3.6)+' 14.0L'+bayMid+' 10.6L'+(bayMid + 3.6)+' 14.0 M'+(bayMid - 3.6)+' '+(rWid - 14.0)+'L'+bayMid+' '+(rWid - 10.6)+'L'+(bayMid + 3.6)+' '+(rWid - 14.0)"/>
+              <path class="rcar-dir-simple" [class.dir-active]="forkShift < 0" [class.dir-dim]="forkShift > 0"
+                    [attr.d]="'M'+(bayMid - 3.6)+' 14.0L'+bayMid+' 10.6L'+(bayMid + 3.6)+' 14.0'"/>
+              <path class="rcar-dir-simple" [class.dir-active]="forkShift > 0" [class.dir-dim]="forkShift < 0"
+                    [attr.d]="'M'+(bayMid - 3.6)+' '+(rWid - 14.0)+'L'+bayMid+' '+(rWid - 10.6)+'L'+(bayMid + 3.6)+' '+(rWid - 14.0)"/>
               <!-- 后置精工控制电柜 -->
               <rect [attr.x]="rLen - 14.4" y="9.6" width="9.2" [attr.height]="rWid - 19.2" rx="1.6" fill="url(#panel-shade)" stroke="#0b1a2c" stroke-opacity=".42" stroke-width=".55"/>
               <line [attr.x1]="rLen - 13.2" y1="11.4" [attr.x2]="rLen - 13.2" [attr.y2]="rWid - 11.4" stroke="#ffffff" stroke-width=".55" opacity=".32"/>
@@ -663,15 +672,34 @@
               <circle [attr.cx]="rLen - 10.8" cy="12.8" r="1.35" [attr.fill]="rLamp" stroke="#ffffff" stroke-width=".45"/>
               <circle [attr.cx]="rLen - 10.8" [attr.cy]="rWid - 12.8" r="1.05" fill="#ff5a2f"/>
               <!-- 悬挑出车身两侧的双向三级伸缩合金双叉齿（两端倒角削尖，层次清晰） -->
-              @for (fx of [fx1, fx2]; track fx) {
-                <path [attr.d]="forkTinePath(fx, rWid, 2.65, 0.3)" transform="translate(0 .7)" fill="#0b1a2c" opacity=".16"/>
-                <path [attr.d]="forkTinePath(fx, rWid, 2.65, 0.3)" fill="url(#fork-steel)" stroke="#44576d" stroke-width=".6"/>
-                <line [attr.x1]="fx" y1="6.0" [attr.x2]="fx" [attr.y2]="rWid - 6.0" stroke="#ffffff" stroke-width=".85" opacity=".68"/>
-                <rect [attr.x]="fx - 1.15" y="13.4" width="2.3" height="6.8" rx=".7" class="rcar-fork-pad"/>
-                <rect [attr.x]="fx - 1.15" [attr.y]="rWid - 20.2" width="2.3" height="6.8" rx=".7" class="rcar-fork-pad"/>
-                <rect [attr.x]="fx - 2.35" y="3.5" width="4.7" height="2.0" rx=".5" fill="#f3a622"/>
-                <rect [attr.x]="fx - 2.35" [attr.y]="rWid - 5.5" width="4.7" height="2.0" rx=".5" fill="#f3a622"/>
-              }
+              <g class="rcar-fork-base">
+                @for (fx of [fx1, fx2]; track fx) {
+                  <rect [attr.x]="fx - 2.55" y="5.8" width="5.1" [attr.height]="rWid - 11.6" rx="1.0" class="rcar-fork-base-beam"/>
+                  <rect [attr.x]="fx - 0.95" y="7.6" width="1.9" [attr.height]="rWid - 15.2" rx=".5" class="rcar-fork-base-slot"/>
+                  <line [attr.x1]="fx - 2.65" y1="8.8" [attr.x2]="fx + 2.65" y2="8.8" class="rcar-fork-roller"/>
+                  <line [attr.x1]="fx - 2.65" [attr.y1]="rWid - 8.8" [attr.x2]="fx + 2.65" [attr.y2]="rWid - 8.8" class="rcar-fork-roller"/>
+                }
+              </g>
+              <g class="rcar-fork-mid" [class.active]="forkShift !== 0" [style.transform]="'translateY(' + forkMidShift + 'px)'">
+                @for (fx of [fx1, fx2]; track fx) {
+                  <rect [attr.x]="fx - 2.05" y="5.4" width="4.1" [attr.height]="rWid - 10.8" rx=".85" transform="translate(0 .5)" fill="#0b1a2c" opacity=".16"/>
+                  <rect [attr.x]="fx - 2.05" y="5.4" width="4.1" [attr.height]="rWid - 10.8" rx=".85" fill="url(#fork-mid-steel)" stroke="#243a54" stroke-width=".5"/>
+                  <rect [attr.x]="fx - 0.65" y="7.8" width="1.3" [attr.height]="rWid - 15.6" rx=".4" fill="#1d324b" opacity=".62"/>
+                  <rect [attr.x]="fx - 2.05" y="5.4" width="4.1" height="2.4" rx=".6" fill="#1f3652"/>
+                  <rect [attr.x]="fx - 2.05" [attr.y]="rWid - 7.8" width="4.1" height="2.4" rx=".6" fill="#1f3652"/>
+                }
+              </g>
+              <g class="rcar-fork-stage" [style.transform]="'translateY(' + forkShift + 'px)'">
+                @for (fx of [fx1, fx2]; track fx) {
+                  <path [attr.d]="forkTinePath(fx, rWid, 2.65, 0.3)" transform="translate(0 .7)" fill="#0b1a2c" opacity=".16"/>
+                  <path [attr.d]="forkTinePath(fx, rWid, 2.65, 0.3)" fill="url(#fork-steel)" stroke="#44576d" stroke-width=".6"/>
+                  <line [attr.x1]="fx" y1="6.0" [attr.x2]="fx" [attr.y2]="rWid - 6.0" stroke="#ffffff" stroke-width=".85" opacity=".68"/>
+                  <rect [attr.x]="fx - 1.15" y="13.4" width="2.3" height="6.8" rx=".7" class="rcar-fork-pad"/>
+                  <rect [attr.x]="fx - 1.15" [attr.y]="rWid - 20.2" width="2.3" height="6.8" rx=".7" class="rcar-fork-pad"/>
+                  <rect [attr.x]="fx - 2.35" y="3.5" width="4.7" height="2.0" rx=".5" fill="#f3a622"/>
+                  <rect [attr.x]="fx - 2.35" [attr.y]="rWid - 5.5" width="4.7" height="2.0" rx=".5" fill="#f3a622"/>
+                }
+              </g>
             </g>
           </g>
         } @else if (detail === 'far') {
@@ -709,7 +737,10 @@
             <rect x="6.8" y="9.6" [attr.width]="rLen - 23.0" [attr.height]="rWid - 19.2" rx="1.8" fill="url(#panel-shade)" stroke="#7fa7d4" stroke-opacity=".42" stroke-width=".65"/>
             <line [attr.x1]="bayMid" y1="11.0" [attr.x2]="bayMid" [attr.y2]="rWid - 11.0" stroke="#9ec0e6" stroke-width="1.4" opacity=".68"/>
             <rect [attr.x]="bayMid - 2.3" [attr.y]="rWid/2 - 4.8" width="4.6" height="9.6" rx="1" fill="#1d3555" stroke="#85aed8" stroke-width=".55"/>
-            <path class="rcar-dir-rich" [attr.d]="'M'+(bayMid - 3.6)+' 14.2L'+bayMid+' 10.7L'+(bayMid + 3.6)+' 14.2 M'+(bayMid - 3.6)+' '+(rWid - 14.2)+'L'+bayMid+' '+(rWid - 10.7)+'L'+(bayMid + 3.6)+' '+(rWid - 14.2)"/>
+            <path class="rcar-dir-rich" [class.dir-active]="forkShift < 0" [class.dir-dim]="forkShift > 0"
+                  [attr.d]="'M'+(bayMid - 3.6)+' 14.2L'+bayMid+' 10.7L'+(bayMid + 3.6)+' 14.2'"/>
+            <path class="rcar-dir-rich" [class.dir-active]="forkShift > 0" [class.dir-dim]="forkShift < 0"
+                  [attr.d]="'M'+(bayMid - 3.6)+' '+(rWid - 14.2)+'L'+bayMid+' '+(rWid - 10.7)+'L'+(bayMid + 3.6)+' '+(rWid - 14.2)"/>
             <!-- 后置 Sculta 珠光白弧面电控顶罩（+X 端） -->
             <rect [attr.x]="rLen - 15.0" y="9.6" width="10.4" [attr.height]="rWid - 19.2" rx="1.8" fill="#162b47" stroke="#8fb3d9" stroke-width=".55"/>
             <rect [attr.x]="rLen - 14.0" y="10.6" width="8.4" [attr.height]="rWid - 21.2" rx="1.3" fill="url(#canopy-white)"/>
@@ -720,28 +751,49 @@
             <circle [attr.cx]="rLen - 9.8" cy="13.2" r="1.5" [attr.fill]="rLamp" stroke="#102238" stroke-width=".55"/>
             <circle [attr.cx]="rLen - 9.8" [attr.cy]="rWid - 13.2" r="1.15" fill="#ff5a2f" stroke="#102238" stroke-width=".45"/>
             <!-- 两根悬挑式三级伸缩削尖合金货叉齿（明显探出车身两侧，呈现精工拉丝钢质感） -->
-            @for (fx of [fx1, fx2]; track fx) {
-              <path [attr.d]="forkTinePath(fx, rWid, 2.85, 0.2)" transform="translate(0 .8)" fill="#09182c" opacity=".24"/>
-              <path [attr.d]="forkTinePath(fx, rWid, 2.85, 0.2)" fill="url(#fork-steel)" stroke="#163050" stroke-width=".7"/>
-              <!-- 内嵌导轨滑槽与拉丝高光 -->
-              <rect [attr.x]="fx - 0.85" y="6.8" width="1.7" [attr.height]="rWid - 13.6" rx=".65" fill="#233c59" opacity=".68"/>
-              <line [attr.x1]="fx - 1.5" y1="6.0" [attr.x2]="fx - 1.5" [attr.y2]="rWid - 6.0" stroke="#ffffff" stroke-width=".65" opacity=".72"/>
-              <!-- 托盘防滑接触垫 -->
-              <rect [attr.x]="fx - 1.45" y="13.6" width="2.9" height="6.8" rx=".7" fill="#1b304b" stroke="#6c8eb5" stroke-width=".35"/>
-              <rect [attr.x]="fx - 1.45" [attr.y]="rWid - 20.4" width="2.9" height="6.8" rx=".7" fill="#1b304b" stroke="#6c8eb5" stroke-width=".35"/>
-              <!-- 叉尖琥珀安全环 + 微型光学测距点 -->
-              <rect [attr.x]="fx - 2.45" y="3.4" width="4.9" height="2.2" rx=".5" fill="#ffad1f"/>
-              <rect [attr.x]="fx - 2.45" [attr.y]="rWid - 5.6" width="4.9" height="2.2" rx=".5" fill="#ffad1f"/>
-              <circle [attr.cx]="fx" cy="1.8" r=".8" fill="#18f5ff"/>
-              <circle [attr.cx]="fx" [attr.cy]="rWid - 1.8" r=".8" fill="#18f5ff"/>
-            }
+            <g class="rcar-fork-base rich">
+              @for (fx of [fx1, fx2]; track fx) {
+                <rect [attr.x]="fx - 2.75" y="5.6" width="5.5" [attr.height]="rWid - 11.2" rx="1.05" class="rcar-fork-base-beam"/>
+                <rect [attr.x]="fx - 1.05" y="7.6" width="2.1" [attr.height]="rWid - 15.2" rx=".55" class="rcar-fork-base-slot"/>
+                <line [attr.x1]="fx - 2.85" y1="8.6" [attr.x2]="fx + 2.85" y2="8.6" class="rcar-fork-roller"/>
+                <line [attr.x1]="fx - 2.85" [attr.y1]="rWid - 8.6" [attr.x2]="fx + 2.85" [attr.y2]="rWid - 8.6" class="rcar-fork-roller"/>
+              }
+            </g>
+            <g class="rcar-fork-mid" [class.active]="forkShift !== 0" [style.transform]="'translateY(' + forkMidShift + 'px)'">
+              @for (fx of [fx1, fx2]; track fx) {
+                <rect [attr.x]="fx - 2.25" y="5.2" width="4.5" [attr.height]="rWid - 10.4" rx=".9" transform="translate(0 .6)" fill="#09182c" opacity=".22"/>
+                <rect [attr.x]="fx - 2.25" y="5.2" width="4.5" [attr.height]="rWid - 10.4" rx=".9" fill="url(#fork-mid-steel)" stroke="#162e4b" stroke-width=".55"/>
+                <rect [attr.x]="fx - 0.75" y="7.6" width="1.5" [attr.height]="rWid - 15.2" rx=".45" fill="#172c46" opacity=".68"/>
+                <rect [attr.x]="fx - 2.25" y="5.2" width="4.5" height="2.6" rx=".65" fill="#162c47"/>
+                <rect [attr.x]="fx - 2.25" [attr.y]="rWid - 7.8" width="4.5" height="2.6" rx=".65" fill="#162c47"/>
+              }
+            </g>
+            <g class="rcar-fork-stage" [style.transform]="'translateY(' + forkShift + 'px)'">
+              @for (fx of [fx1, fx2]; track fx) {
+                <path [attr.d]="forkTinePath(fx, rWid, 2.85, 0.2)" transform="translate(0 .8)" fill="#09182c" opacity=".24"/>
+                <path [attr.d]="forkTinePath(fx, rWid, 2.85, 0.2)" fill="url(#fork-steel)" stroke="#163050" stroke-width=".7"/>
+                <!-- 内嵌导轨滑槽与拉丝高光 -->
+                <rect [attr.x]="fx - 0.85" y="6.8" width="1.7" [attr.height]="rWid - 13.6" rx=".65" fill="#233c59" opacity=".68"/>
+                <line [attr.x1]="fx - 1.5" y1="6.0" [attr.x2]="fx - 1.5" [attr.y2]="rWid - 6.0" stroke="#ffffff" stroke-width=".65" opacity=".72"/>
+                <!-- 托盘防滑接触垫 -->
+                <rect [attr.x]="fx - 1.45" y="13.6" width="2.9" height="6.8" rx=".7" fill="#1b304b" stroke="#6c8eb5" stroke-width=".35"/>
+                <rect [attr.x]="fx - 1.45" [attr.y]="rWid - 20.4" width="2.9" height="6.8" rx=".7" fill="#1b304b" stroke="#6c8eb5" stroke-width=".35"/>
+                <!-- 叉尖琥珀安全环 + 微型光学测距点 -->
+                <rect [attr.x]="fx - 2.45" y="3.4" width="4.9" height="2.2" rx=".5" fill="#ffad1f"/>
+                <rect [attr.x]="fx - 2.45" [attr.y]="rWid - 5.6" width="4.9" height="2.2" rx=".5" fill="#ffad1f"/>
+                <circle [attr.cx]="fx" cy="1.8" r=".8" fill="#18f5ff"/>
+                <circle [attr.cx]="fx" [attr.cy]="rWid - 1.8" r=".8" fill="#18f5ff"/>
+              }
+            </g>
           </g>
         }
         @if (rcar.data?.data?.loaded) {
           <g [attr.transform]="'translate('+(tagPos.x - 11.5)+' '+(tagPos.y - 11.5)+')'">
-            <rect x="0" y="0" width="23" height="23" rx="2.4" class="goods"/>
-            <rect x="0" y="0" width="23" height="23" rx="2.4" fill="url(#deck-shade)" opacity=".35"/>
-            <path d="M1 6.8H22 M9.2 0.6V6.8H13.8V0.6" fill="none" stroke="var(--map-goods-tape, #f0d7b8)" opacity=".92" stroke-width="1.35"/>
+            <g class="rcar-cargo" [style.transform]="'translate(' + cargoShift.x + 'px,' + cargoShift.y + 'px)'">
+              <rect x="0" y="0" width="23" height="23" rx="2.4" class="goods"/>
+              <rect x="0" y="0" width="23" height="23" rx="2.4" fill="url(#deck-shade)" opacity=".35"/>
+              <path d="M1 6.8H22 M9.2 0.6V6.8H13.8V0.6" fill="none" stroke="var(--map-goods-tape, #f0d7b8)" opacity=".92" stroke-width="1.35"/>
+            </g>
           </g>
         }
         <!-- 正立高对比车号牌（精准嵌于双叉臂之间中空舱，详尽白底黑字 / 简洁深钢白字，与四向车严格同款） -->
@@ -790,7 +842,7 @@
     @for (car of vehicles; track car.id) {
       @let cargoText = (('routes.device.monitor.floor.' + (car.loaded ? 'vehicleCargo' : 'vehicleEmpty')) | translate)
         + (loaded.has(car.cell) ? ' · ' + ('routes.device.monitor.floor.cellCargo' | translate) : '');
-      <g class="car" [class.selected]="car.id === selected" [class.pass]="pickMode" [class.muted]="car.state === 'disabled' || car.state === 'offline'" [class.error]="car.state === 'error'"
+      <g class="car" [class.selected]="car.id === selected" [class.pass]="pickMode" [class.muted]="car.state === 'disabled' || car.state === 'offline'" [class.error]="car.state === 'error'" [class.charging]="car.state === 'charging'"
          [style.transform]="'translate('+car.x+'px,'+car.y+'px)'" [style.color]="'var(--state-'+car.state+', var(--state-offline))'" [attr.tabindex]="pickMode ? -1 : 0" role="button"
          [attr.aria-label]="car.id+' '+car.cell+' · '+cargoText" (click)="carClick(car.id)" (keydown.enter)="carClick(car.id,true)">
         <title>{{car.id}} · {{car.cell}} · {{ ('routes.device.monitor.states.'+car.state) | translate }} · {{cargoText}}</title>
@@ -811,7 +863,7 @@
           }
         } @else {
           @if (detail === 'near' && !['offline', 'disabled'].includes(car.state)) { <rect class="glow" x="0.5" y="0.5" width="39" height="39" rx="5.5"/> }
-          @if ((detail === 'near' && car.state === 'running') || car.state === 'error') { <rect class="pulse" x="2" y="2" width="36" height="36" rx="4.5"/> }
+          @if ((detail === 'near' && ['running', 'charging'].includes(car.state)) || car.state === 'error') { <rect class="pulse" x="2" y="2" width="36" height="36" rx="4.5"/> }
           <use [attr.href]="rich ? '#shuttle' : '#shuttle-simple'"/>
           @if (!rich) {
             @if (car.state === 'disabled') {
@@ -897,7 +949,7 @@
       </span>
     }
     @for (route of routes; track route.id) {
-      <button type="button" class="route-summary" [class.focused]="route.id === selected"
+      <button type="button" class="app-tile route-summary" [class.is-on]="route.id === selected"
               [style.--route-color]="route.color" [disabled]="pickMode" (click)="inspect.emit(route.id)">
         <i></i><strong>{{route.id}}</strong> → {{route.end.id}}
       </button>
@@ -917,14 +969,10 @@
       </span>
     </div>
   <div class="dock-island dock-controls">
-    <div class="route-switch" role="group" [attr.aria-label]="'routes.device.monitor.floor.routes' | translate">
-      <button type="button" [attr.aria-pressed]="routeMode === 'single'" (click)="toggleRoute('single')">
-        {{ 'routes.device.monitor.floor.single' | translate }}
-      </button>
-      <button type="button" [attr.aria-pressed]="routeMode === 'all'" (click)="toggleRoute('all')">
-        {{ 'routes.device.monitor.floor.allRoutes' | translate }}
-      </button>
-    </div>
+    <app-segment [value]="routeMode" (valueChange)="toggleRoute($event ?? routeMode)" [clearable]="true" [label]="'routes.device.monitor.floor.routes' | translate">
+      <button appSegmentItem="single">{{ 'routes.device.monitor.floor.single' | translate }}</button>
+      <button appSegmentItem="all">{{ 'routes.device.monitor.floor.allRoutes' | translate }}</button>
+    </app-segment>
     @if (routeMode !== 'off') {
       <span class="route-key">
         <b></b>{{ 'routes.device.monitor.floor.sent' | translate }}
@@ -942,16 +990,14 @@
       <span class="route-status" role="status">{{ ('routes.device.monitor.floor.' + routeState) | translate }}</span>
     }
     <span class="dock-sep" aria-hidden="true"></span>
-    <div class="route-switch">
-      <button type="button" class="rich-switch" [attr.aria-pressed]="rich" (click)="toggleRich()"
-              [attr.title]="('routes.device.monitor.floor.' + (rich ? 'richOff' : 'richOn')) | translate">
-        {{ 'routes.device.monitor.floor.rich' | translate }}
-      </button>
-    </div>
+    <button nz-button nzSize="small" type="button" [nzType]="rich ? 'primary' : 'default'" [attr.aria-pressed]="rich" (click)="toggleRich()"
+            [attr.title]="('routes.device.monitor.floor.' + (rich ? 'richOff' : 'richOn')) | translate">
+      {{ 'routes.device.monitor.floor.rich' | translate }}
+    </button>
     <div class="zoom-bar">
-      <button type="button" (click)="scale(.8)" [disabled]="zoom <= projection.minZoom" [attr.aria-label]="'routes.device.monitor.floor.out' | translate">−</button>
-      <button type="button" (click)="reset()" [attr.title]="'routes.device.monitor.floor.fit' | translate">{{ 'routes.device.monitor.floor.reset' | translate }} · {{ zoom | percent }}</button>
-      <button type="button" (click)="scale(1.25)" [disabled]="zoom >= projection.maxZoom" [attr.aria-label]="'routes.device.monitor.floor.in' | translate">＋</button>
+      <button nz-button nzType="text" nzSize="small" type="button" (click)="scale(.8)" [disabled]="zoom <= projection.minZoom" [attr.aria-label]="'routes.device.monitor.floor.out' | translate"><i nz-icon nzType="minus"></i></button>
+      <button nz-button nzType="text" nzSize="small" type="button" (click)="reset()" [attr.title]="'routes.device.monitor.floor.fit' | translate">{{ 'routes.device.monitor.floor.reset' | translate }} · {{ zoom | percent }}</button>
+      <button nz-button nzType="text" nzSize="small" type="button" (click)="scale(1.25)" [disabled]="zoom >= projection.maxZoom" [attr.aria-label]="'routes.device.monitor.floor.in' | translate"><i nz-icon nzType="plus"></i></button>
     </div>
   </div>
 </div>

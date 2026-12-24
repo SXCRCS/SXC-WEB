@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input } from '@angular/core';
 import { NzModalRef } from 'ng-zorro-antd/modal';
 import { HttpService } from '@app/core/services/http.service';
-import { DialogService } from '@app/core/services/dialog.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { ToastService } from '@app/core/services/toast.service';
 
@@ -47,7 +46,7 @@ export class MoveVehicleComponent {
   error = '';
 
   constructor(public modal: NzModalRef, private http: HttpService, private i18n: I18nService,
-              private toast: ToastService, private cdr: ChangeDetectorRef, private dialogs: DialogService) {}
+              private toast: ToastService, private cdr: ChangeDetectorRef) {}
 
   async submit(): Promise<void> {
     if (this.sending || this.locked || !this.data?.cell || !this.data.vehicles.includes(this.vehicle)) return;
@@ -64,7 +63,7 @@ export class MoveVehicleComponent {
       }
       if (result?.done !== true) return this.unconfirmed(false);
       this.locked = true;
-      this.toast.show(this.text(result.message) || this.i18n.translate('routes.device.monitor.moveAccepted'));
+      this.toast.success(this.text(result.message) || this.i18n.translate('routes.device.monitor.moveAccepted'));
       this.modal.close(true);
     } catch (e: any) {
       const status = Number(e?.status);
@@ -83,7 +82,7 @@ export class MoveVehicleComponent {
     } finally {
       this.sending = false;
       this.cdr.markForCheck();
-      if (this.error) this.dialogs.actionAlert(this.error);
+      if (this.error) this.toast.fail(this.error);
     }
   }
 

@@ -34,7 +34,8 @@
     margin-bottom: 16px;
     padding: 12px 16px;
     border: 1px solid var(--app-border);
-    border-radius: var(--app-radius-lg);
+    border-radius: var(--app-shape-lg);
+    corner-shape: var(--app-corner);
     background: var(--app-bg-card);
 
     &__head {

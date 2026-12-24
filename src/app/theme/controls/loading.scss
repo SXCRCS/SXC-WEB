@@ -1,0 +1,53 @@
+// 区块和表格刷新：不蒙层、不转圈，内容照常可看可点，只在顶部扫一道细线。
+// 稍等一下再出现，很快就返回的请求不闪。单独使用的 nz-spin（没有包住内容）不受影响
+.ant-spin-nested-loading > div > .ant-spin {
+  height: 2px;
+  max-height: none;
+  overflow: hidden;
+
+  .ant-spin-dot {
+    display: none;
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--app-primary);
+    transform-origin: 0 0;
+    animation: app-refresh 1.2s var(--app-ease-move) .2s infinite backwards;
+  }
+}
+
+.ant-spin-blur {
+  opacity: 1;
+  pointer-events: auto;
+  user-select: auto;
+
+  &::after {
+    opacity: 0;
+  }
+}
+
+@keyframes app-refresh {
+  from {
+    transform: translateX(-32%) scaleX(.32);
+  }
+
+  to {
+    transform: translateX(100%) scaleX(.32);
+  }
+}
+
+.ant-skeleton-content .ant-skeleton-paragraph > li {
+  height: 12px;
+  background: color-mix(in srgb, var(--app-text-3) 16%, transparent);
+  border-radius: 4px;
+}
+
+// 减少动画：细线停在顶部，仍看得出在刷新
+@media (prefers-reduced-motion: reduce) {
+  .ant-spin-nested-loading > div > .ant-spin::before {
+    animation: none;
+  }
+}

@@ -63,7 +63,7 @@ export class ProfileComponent implements OnInit {
       avatar: base64
     }).catch(e => {
       if (e.status == 422) {
-        this._toastService.show(this._i18nService.translate(`server.${e.error.errorMessage}`));
+        this._toastService.fail(this._i18nService.translate(`server.${e.error.errorMessage}`));
       }
     }) !== undefined;
     if (res) {

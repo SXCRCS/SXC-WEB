@@ -162,7 +162,7 @@ export class MonitorInstructComponent implements OnInit {
         barcode: this.form.controls.barcode.value
       })).catch(() => undefined);
     if (res !== undefined) {
-      this._toastService.show(this._i18nService.translate('shared.notification.success'));
+      this._toastService.success(this._i18nService.translate('shared.notification.success'));
       this._modalRef.close();
     }
   }

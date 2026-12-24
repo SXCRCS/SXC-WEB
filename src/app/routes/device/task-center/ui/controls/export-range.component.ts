@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, Input, signal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
-import { SmartActionBtnComponent } from './smart-action-btn.component';
+import { ActionButtonComponent, ActionResult } from '@app/shared/components/action-button/action-button.component';
+import { DateRangeComponent } from '@app/shared/components/date/date-range.component';
 
 export interface ExportRangeEvent { key: string; from: string; to: string; }
 
@@ -10,43 +10,31 @@ export interface ExportRangeEvent { key: string; from: string; to: string; }
 @Component({
   selector: 'app-export-range',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, SmartActionBtnComponent],
+  imports: [TranslatePipe, ActionButtonComponent, DateRangeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <span class="range" [class.bad]="!valid">
-      <input type="date" [attr.aria-label]="key + 'from' | translate" [ngModel]="from()" (ngModelChange)="from.set($event)">
-      <span>–</span>
-      <input type="date" [attr.aria-label]="key + 'to' | translate" [ngModel]="to()" (ngModelChange)="to.set($event)">
-    </span>
+    <app-date-range
+      [from]="from()"
+      [to]="to()"
+      [invalid]="!valid"
+      [label]="(key + 'from' | translate) + ' – ' + (key + 'to' | translate)"
+      (rangeChange)="from.set($event.from); to.set($event.to)" />
     @for (a of actions; track a.key) {
-      <app-smart-action-btn
+      <app-action-button
         [label]="a.label | translate"
         size="sm"
-        [state]="busy === a.key ? 'loading' : 'idle'"
-        [disabled]="!valid || !!busy"
-        [tooltip]="valid ? '' : (key + 'rangeInvalid' | translate)"
-        (clicked)="run.emit({ key: a.key, from: from(), to: to() })" />
+        [disabled]="!valid"
+        [hint]="valid ? '' : (key + 'rangeInvalid' | translate)"
+        [run]="() => run({ key: a.key, from: from(), to: to() })" />
     }
   `,
   styles: [`
     :host { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .range {
-      display: inline-flex;
-      align-items: center;
-      border: 1px solid var(--app-border);
-      border-radius: 6px;
-      background: var(--app-bg-card);
-      color: var(--app-text-2);
-    }
-    .range.bad { border-color: var(--app-error); }
-    input { width: 118px; height: 25px; padding: 0 6px; border: 0; background: transparent; color: var(--app-text); font-size: 12px; }
-    :host-context(.theme-dark) input { color-scheme: dark; }
   `]
 })
 export class ExportRangeComponent {
   @Input({ required: true }) actions: { key: string; label: string }[] = [];
-  @Input() busy = '';
-  @Output() run = new EventEmitter<ExportRangeEvent>();
+  @Input({ required: true }) run: (range: ExportRangeEvent) => Promise<ActionResult>;
 
   readonly key = 'routes.device.kernelFlow.history.';
   readonly from = signal(moment().format('YYYY-MM-DD'));

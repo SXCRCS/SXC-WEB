@@ -52,8 +52,8 @@ function compareValues(a: SortValue, b: SortValue, direction: 1 | -1): number {
         <tr>
           @for (c of columns; track c) {
             <th [attr.aria-sort]="ariaSort(c)">
-              <button type="button" [attr.title]="sortHint(c) | translate" (click)="toggleSort(c)">
-                {{ key + c | translate }}<span class="sort-arrow" [class.on]="sortColumn === c" aria-hidden="true">{{ sortMark(c) }}</span>
+              <button type="button" class="app-plain ws-sort" [class.active]="sortColumn === c" (click)="toggleSort(c)">
+                {{ key + c | translate }}<span class="ws-sort-arrow" aria-hidden="true">{{ sortMark(c) }}</span>
               </button>
             </th>
           }
@@ -69,30 +69,29 @@ function compareValues(a: SortValue, b: SortValue, direction: 1 | -1): number {
             [class.unknown]="f.state === 'Unknown'"
             [class.selected]="f.jobId != null && f.jobId === selectedJob"
             [class.pickable]="pickable"
-            [attr.title]="pickable ? (key + 'pickHint' | translate) : null"
             (click)="pickable && pick.emit(f)">
             <td>
               @if (f.rmsId != null) {
-                <span class="veh-chip">{{ f.rmsId }}</span>
+                <span class="app-tag">{{ f.rmsId }}</span>
               } @else { -- }
             </td>
             <td class="ids" [attr.title]="f.jobId"><b>{{ f.taskNo || '--' }}</b>@if (f.jobId) { <small>{{ f.jobId }}</small> }</td>
-            <td class="mono">{{ f.barcode || '--' }}</td>
+            <td class="ws-mono">{{ f.barcode || '--' }}</td>
             <td class="ids route-cell" [attr.title]="f.routeId">{{ f.routeId || '--' }}</td>
             <td class="seq-cell">{{ f.seq }}</td>
-            <td><span class="kind-tag">{{ frameLabel('kinds', f.kind) }}</span></td>
-            <td class="mono path-cell">{{ f.fromCell || '--' }} <span class="arrow">→</span> {{ f.toCell || '--' }}</td>
+            <td><span class="app-tag">{{ frameLabel('kinds', f.kind) }}</span></td>
+            <td class="ws-mono path-cell">{{ f.fromCell || '--' }} <span class="arrow">→</span> {{ f.toCell || '--' }}</td>
             <td>
               @if (f.axis != null) {
-                <span class="axis-tag" [class.sub]="f.axis === 1">{{ key + 'axes.' + f.axis | translate }}</span>
+                <span class="app-tag" [class.tone-cyan]="f.axis === 1" [class.tone-blue]="f.axis !== 1">{{ key + 'axes.' + f.axis | translate }}</span>
               } @else { -- }
             </td>
             <td><span [class]="'app-status small tone-' + tone(f.state)">{{ frameLabel('states', f.state) }}</span></td>
             <td><span class="active-flag" [class.on]="f.active">{{ key + (f.active ? 'activeOn' : 'activeOff') | translate }}</span></td>
-            <td class="mono">{{ f.wireCommandId || '--' }}</td>
-            <td class="mono time-cell">{{ time(f.createdAt) }}</td>
-            <td class="mono time-cell">{{ time(f.startedAt) }}</td>
-            <td class="mono time-cell">{{ time(f.finishedAt) }}</td>
+            <td class="ws-mono">{{ f.wireCommandId || '--' }}</td>
+            <td class="ws-mono time-cell">{{ time(f.createdAt) }}</td>
+            <td class="ws-mono time-cell">{{ time(f.startedAt) }}</td>
+            <td class="ws-mono time-cell">{{ time(f.finishedAt) }}</td>
             <td class="dur-cell">{{ used(f) }}</td>
           </tr>
         } @empty {
@@ -106,17 +105,12 @@ function compareValues(a: SortValue, b: SortValue, direction: 1 | -1): number {
     table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--app-text); }
     th, td { padding: 7px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--app-border-split); }
     th { position: sticky; top: 0; z-index: 2; padding: 0; background: var(--app-bg-table-header); color: var(--app-text-2); font-weight: 650; border-bottom: 1px solid var(--app-border); }
-    th button { display: flex; align-items: center; gap: 4px; width: 100%; padding: 8px 10px; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
-    th button:hover { color: var(--app-text); }
-    th button:focus-visible { outline: 2px solid var(--app-primary); outline-offset: -2px; }
-    .sort-arrow { font-size: 10px; line-height: 1; color: var(--app-text-3); opacity: 0; transition: opacity .12s; }
-    th:hover .sort-arrow, th button:focus-visible .sort-arrow, .sort-arrow.on { opacity: 1; }
-    .sort-arrow.on { color: var(--app-primary); }
+    th button { display: flex; align-items: center; gap: 4px; width: 100%; padding: 8px 10px; white-space: nowrap; }
 
     // 同一路线号始终同色，路线之间深浅深浅循环交替
     tbody tr {
       background: var(--app-bg-card);
-      transition: background .1s ease;
+      transition: background var(--app-dur-fast);
     }
     tbody tr td:first-child {
       box-shadow: inset 3px 0 0 color-mix(in srgb, var(--app-primary) 28%, transparent);
@@ -147,52 +141,16 @@ function compareValues(a: SortValue, b: SortValue, direction: 1 | -1): number {
     tbody tr.unknown { background: var(--app-error-bg); }
     tr.unknown td:first-child { box-shadow: inset 4px 0 0 var(--app-error); }
 
-    .veh-chip {
-      display: inline-flex;
-      align-items: center;
-      padding: 1px 7px;
-      border-radius: 5px;
-      background: var(--app-bg);
-      border: 1px solid var(--app-border-split);
-      font-weight: 700;
-      font-size: 12px;
-      color: var(--app-text);
-    }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     .time-cell { color: var(--app-text-2); }
     .route-cell { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; color: var(--app-text); }
     .seq-cell { font-weight: 600; color: var(--app-text-2); }
     .path-cell .arrow { color: var(--app-text-3); padding-inline: 2px; }
-    .kind-tag {
-      display: inline-flex;
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: var(--app-bg);
-      border: 1px solid var(--app-border-split);
-      color: var(--app-text);
-      font-size: 11px;
-      font-weight: 550;
-    }
-    .axis-tag {
-      display: inline-flex;
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: var(--app-primary-bg);
-      color: var(--app-info-text, var(--app-info));
-      font-size: 11px;
-      font-weight: 550;
-      &.sub {
-        background: color-mix(in srgb, var(--app-cyan) 12%, transparent);
-        color: var(--app-cyan-text, var(--app-cyan));
-      }
-    }
     .active-flag {
       color: var(--app-text-3);
       font-size: 11px;
       &.on { color: var(--app-info-text, var(--app-info)); font-weight: 650; }
     }
     .dur-cell { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; color: var(--app-text); }
-    .app-status.small { padding: 0 8px; font-size: 11px; line-height: 18px; }
     .ids { max-width: 196px; overflow: hidden; text-overflow: ellipsis; }
     .ids small { margin-left: 6px; font-size: 11px; color: var(--app-text-3); }
     .none { padding: 30px; text-align: center; color: var(--app-text-3); }
@@ -254,12 +212,6 @@ export class DeviceTaskTableComponent {
   sortMark(col: ColumnKey): string {
     if (this.sortColumn !== col) return '↕';
     return this.sortDir === 'asc' ? '↑' : '↓';
-  }
-
-  /** 表头悬停提示的 i18n key。 */
-  sortHint(col: ColumnKey): string {
-    const suffix = this.sortColumn !== col ? 'sortHint' : this.sortDir === 'asc' ? 'sortAscHint' : 'sortDescHint';
-    return this.key + suffix;
   }
 
   frameLabel(group: 'kinds' | 'states', value: string): string {

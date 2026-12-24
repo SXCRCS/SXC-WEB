@@ -1,0 +1,272 @@
+<div class="mwt-wrap">
+  <header class="mwt-head">
+    <div class="mwt-title-row">
+      <h3>{{ 'wmsSimulation.title' | translate }}</h3>
+      <span class="app-tag tone-blue">{{ 'wmsSimulation.testTool' | translate }}</span>
+    </div>
+    <div class="mwt-head-actions">
+      <button nz-button nzSize="small" type="button" [nzLoading]="loading()" [disabled]="sending()" (click)="reload()">
+        <i nz-icon nzType="reload"></i>{{ 'wmsSimulation.refresh' | translate }}
+      </button>
+      <button nz-button nzType="text" nzSize="small" type="button" [attr.aria-label]="'shared.dialog.close' | translate" (click)="close()">
+        <i nz-icon nzType="close"></i>
+      </button>
+    </div>
+  </header>
+
+  <div class="mwt-body">
+    @if (loadFailed()) {
+      <nz-alert nzType="error" nzShowIcon [nzMessage]="'wmsSimulation.loadFailed' | translate" />
+    }
+
+    <section class="mwt-row mwt-top-row">
+      <div class="mwt-field">
+        <label>{{ 'wmsSimulation.type' | translate }}</label>
+        <nz-radio-group nzButtonStyle="solid" [(ngModel)]="taskType" [nzDisabled]="sending()" (ngModelChange)="onTypeChange()">
+          <label nz-radio-button [nzValue]="1">{{ 'wmsSimulation.inbound' | translate }}</label>
+          <label nz-radio-button [nzValue]="2">{{ 'wmsSimulation.outbound' | translate }}</label>
+          <label nz-radio-button [nzValue]="3">{{ 'wmsSimulation.move' | translate }}</label>
+        </nz-radio-group>
+      </div>
+
+      <div class="mwt-field mwt-tier-field">
+        <label>{{ 'wmsSimulation.layer' | translate }}</label>
+        <nz-select [(ngModel)]="layer" [nzDisabled]="sending() || loading()" (ngModelChange)="onLayerChange()">
+          @for (l of view()?.layers ?? [layer]; track l) {
+            <nz-option [nzValue]="l" [nzLabel]="l + 'F'" />
+          }
+        </nz-select>
+      </div>
+
+      <div class="mwt-stats ws-mono">
+        <span>{{ 'wmsSimulation.empty' | translate }} <strong>{{ emptySlots().length }}</strong></span>
+        <span>{{ 'wmsSimulation.loaded' | translate }} <strong>{{ loadedSlots().length }}</strong></span>
+        <span>{{ 'wmsSimulation.busy' | translate }} <strong>{{ busyCount() }}</strong></span>
+      </div>
+    </section>
+
+    @if (taskType !== 3) {
+      <section class="mwt-block">
+        <div class="mwt-block-head">
+          <label>{{ (taskType === 1 ? 'wmsSimulation.startStations' : 'wmsSimulation.endStations') | translate }}</label>
+          <div class="mwt-inline-add">
+            <input
+              nz-input
+              nzSize="small"
+              [(ngModel)]="customStationInput"
+              [placeholder]="'wmsSimulation.customStation' | translate"
+              [disabled]="sending()"
+              (keydown.enter)="addCustomStation()" />
+            <button nz-button nzSize="small" type="button" [disabled]="sending() || !customStationInput.trim()" (click)="addCustomStation()">
+              {{ 'wmsSimulation.add' | translate }}
+            </button>
+          </div>
+        </div>
+        <nz-select
+          class="mwt-full"
+          nzMode="multiple"
+          nzShowSearch
+          nzAllowClear
+          [(ngModel)]="stations"
+          [nzDisabled]="sending()"
+          [nzPlaceHolder]="'wmsSimulation.pickStation' | translate"
+          (ngModelChange)="onManualChange()">
+          @for (group of stationGroups(); track group.label) {
+            <nz-option-group [nzLabel]="group.label | translate">
+              @for (code of group.codes; track code) {
+                <nz-option [nzValue]="code" [nzLabel]="code" />
+              }
+            </nz-option-group>
+          }
+        </nz-select>
+      </section>
+    }
+
+    <section class="mwt-block">
+      <div class="mwt-block-head">
+        <label>{{ 'wmsSimulation.slots' | translate }}</label>
+        <div class="mwt-batch-bar">
+          <div class="mwt-mini-field">
+            <span>{{ 'wmsSimulation.count' | translate }}</span>
+            <input nz-input nzSize="small" type="number" min="1" max="50" [(ngModel)]="batchCount" [disabled]="sending()" />
+          </div>
+          <nz-select
+            class="mwt-bay-select"
+            nzSize="small"
+            nzAllowClear
+            [nzPlaceHolder]="'wmsSimulation.allBays' | translate"
+            [(ngModel)]="bay"
+            [nzDisabled]="sending()">
+            @for (b of bays(); track b) {
+              <nz-option [nzValue]="b" [nzLabel]="'wmsSimulation.bay' | translate: { bay: b }" />
+            }
+          </nz-select>
+          <nz-select class="mwt-strategy-select" nzSize="small" [(ngModel)]="strategy" [nzDisabled]="sending()">
+            @for (s of strategies; track s) {
+              <nz-option [nzValue]="s" [nzLabel]="'wmsSimulation.strategy.' + s | translate" />
+            }
+          </nz-select>
+          <button nz-button nzSize="small" nzType="primary" type="button" [nzLoading]="planning()" [disabled]="sending() || loading()" (click)="autoPick()">
+            <i nz-icon nzType="thunderbolt"></i>{{ 'wmsSimulation.autoPick' | translate }}
+          </button>
+          <button nz-button nzSize="small" type="button" [disabled]="sending()" (click)="clearSlots()">
+            {{ 'wmsSimulation.clear' | translate }}
+          </button>
+        </div>
+      </div>
+
+      <div class="mwt-slot-selects">
+        @if (taskType !== 1) {
+          <div class="mwt-field">
+            <label>{{ 'wmsSimulation.pickFrom' | translate }}</label>
+            <nz-select
+              class="mwt-full"
+              nzMode="multiple"
+              nzShowSearch
+              nzAllowClear
+              [(ngModel)]="starts"
+              [nzDisabled]="sending()"
+              (ngModelChange)="onManualChange()">
+              @for (s of loadedSlots(); track s.code) {
+                <nz-option [nzValue]="s.code" [nzLabel]="s.code" />
+              }
+            </nz-select>
+          </div>
+        }
+        @if (taskType !== 2) {
+          <div class="mwt-field">
+            <label>{{ 'wmsSimulation.dropTo' | translate }}</label>
+            <nz-select
+              class="mwt-full"
+              nzMode="multiple"
+              nzShowSearch
+              nzAllowClear
+              [(ngModel)]="ends"
+              [nzDisabled]="sending()"
+              (ngModelChange)="onManualChange()">
+              @for (s of emptySlots(); track s.code) {
+                <nz-option [nzValue]="s.code" [nzLabel]="s.code" />
+              }
+            </nz-select>
+          </div>
+        }
+      </div>
+      @if (notice()) {
+        <nz-alert nzType="warning" nzShowIcon [nzMessage]="notice()" />
+      }
+    </section>
+
+    <section class="mwt-params-grid">
+      <div class="mwt-field">
+        <label>{{ 'wmsSimulation.interval' | translate }}</label>
+        <nz-select [(ngModel)]="intervalMs" [nzDisabled]="sending()">
+          @for (ms of intervals; track ms) {
+            <nz-option [nzValue]="ms" [nzLabel]="ms + ' ms'" />
+          }
+        </nz-select>
+      </div>
+      <div class="mwt-field">
+        <label>{{ 'wmsSimulation.priority' | translate }}</label>
+        <input nz-input type="number" [(ngModel)]="priority" [disabled]="sending()" />
+      </div>
+      <div class="mwt-field">
+        <label>{{ 'wmsSimulation.whArea' | translate }}</label>
+        <input nz-input [(ngModel)]="whArea" [disabled]="sending()" />
+      </div>
+      <div class="mwt-field">
+        <label>{{ 'wmsSimulation.taskPrefix' | translate }}</label>
+        <input nz-input [(ngModel)]="taskIdPrefix" [disabled]="sending()" (ngModelChange)="numberDrafts()" />
+      </div>
+      <div class="mwt-field">
+        <label>{{ 'wmsSimulation.barcodePrefix' | translate }}</label>
+        <input nz-input [(ngModel)]="barcodePrefix" [disabled]="sending()" (ngModelChange)="numberDrafts()" />
+      </div>
+    </section>
+
+    <section class="mwt-params-grid mwt-params-sub">
+      <div class="mwt-field">
+        <label>{{ 'wmsSimulation.batchNo' | translate }}</label>
+        <input nz-input [(ngModel)]="batchNo" [disabled]="sending()" />
+      </div>
+      <div class="mwt-field">
+        <label>{{ 'wmsSimulation.materialCode' | translate }}</label>
+        <input nz-input [(ngModel)]="materialCode" [disabled]="sending()" />
+      </div>
+      <div class="mwt-field mwt-span-2">
+        <label>{{ 'wmsSimulation.materialName' | translate }}</label>
+        <input nz-input [(ngModel)]="materialName" [disabled]="sending()" />
+      </div>
+    </section>
+
+    @if (taskType === 1) {
+      <nz-alert nzType="info" nzShowIcon [nzMessage]="'wmsSimulation.cargoTip' | translate" />
+    }
+
+    <section class="mwt-preview">
+      <div class="mwt-table-scroll">
+        @if (drafts().length === 0) {
+          <div class="mwt-empty">{{ 'wmsSimulation.noDrafts' | translate }}</div>
+        } @else {
+          <table class="mwt-table">
+            <thead>
+              <tr>
+                <th class="col-seq">#</th>
+                <th class="col-route">{{ 'wmsSimulation.route' | translate }}</th>
+                <th class="col-id">{{ 'wmsSimulation.taskId' | translate }}</th>
+                <th class="col-bc">{{ 'wmsSimulation.barcode' | translate }}</th>
+                <th class="col-st">{{ 'wmsSimulation.state' | translate }}</th>
+                <th class="col-op"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of drafts(); track row.taskId; let i = $index) {
+                <tr>
+                  <td class="col-seq ws-mono">{{ i + 1 }}</td>
+                  <td class="col-route ws-mono">{{ row.start }} → {{ row.end }}</td>
+                  <td class="col-id ws-mono">{{ row.taskId }}</td>
+                  <td class="col-bc ws-mono">{{ row.containerCode }}</td>
+                  <td class="col-st" [title]="row.message ?? ''">
+                    <span class="app-tag" [class.tone-blue]="row.status === 'sending'" [class.tone-green]="row.status === 'ok'" [class.tone-red]="row.status === 'fail'">
+                      {{ 'wmsSimulation.status.' + row.status | translate }}
+                    </span>
+                    {{ row.message }}
+                  </td>
+                  <td class="col-op">
+                    @if (!sending() && !started()) {
+                      <button nz-button nzType="text" nzSize="small" type="button" [attr.aria-label]="'wmsSimulation.remove' | translate" (click)="removeDraft(row)">
+                        <i nz-icon nzType="delete"></i>
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </div>
+    </section>
+  </div>
+
+  <footer class="mwt-foot">
+    <div class="mwt-summary ws-mono">
+      {{ 'wmsSimulation.summary' | translate: { total: drafts().length, ok: drafts().length - remaining().length } }}
+    </div>
+    <div class="mwt-foot-actions">
+      @if (sending()) {
+        <button nz-button nzDanger type="button" (click)="stop()">
+          <i nz-icon nzType="stop"></i>{{ 'wmsSimulation.stop' | translate }}
+        </button>
+      }
+      <button
+        nz-button
+        nzType="primary"
+        type="button"
+        [nzLoading]="sending()"
+        [disabled]="sending() || planning() || remaining().length === 0 || !whArea.trim()"
+        (click)="submit()">
+        <i nz-icon nzType="send"></i>{{ (started() ? 'wmsSimulation.resume' : 'wmsSimulation.submit') | translate: { count: remaining().length } }}
+      </button>
+      <button nz-button type="button" (click)="close()">{{ 'shared.dialog.close' | translate }}</button>
+    </div>
+  </footer>
+</div>

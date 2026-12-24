@@ -6,7 +6,6 @@ import { I18nService } from '@app/core/services/i18n.service';
 import { ToastService } from '@app/core/services/toast.service';
 import { buildErrorXlsxBlob, saveErrorXlsx } from '@app/shared/utilities/error-excel-export';
 import moment from 'moment';
-import { DialogService } from '@app/core/services/dialog.service';
 import { monitorRead, readIssue, requireItems } from '../monitor-read';
 
 @Component({
@@ -42,8 +41,7 @@ export class MonitorErrorComponent implements OnInit, OnDestroy {
     private _modalRef: NzModalRef,
     private _i18nService: I18nService,
     private _toastService: ToastService,
-    private _formBuilder: FormBuilder,
-    private _dialogService: DialogService
+    private _formBuilder: FormBuilder
   ) {
     this._tab = 'active';
     this._columns = {
@@ -161,10 +159,6 @@ export class MonitorErrorComponent implements OnInit, OnDestroy {
     this._pageSize = size;
     this._pageIndex = 0;
     this.refresh();
-  }
-
-  public selectTab(e: { index: number }): void {
-    this.tab = e.index === 0 ? 'active' : 'history';
   }
 
   private _formatQueryTime(value: any): string {
@@ -332,7 +326,7 @@ export class MonitorErrorComponent implements OnInit, OnDestroy {
       const items = await this._fetchAllItems(epoch);
       if (epoch !== this._epoch) this._queryChanged();
       if (!items.length) {
-        this._toastService.show(this._i18nService.translate('routes.device.monitor.exportEmpty'));
+        this._toastService.warn(this._i18nService.translate('routes.device.monitor.exportEmpty'));
         return;
       }
       const headers = this.columns.map((col: any) => this._i18nService.translate(col.header));
@@ -343,11 +337,11 @@ export class MonitorErrorComponent implements OnInit, OnDestroy {
       const blob = buildErrorXlsxBlob(tabName, headers, rows);
       const saved = await saveErrorXlsx(blob, fileName);
       if (saved && !this._closed) {
-        this._toastService.show(this._i18nService.translate('routes.device.monitor.exportSuccess'));
+        this._toastService.success(this._i18nService.translate('routes.device.monitor.exportSuccess'));
       }
     }
     catch (err) {
-      if (!this._closed) readIssue(err, 'routes.device.monitor.exportFail', this._i18nService, this._dialogService);
+      if (!this._closed) readIssue(err, 'routes.device.monitor.exportFail', this._i18nService, this._toastService);
     }
     finally {
       this._exporting = false;
@@ -377,7 +371,7 @@ export class MonitorErrorComponent implements OnInit, OnDestroy {
     } catch (err) {
       if (epoch !== this._epoch) return;
       this._total = 0;
-      this.loadIssue = readIssue(err, 'shared.notification.alarmReadFailed', this._i18nService, this._dialogService);
+      this.loadIssue = readIssue(err, 'shared.notification.alarmReadFailed', this._i18nService, this._toastService);
     } finally {
       if (epoch === this._epoch) {
         this._loading = false;

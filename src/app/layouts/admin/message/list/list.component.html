@@ -63,15 +63,7 @@
       (click)="mark(false)">
       <i nz-icon nzType="inbox"></i>
     </button>
-    <button
-      nz-button
-      nzType="text"
-      class="toolbar-icon"
-      nz-tooltip
-      [nzTooltipTitle]="'shared.operation.deletes' | translate"
-      (click)="delete()">
-      <i nz-icon nzType="delete"></i>
-    </button>
+    <app-action-button size="sm" tone="danger" icon="delete" [hold]="true" [label]="'action.ask.deleteRows' | translate: { count: selection.selected.length }" [hint]="'action.ask.deleted' | translate" [run]="delete" />
   </div>
 
   <ng-template #$toolbar>

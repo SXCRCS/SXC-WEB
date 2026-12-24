@@ -114,8 +114,13 @@ export function carFont(id: string, max = 14): number {
 const pad = (n: number) => String(n).padStart(2, '0');
 const snap = (n: number) => Math.round(n * 100) / 100;
 // 监控展示车辆上报的状态。enabled 只控制操作按钮，不能把在线空闲车显示为停用。
-export function vehicleDisplayState(data: { state?: string } | null | undefined): string {
-  return data?.state?.trim().toLowerCase() || 'offline';
+// 充电只认车辆自己上报：老协议的充电位（raw.ChargeStatus，1 充电）与 state 分开，充电时 state 常为 idle。
+// 不看车表 batteing：内核在车到桩时就写它，没充上也是 1，会盖住充电故障。
+// 优先级同后端 DeviceListView.State：离线、故障等高于充电，充电高于作业和空闲。
+// 只用于展示，不要写回车辆的 state：报位新鲜度按原始 state 比对。
+export function vehicleDisplayState(data: { state?: string, raw?: any } | null | undefined): string {
+  const state = data?.state?.trim().toLowerCase() || 'offline';
+  return (state === 'idle' || state === 'running') && Number(data?.raw?.ChargeStatus) === 1 ? 'charging' : state;
 }
 
 export function cellId(tier: number, bay: number, row: number): string {

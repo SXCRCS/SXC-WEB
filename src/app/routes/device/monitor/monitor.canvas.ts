@@ -1,15 +1,16 @@
-import { ElementRef } from '@angular/core';
+import { ElementRef, NgZone } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { EventEmitter } from 'events';
 import { firstValueFrom, Subject, takeUntil, timeout } from 'rxjs';
 import { debounce } from 'lodash-es';
-import { BoxGeometry, BufferGeometry, Color, DoubleSide, ExtrudeGeometry, LineBasicMaterial, LineSegments, Material, Matrix4, Mesh, MeshBasicMaterial, Shape, ShapeGeometry, Vector2, Vector3 } from 'three';
+import { BoxGeometry, BufferGeometry, Color, DoubleSide, ExtrudeGeometry, LineBasicMaterial, LineSegments, Material, Matrix4, Mesh, MeshBasicMaterial, MOUSE, Shape, ShapeGeometry, Spherical, TOUCH, Vector2, Vector3 } from 'three';
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { CSG } from 'three-csg-ts';
 import { Easing, Tween, getAll as getAllTweens, update } from '@tweenjs/tween.js';
 import { Three } from '../../../shared/utilities/three';
+import { CameraDrag, verticalShift } from './camera-drag';
 import { FloorMap, FloorRoute, cellId } from './floor-map';
 import type { VisualEquipment } from './equipment-telemetry';
 import { PlanNavigation, type LevelI18n } from './plan-navigation';
@@ -49,29 +50,22 @@ interface Device {
 /** 相机视场角：窄视角接近轴测图，远近格子大小一致 */
 const FOV = 24;
 
-/** Two-point architectural perspective. Vertical vanishing point is at infinity.
- * Do not rotate devices to fake a straight mast. Instead use depth -z+k*y in camera
- * space. For world up (0,cos(a),sin(a)) the depth derivative is exactly zero.
- * Fade to native perspective when orbiting overhead, well before tan(a) diverges. */
-function verticalShift(sinPitch: number): number {
-  const s = Math.abs(sinPitch);
-  if (s >= .90) return 0;
-  const t = Math.max(0, (s - .60) / .30);
-  return sinPitch / Math.sqrt(1 - s * s) * (1 - t * t * (3 - 2 * t));
-}
-
 /**
  * 监控透视图：负责地图加载、镜头操作、点选与提示；图形由 MonitorPlan3D 绘制
  */
 export class MonitorCanvas extends EventEmitter {
   private readonly _dispose = new Subject<void>();
   private _disposed = false;
+  private _paused = false;
   private _three: Three;
+  private _drag: CameraDrag;
   private _plan: MonitorPlan3D;
   private _equipment?: Readonly<Record<string, VisualEquipment>>;
   private _theme: MonitorCanvasTheme;
   private _layout: any;
   private _scope: number;
+  private _fleetOf: any;
+  private _fleet: any[] = [];
   private _host: HTMLElement;
   private _hostSize = '';
   private _material: { infra: MeshBasicMaterial, line: LineBasicMaterial, font: MeshBasicMaterial };
@@ -94,7 +88,7 @@ export class MonitorCanvas extends EventEmitter {
   private _viewMoved = false;
   private _press = { x: 0, y: 0 };
 
-  constructor(private _httpClient: HttpClient, private _language?: LevelI18n) {
+  constructor(private _httpClient: HttpClient, private _zone: NgZone, private _language?: LevelI18n) {
     super();
   }
 
@@ -118,11 +112,15 @@ export class MonitorCanvas extends EventEmitter {
     return this._device[id];
   }
 
-  /** 当前区域的四向车，按编号排序 */
+  /** 当前区域的四向车，按编号排序。模板每次变更检测都会读，只在区域变化时重算 */
   public get rgvDevices(): any[] {
-    return (this.layout?.device ?? [])
-      .filter((item: any) => item.type === 'rgv')
-      .sort((a: any, b: any) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
+    if (this._fleetOf !== this.layout) {
+      this._fleetOf = this.layout;
+      this._fleet = (this.layout?.device ?? [])
+        .filter((item: any) => item.type === 'rgv')
+        .sort((a: any, b: any) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
+    }
+    return this._fleet;
   }
 
   // ---------------------------------------------------------------- 生命周期
@@ -145,7 +143,8 @@ export class MonitorCanvas extends EventEmitter {
     this._layout = data.map(area => ({ ...area, device: monitorEquipment(area.device) }));
     this._host = canvas.nativeElement;
     try {
-      this._three = new Three(this._host, FOV);
+      // 画布的鼠标事件放到 zone 外，否则每次移动都会触发整页变更检测
+      this._three = this._zone.runOutsideAngular(() => new Three(this._host, FOV));
     } catch {
       // Keep the layout and device model usable when the browser has no WebGL.
       return;
@@ -158,10 +157,32 @@ export class MonitorCanvas extends EventEmitter {
     this._three.applyPixelBudget();
     this._three.onrender.subscribe(update);
     this._three.onrender.subscribe(() => this._tick());
-    this._three.render();
+    // 加载途中可能已离开页面
+    if (this._paused) this._three.pause();
+    else this._run();
     this._createHoverTip();
     this._applyTooltipTheme();
-    this._bindEvents(this._three.surface);
+    this._zone.runOutsideAngular(() => this._bindEvents(this._three.surface));
+  }
+
+  /** 渲染循环放到 zone 外，否则每画一帧都会触发整页变更检测 */
+  private _run(): void {
+    this._zone.runOutsideAngular(() => this._three.resume());
+  }
+
+  /** 页面离开后停止渲染；数据仍可继续刷新到场景里 */
+  public pause(): void {
+    this._paused = true;
+    this._hideHoverTip();
+    this._three?.pause();
+  }
+
+  public resume(): void {
+    this._paused = false;
+    if (!this._three) return;
+    // 离开期间窗口可能变过大小，先对齐尺寸再画
+    this._tick();
+    this._run();
   }
 
   private _bindEvents(surface: HTMLElement): void {
@@ -173,7 +194,10 @@ export class MonitorCanvas extends EventEmitter {
     surface.addEventListener('pointerdown', e => {
       this._press = { x: e.clientX, y: e.clientY };
       this._interruptCamera();
+      this._hideHoverTip();
     });
+    // 注册在上面的打断动画之后
+    this._drag = new CameraDrag(this._three, raycaster => this._plan?.hover(raycaster) ?? null);
     // 先于 OrbitControls 处理：平移视角使鼠标所指的点保持不动，再由它缩放距离
     surface.addEventListener('wheel', e => this._zoomToCursor(e), { capture: true, passive: false });
     let touch = 0;
@@ -231,7 +255,7 @@ export class MonitorCanvas extends EventEmitter {
       // Three updates matrixWorld before this hook and builds the frustum after it.
       // Use the same inverse for event picking, CSS pins and renderer, including resize.
       const projection = camera.projectionMatrix, p = projection.elements;
-      const k = verticalShift(camera.matrixWorld.elements[9]);
+      const k = this._drag.shift;
       if (Math.abs(p[7] - k) > 1e-10) {
         p[7] = k;
         p[6] = -k * p[10];
@@ -425,8 +449,7 @@ export class MonitorCanvas extends EventEmitter {
     if (!this._plan) return;
     if (this._shaft || this._perspectiveLayer >= 0) this.focus(-1);
     this._spread = value;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { this._viewMoved = false; this._jumpHome(); }
-    else this.panoramic();
+    this.panoramic();
   }
 
   /** A local cutaway never toggles the 2D route or the operational scope. Track a shaft, not
@@ -434,8 +457,6 @@ export class MonitorCanvas extends EventEmitter {
   public focus(index: number, shaft = ''): void {
     if (!this._plan || this._activeLayer >= 0 || !Number.isInteger(index) || index < -1 ||
         index >= this._plan.floors || (shaft && this._device[shaft]?.type !== 'elevator')) return;
-    this._cameraTween?.stop();
-    this._viewMoved = false;
     this._spread = false;
     this._perspectiveLayer = shaft ? -1 : index;
     this._shaft = shaft;
@@ -444,8 +465,7 @@ export class MonitorCanvas extends EventEmitter {
     this._nextBadges = 0;
     this._hideHoverTip();
     if (this._tooltip) { this._three.scene.remove(this._tooltip); this._tooltip = null; }
-    this._jumpHome();
-    this._three.markActive(240);
+    this.panoramic();
   }
 
   /** 镜头和层间距平滑回到默认位置。过渡中随时可以拖动或滚轮打断，控制器不会被锁住 */
@@ -453,11 +473,19 @@ export class MonitorCanvas extends EventEmitter {
     if (!this._plan) {
       return;
     }
-    const plan = this._plan, from = plan.gap;
-    const { camera, controls } = this._three;
-    const position = camera.position.clone(), target = controls.target.clone();
     this._viewMoved = false;
     this._cameraTween?.stop();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this._jumpHome();
+      return;
+    }
+    this._drag.cancel();
+    const plan = this._plan, from = plan.gap, upright = this._drag.upright;
+    const { camera, controls } = this._three;
+    const target = controls.target.clone();
+    const start = new Spherical().setFromVector3(camera.position.clone().sub(target));
+    const end = new Spherical(), offset = new Vector3();
+    this._three.markActive(500, true);
     this._cameraTween = new Tween({ val: 0 }).to({ val: 1 }, 450).easing(Easing.Quadratic.InOut)
       .onUpdate(({ val }) => {
         if (plan !== this._plan) {
@@ -465,8 +493,16 @@ export class MonitorCanvas extends EventEmitter {
         }
         this._setGap(from + (this._gap() - from) * val);
         this._computeHome();
-        camera.position.lerpVectors(position, this._home.position, val);
+        // 绕着目标点走弧线、取较近的转向，转过大半圈再复位时也不会从货架中间穿过
+        end.setFromVector3(offset.subVectors(this._home.position, this._home.target));
+        const turn = end.theta - start.theta;
+        offset.setFromSphericalCoords(
+          start.radius + (end.radius - start.radius) * val,
+          start.phi + (end.phi - start.phi) * val,
+          start.theta + Math.atan2(Math.sin(turn), Math.cos(turn)) * val);
         controls.target.lerpVectors(target, this._home.target, val);
+        camera.position.copy(controls.target).add(offset);
+        this._drag.upright = upright + (1 - upright) * val;
         camera.lookAt(controls.target);
       })
       .start();
@@ -481,6 +517,8 @@ export class MonitorCanvas extends EventEmitter {
 
   private _jumpHome(): void {
     const { camera, controls } = this._three;
+    this._drag.cancel();
+    this._drag.upright = 1;
     this._setGap(this._gap());
     this._computeHome();
     camera.position.copy(this._home.position);
@@ -545,11 +583,11 @@ export class MonitorCanvas extends EventEmitter {
     this._home.position.copy(center).addScaledVector(back, distance);
   }
 
-  /** 左键旋转、右键平移、滚轮以鼠标所指位置为中心缩放，带惯性 */
+  /** 鼠标拖动由 CameraDrag 处理；这里管滚轮缩放、方向键和触屏（单指平移，双指缩放旋转） */
   private _setupControls(): void {
     const controls = this._three.controls;
-    controls.enableDamping = true;
-    controls.dampingFactor = .14;
+    controls.mouseButtons = { LEFT: null, MIDDLE: MOUSE.DOLLY, RIGHT: null };
+    controls.touches = { ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_ROTATE };
     controls.rotateSpeed = .8;
     controls.zoomSpeed = 2.4;
     controls.screenSpacePanning = true;
@@ -680,13 +718,18 @@ export class MonitorCanvas extends EventEmitter {
     return this._plan.pick(this._three.raycaster);
   }
 
+  /** 画布事件在 zone 外，通知组件时回到 zone 内 */
+  private _notify(event: string, data: unknown): void {
+    this._zone.run(() => this.emit(event, data));
+  }
+
   /** 单击设备看详情；拖动视角后松手不算点击 */
   private _click(e: MouseEvent): void {
     if (Math.hypot(e.clientX - this._press.x, e.clientY - this._press.y) < 5) {
       const { id, charger } = this._pick(e);
-      if (charger) this.emit('charger', charger);
+      if (charger) this._notify('charger', charger);
       else if (id) {
-        this.emit('inspect', this._device[id]);
+        this._notify('inspect', this._device[id]);
       }
     }
   }
@@ -696,9 +739,9 @@ export class MonitorCanvas extends EventEmitter {
     const { cell } = this._pick(e);
     const target = cell && this._plan.map(Number(cell.slice(0, 2)) - 1)?.cells.get(cell);
     if (target && !target.track) {
-      this.emit('inspect', { logicType: 'bin', data: { id: cell } });
+      this._notify('inspect', { logicType: 'bin', data: { id: cell } });
     } else if (target?.charging) {
-      this.emit('floorclick', Number(cell.slice(0,2)) - 1);
+      this._notify('floorclick', Number(cell.slice(0,2)) - 1);
     }
   }
 
@@ -713,6 +756,8 @@ export class MonitorCanvas extends EventEmitter {
 
   /** 悬浮编号跟随鼠标，靠近边缘时偏移到光标另一侧 */
   private _updateHoverTip(e: MouseEvent): void {
+    // 拖动镜头时不拾取
+    if (e.buttons) return;
     const { id, cell, charger } = this._pick(e);
     if (!id && !cell && !charger) {
       this._hideHoverTip();

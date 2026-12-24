@@ -1,7 +1,7 @@
 import { Injectable, TemplateRef, Type } from '@angular/core';
 import { NzModalRef, NzModalService } from 'ng-zorro-antd/modal';
 import { TranslateService } from '@ngx-translate/core';
-import { DialogPromptComponent } from '@app/shared/components/dialog-prompt/dialog-prompt.component';
+import { MessageDialogComponent, MessageDialogData } from '@app/shared/components/message-dialog/message-dialog.component';
 
 /**
  * 原对话框配置的兼容参数。dialog.service 对外保持原来的调用方式，
@@ -24,105 +24,34 @@ export interface DialogConfig<D = any> {
 })
 export class DialogService {
 
-  private readonly actionMessages = new Set<string>();
-  private actionQueue: Promise<void> = Promise.resolve();
-
   constructor(
     private _modal: NzModalService,
     // yzc - 不能注入 I18nService：I18nService 创建时加载语言文件 → 错误拦截器 → 本服务 → I18nService，形成循环依赖，生产包里会拿到空对象导致弹框报错、白屏
     private _translate: TranslateService
   ) { }
 
-  // NzModalService.info renders a string using innerHTML. Treat API feedback as text,
-  // and never stack identical dialogs from concurrent/repeated responses.
-  public actionAlert(message: string): void {
-    const text = String(message).trim().slice(0, 600);
-    if (!text || this.actionMessages.has(text)) return;
-    this.actionMessages.add(text);
-    const escaped = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    this.actionQueue = this.actionQueue.then(async () => {
-      try { await this.alert(escaped); }
-      finally { this.actionMessages.delete(text); }
-    }).catch(() => { this.actionMessages.delete(text); });
-  }
-
-  public alert(content: string, options?: {
-    title?: string
-  }): Promise<any> {
-    return new Promise(resolve => {
-      // yzc - alert 改为 NzModalService.info，内容字符串按 HTML 渲染
-      const modal = this._modal.info({
-        nzTitle: options?.title || this._translate.instant('shared.dialog.title'),
-        nzContent: content,
-        nzWidth: 600,
-        nzOkText: this._translate.instant('shared.dialog.ok').toUpperCase(),
-        nzCancelText: null,
-        nzMaskClosable: false,
-        nzCentered: true
-      });
-      modal.afterClose.subscribe(() => resolve(true));
+  /** 告知，用户点确定后继续。失败提示用 ToastService.fail，不用弹窗 */
+  public alert(content: string, options?: { title?: string }): Promise<boolean> {
+    return this._message({
+      title: options?.title || this._translate.instant('shared.dialog.title'),
+      content,
+      okText: this._translate.instant('shared.dialog.ok')
     });
   }
 
-  public confirm(content: string, options?: {
-    title?: string
-  }): Promise<any> {
-    return new Promise((resolve, reject) => {
-      const modal = this._modal.confirm({
-        nzTitle: options?.title || this._translate.instant('shared.dialog.title'),
-        nzContent: content,
-        nzWidth: 600,
-        nzOkText: this._translate.instant('shared.dialog.yes').toUpperCase(),
-        nzCancelText: this._translate.instant('shared.dialog.no').toUpperCase(),
-        nzMaskClosable: false,
-        nzCentered: true,
-        // yzc - NZ 11 默认 nzOnOk 返回 undefined，确定/取消关闭结果都是 undefined；确定必须显式返回 true，否则所有确认操作都不会执行
-        nzOnOk: () => true
-      });
-      modal.afterClose.subscribe(result => {
-        if (result === true) {
-          resolve(true);
-        }
-        else {
-          reject();
-        }
-      });
-    }).catch(() => { });
-  }
-
-  public prompt(content: string, value?: string, options?: {
-    title?: string,
-    type?: 'text' | 'select' | 'number' | 'password',
-    range?: number[] | {},
-    required?: boolean
-  }): Promise<any> {
-    return new Promise((resolve, reject) => {
-      const modal = this._modal.create({
-        nzTitle: options?.title || this._translate.instant('shared.dialog.edit'),
-        nzContent: DialogPromptComponent,
-        nzWidth: 600,
-        nzFooter: null,
-        nzClosable: false,
-        nzMaskClosable: false
-      });
-      // NG-ZORRO 22 已移除 nzComponentParams，创建后立即赋值（早于首次变更检测），语义与原来一致
-      Object.assign(modal.componentInstance, {
-        content: content,
-        value: value,
-        title: options?.title,
-        type: options?.type,
-        range: options?.range,
-        required: options?.required
-      });
-      modal.afterClose.subscribe(result => {
-        if (result && result.submit) {
-          resolve(result.data || '');
-        }
-        else {
-          reject();
-        }
-      });
-    }).catch(() => { });
+  /**
+   * 确认。okText 写具体动作（“停用”而不是“是”）。
+   * danger：不能挽回、会让设备动作或会改 WMS 的操作，确定按钮要按住约 1 秒。
+   * 页面上有按钮可以依附时，优先用 ActionButton 的 hold / confirm，不弹窗。
+   */
+  public confirm(content: string, options?: { title?: string, okText?: string, danger?: boolean }): Promise<boolean> {
+    return this._message({
+      title: options?.title || this._translate.instant('shared.dialog.title'),
+      content,
+      okText: options?.okText || this._translate.instant('shared.dialog.ok'),
+      cancelText: this._translate.instant('action.back'),
+      danger: options?.danger
+    });
   }
 
   public open<T, D = any>(component: Type<T>, config?: DialogConfig<D>): Promise<any> {
@@ -149,6 +78,21 @@ export class DialogService {
 
   public close(): void {
     this._modal.closeAll();
+  }
+
+  private _message(data: MessageDialogData): Promise<boolean> {
+    return new Promise(resolve => {
+      this._modal.create({
+        nzContent: MessageDialogComponent,
+        nzData: data,
+        nzWidth: 440,
+        nzBodyStyle: { padding: '0' },
+        nzFooter: null,
+        nzClosable: false,
+        nzMaskClosable: false,
+        nzCentered: true
+      }).afterClose.subscribe(result => resolve(result === true));
+    });
   }
 
   private _componentOptions<T>(component: Type<T>, config?: DialogConfig<any>) {

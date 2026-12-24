@@ -23,30 +23,9 @@
   gap: 6px;
   height: 30px;
   padding: 0 10px 0 9px;
-  color: var(--app-text);
-  background: color-mix(in srgb, var(--app-bg-card) 84%, transparent);
-  backdrop-filter: blur(12px) saturate(1.25);
-  -webkit-backdrop-filter: blur(12px) saturate(1.25);
-  border: 1px solid color-mix(in srgb, var(--app-border) 82%, transparent);
-  border-radius: 999px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .07), inset 0 1px 0 color-mix(in srgb, #fff 35%, transparent);
   font-size: 12px;
   line-height: 1;
   white-space: nowrap;
-  cursor: pointer;
-  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
-
-  &:hover,
-  .is-open & {
-    border-color: var(--app-primary-border);
-    background: color-mix(in srgb, var(--app-bg-card) 95%, transparent);
-    box-shadow: 0 6px 18px color-mix(in srgb, var(--app-primary) 16%, rgba(0, 0, 0, .08));
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--app-primary);
-    outline-offset: 2px;
-  }
 }
 
 .pill-icon {
@@ -119,7 +98,7 @@
 .pill-caret {
   flex: none;
   color: var(--app-text-3);
-  transition: transform .18s ease, color .16s ease;
+  transition: transform var(--app-dur-base) var(--app-ease-out), color var(--app-dur-fast);
 
   .is-open & {
     transform: rotate(180deg);
@@ -139,9 +118,10 @@
   backdrop-filter: blur(18px) saturate(1.3);
   -webkit-backdrop-filter: blur(18px) saturate(1.3);
   border: 1px solid var(--app-border);
-  border-radius: 12px;
+  border-radius: var(--app-shape-lg);
+  corner-shape: var(--app-corner);
   box-shadow: 0 12px 32px rgba(0, 0, 0, .15), 0 2px 8px rgba(0, 0, 0, .06);
-  animation: hud-drop .16s cubic-bezier(.16, 1, .3, 1);
+  animation: hud-drop var(--app-dur-base) var(--app-ease-out);
 }
 
 @keyframes hud-drop {
@@ -164,48 +144,15 @@ header {
 
 .title-icon { color: var(--app-primary); }
 
-.hud-popover button, .hud-popover input {
-  color: inherit;
-  background: transparent;
-  border: 0;
-  font: inherit;
-  cursor: pointer;
-  padding: 0;
-}
-
-.hud-popover button {
-  min-height: 24px;
-  min-width: 24px;
-  display: grid;
-  place-items: center;
-  color: var(--app-primary);
-  border-radius: var(--app-radius);
-  &:disabled { opacity: .45; cursor: default; }
-  &:not(:disabled):hover { background: var(--app-primary-bg); }
-  &:focus-visible { outline: 2px solid var(--app-primary); }
-}
-
-.hud-popover .today {
+.today {
   margin-inline-start: auto;
-  padding-inline: 5px;
-  font-size: 11px;
-  white-space: nowrap;
 }
-
-.hud-popover input:disabled { opacity: .45; cursor: default; }
-.hud-popover input:focus-visible { outline: 2px solid var(--app-primary); }
 
 .calendar {
   order: 2;
   flex: 1 0 100%;
   justify-content: space-between;
   min-width: 0;
-  padding: 1px 3px;
-  background: color-mix(in srgb, var(--app-primary) 6%, var(--app-bg-card));
-  border: 1px solid var(--app-border-split);
-  border-radius: var(--app-radius);
-  button { font-size: 16px; line-height: 1; }
-  input { min-width: 0; flex: 1; text-align: center; font-size: 11px; }
 }
 
 .metrics {

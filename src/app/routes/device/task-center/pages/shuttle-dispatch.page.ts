@@ -3,11 +3,14 @@ import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { DialogService } from '@app/core/services/dialog.service';
 import { NzAlertModule } from 'ng-zorro-antd/alert';
-import { calcElapsedSeconds, formatDuration } from '../models/duration.util';
-import { stamp } from '../models/flow.model';
+import { calcElapsedSeconds, formatDuration, formatShortStamp } from '../models/duration.util';
 import { TASK_WAIT_KEY, stepText, vehicleText } from '../models/status-meta';
 import type { PillTone, ShuttleKindFilter, ShuttleTaskView } from '../models/task-center.models';
+import { FlowRowsDirective } from '@app/shared/directives/flow-rows.directive';
+import { RouteTrackStore } from '../stores/route-track.store';
+import { RouteMiniMapComponent } from '../ui/components/route-mini-map.component';
 import { ShuttleWorkstationStore } from '../stores/shuttle-workstation.store';
+import { resultOf } from '../models/task-center.models';
 import { DeviceTaskPanelComponent } from '../ui/components/device-task-panel.component';
 import { EmbeddedFloorPreviewComponent } from '../ui/components/embedded-floor-preview.component';
 import {
@@ -16,7 +19,13 @@ import {
 } from '../ui/components/manual-command-dialog.component';
 import { InspectorActionEvent, TaskInspectorComponent } from '../ui/components/task-inspector.component';
 import { ExportRangeEvent } from '../ui/controls/export-range.component';
-import { SmartActionBtnComponent } from '../ui/controls/smart-action-btn.component';
+import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzIconModule } from 'ng-zorro-antd/icon';
+import { NzInputModule } from 'ng-zorro-antd/input';
+import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
+import { ActionButtonComponent, ActionResult } from '@app/shared/components/action-button/action-button.component';
+import { SegmentComponent, SegmentItemDirective } from '@app/shared/components/segment/segment.component';
+import { RollNumberComponent } from '@app/shared/components/roll-number/roll-number.component';
 
 const TONE_COLORS: Record<PillTone, string> = {
   red: 'var(--app-error)',
@@ -40,15 +49,24 @@ const VEHICLE_TONES: Record<string, PillTone> = {
 @Component({
   selector: 'app-shuttle-dispatch-page',
   standalone: true,
-  providers: [ShuttleWorkstationStore],
+  providers: [ShuttleWorkstationStore, RouteTrackStore],
   imports: [
     FormsModule,
     NzAlertModule,
-    SmartActionBtnComponent,
+    ActionButtonComponent,
+    FlowRowsDirective,
+    RouteMiniMapComponent,
+    NzTooltipModule,
+    NzIconModule,
+    NzInputModule,
+    NzButtonModule,
     EmbeddedFloorPreviewComponent,
     TaskInspectorComponent,
     DeviceTaskPanelComponent,
-    TranslatePipe
+    TranslatePipe,
+    SegmentComponent,
+    SegmentItemDirective,
+    RollNumberComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shuttle-dispatch.page.html',
@@ -56,6 +74,7 @@ const VEHICLE_TONES: Record<string, PillTone> = {
 })
 export class ShuttleDispatchPage {
   readonly store = inject(ShuttleWorkstationStore);
+  readonly track = inject(RouteTrackStore);
   private readonly dialog = inject(DialogService);
 
   readonly kindChips: { key: ShuttleKindFilter; label: string }[] = [
@@ -92,7 +111,7 @@ export class ShuttleDispatchPage {
   }
 
   createdText(row: ShuttleTaskView): string {
-    return stamp(row.createdAt, true);
+    return formatShortStamp(row.createdAt);
   }
 
   onFloorVehicleInspect(vehicleId: string): void {
@@ -116,27 +135,23 @@ export class ShuttleDispatchPage {
     });
   }
 
-  exportHistory(ev: ExportRangeEvent): void {
-    void this.store.exportHistory(ev.key as 'task' | 'segment', ev.from, ev.to);
-  }
+  readonly exportHistory = (ev: ExportRangeEvent): Promise<ActionResult> =>
+    this.store.exportHistory(ev.key as 'task' | 'segment', ev.from, ev.to);
 
-  handleInspectorAction(ev: InspectorActionEvent): void {
-    const { action, task } = ev;
+  readonly execute = ({ action, task, cell, loaded }: InspectorActionEvent): Promise<ActionResult> => {
     if (action === 'RecoverFlow') {
-      void this.store.runRecoverFlow(task);
-      return;
+      return this.store.runRecoverFlow(task).then(resultOf);
     }
     if (action === 'CompleteStep' || action === 'CompleteOrder') {
-      void this.store.completeTask(`${action}:${task.id}`, task, action === 'CompleteOrder');
-      return;
+      return this.store.completeTask(`${action}:${task.id}`, task, action === 'CompleteOrder').then(resultOf);
     }
-    void this.store.runManualAction(`${action}:${task.id}`, {
+    return this.store.runManualAction(`${action}:${task.id}`, {
       action,
       vehicle: task.assignedVehicle ?? undefined,
       jobId: task.jobId ?? undefined,
-      cell: ev.cell,
-      loaded: ev.loaded,
+      cell,
+      loaded,
       reason: `调度详情面板执行 ${action}`
-    });
-  }
+    }).then(resultOf);
+  };
 }

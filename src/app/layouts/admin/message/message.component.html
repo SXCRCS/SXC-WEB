@@ -1,8 +1,8 @@
-<nz-tabs *ngIf="tab !== undefined" [nzSelectedIndex]="tab" class="message-tabs">
-  <nz-tab nzTitle="list">
-    <app-message-list #$list (mark)="mark($event.id, $event.flag)" (delete)="delete($event)"></app-message-list>
-  </nz-tab>
-  <nz-tab nzTitle="content">
-    <app-message-content #$content (mark)="mark($event.id, $event.flag, $event.notify)" (delete)="delete($event)"></app-message-content>
-  </nz-tab>
-</nz-tabs>
+<ng-container *ngIf="tab !== undefined">
+  <div class="message-view" [hidden]="tab !== 0">
+    <app-message-list #$list (mark)="mark($event.id, $event.flag)" [remove]="delete"></app-message-list>
+  </div>
+  <div class="message-view" [hidden]="tab !== 1">
+    <app-message-content #$content (mark)="mark($event.id, $event.flag, $event.notify)" [remove]="delete"></app-message-content>
+  </div>
+</ng-container>

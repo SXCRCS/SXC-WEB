@@ -1,3 +1,4 @@
+import type { FlowStep } from './flow.model';
 import type { KernelDeviceTaskItem, ManualActionType, PillTone, ShuttleTaskView, TaskSeverity, TaskWait } from './task-center.models';
 
 export interface StatusMeta {
@@ -5,14 +6,6 @@ export interface StatusMeta {
   tone: PillTone;
   running?: boolean;
 }
-
-export const SEVERITY_LABELS: Record<TaskSeverity, string> = {
-  active: '执行中',
-  blocked: '受阻等待',
-  error: '异常待处理',
-  done: '已完成',
-  idle: '待执行'
-};
 
 export const MANUAL_ACTION_LABELS: Record<ManualActionType, string> = {
   Move: '指定格位移车',
@@ -102,6 +95,11 @@ export const BUSINESS_STATUS_META: Record<string, StatusMeta> = {
   '999': { label: '已完成', tone: 'green' }
 };
 
+/** 业务单子任务的状态颜色，文字用 stepLabels */
+export const TASK_STATE_TONE: Record<FlowStep['state'], PillTone> = {
+  Done: 'green', Current: 'blue', Waiting: 'orange', Error: 'red', Pending: 'gray', Unknown: 'gray'
+};
+
 export function businessTypeMeta(type: string | number | null | undefined): { label: string; tone: PillTone } {
   const key = String(type ?? '').trim();
   return Object.hasOwn(BUSINESS_TYPE_META, key) ? BUSINESS_TYPE_META[key] : { label: key || '其他业务', tone: 'gray' };
@@ -152,6 +150,13 @@ export function vehicleText(task: { assignedVehicle: number | null; status: stri
   if (task.assignedVehicle != null) return `${task.assignedVehicle} 车`;
   if (task.status === 'New') return '待派车';
   return task.status === 'ManualRequired' ? '已解绑' : '--';
+}
+
+const CHARGE_KINDS = new Set(['Charging', 'Charge']);
+
+/** 充电作业（不含人工移车） */
+export function isCharge(task: Pick<ShuttleTaskView, 'kind' | 'isManual'>): boolean {
+  return !task.isManual && CHARGE_KINDS.has(task.kind);
 }
 
 type StepTask = Pick<ShuttleTaskView, 'kind' | 'isManual' | 'segment' | 'status' | 'assignedVehicle' | 'ticket' | 'blocker'>;
@@ -309,12 +314,3 @@ export function vehicleStateLabel(state: string): string {
   return Object.hasOwn(map, key) ? map[key] : state || '未知';
 }
 
-export function vehicleStateTone(state: string): PillTone {
-  const key = (state || '').trim().toLowerCase();
-  if (key === 'running') return 'green';
-  if (key === 'idle') return 'blue';
-  if (key === 'charging') return 'purple';
-  if (key === 'hand' || key === 'warning' || key === 'wait' || key === 'pause') return 'orange';
-  if (key === 'error') return 'red';
-  return 'gray';
-}

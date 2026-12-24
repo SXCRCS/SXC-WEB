@@ -1,5 +1,5 @@
-import { EventEmitter } from '@angular/core';
-import { PerspectiveCamera, Raycaster, Scene, WebGLRenderer } from 'three';
+import { EventEmitter, isDevMode } from '@angular/core';
+import { PerspectiveCamera, Raycaster, Scene, Vector2, WebGLRenderer } from 'three';
 import { CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
@@ -12,8 +12,10 @@ export class Three {
   public readonly controls: OrbitControls;
   public readonly raycaster = new Raycaster();
   public readonly onrender = new EventEmitter<any>();
+  /** 每帧绘制前触发，用来更新镜头，当帧就能看到 */
+  public readonly beforerender = new EventEmitter<void>();
 
-  /** 空闲帧率；有操作或 isBusy 返回 true 时按 60 帧渲染 */
+  /** 空闲帧率；有数据刷新或 isBusy 返回 true 时按 60 帧渲染，操作镜头时跟随屏幕刷新率 */
   public idleFps = 10;
   public isBusy: () => boolean;
   /** 像素预算：画布越小超采样倍率越高，画布大/全屏时自动回到原生分辨率，最高 maxPixelRatio */
@@ -22,12 +24,15 @@ export class Three {
 
   private _frame: number;
   private _activeUntil = 0;
+  private _smoothUntil = 0;
   private _lastFrame = 0;
 
   constructor(private _element: HTMLElement, fov: number) {
     const width = this._element.clientWidth, height = this._element.clientHeight;
     this.camera = new PerspectiveCamera(fov, width / Math.max(1, height), .1, 10000);
     this.renderer = new WebGLRenderer({ alpha: true, antialias: true });
+    // 查着色器日志会同步等待显卡编译，只在开发时查
+    this.renderer.debug.checkShaderErrors = isDevMode();
     this.renderer.setSize(width, height);
     this.renderer.setClearColor(0xffffff, 0);
     this._element.appendChild(this.renderer.domElement);
@@ -43,10 +48,11 @@ export class Three {
     this.controls.keys.RIGHT = 'ArrowLeft';
     this.controls.keys.BOTTOM = 'ArrowUp';
     this.controls.listenToKeyEvents(document.documentElement);
-    // 拖动/缩放/悬停时恢复 60 帧，停下后自动回到空闲帧率
+    // 停下后自动回到空闲帧率
     this.controls.addEventListener('start', () => this.markActive(1000));
     this.controls.addEventListener('change', () => this.markActive(400));
-    ['pointermove', 'pointerdown', 'wheel'].forEach(type => this.surface.addEventListener(type, () => this.markActive(600), { passive: true }));
+    ['pointerdown', 'wheel'].forEach(type => this.surface.addEventListener(type, () => this.markActive(600, true), { passive: true }));
+    this.surface.addEventListener('pointermove', e => this.markActive(600, e.buttons > 0), { passive: true });
   }
 
   /** 最上层的交互面 */
@@ -58,19 +64,35 @@ export class Three {
     this._frame = requestAnimationFrame(() => this.render());
     const now = performance.now();
     const busy = now < this._activeUntil || !!this.isBusy?.();
-    if (now - this._lastFrame < 1000 / (busy ? 60 : this.idleFps) - 2) {
+    if (now >= this._smoothUntil && now - this._lastFrame < 1000 / (busy ? 60 : this.idleFps) - 2) {
       return;
     }
     this._lastFrame = now;
+    this.beforerender.emit();
+    this.controls.update();
     this.renderer.render(this.scene, this.camera);
     this.css2dRenderer.render(this.scene, this.camera);
-    this.controls.update();
     this.onrender.emit();
   }
 
-  /** 接下来 ms 毫秒内按 60 帧渲染（交互、数据刷新时调用） */
-  public markActive(ms = 600): void {
-    this._activeUntil = Math.max(this._activeUntil, performance.now() + ms);
+  /** 停止渲染和镜头控制（含全局方向键），场景与显存保留 */
+  public pause(): void {
+    cancelAnimationFrame(this._frame);
+    this.controls.enabled = false;
+  }
+
+  /** 立即补画一帧再恢复循环：画布离开文档后内容可能已被浏览器丢弃 */
+  public resume(): void {
+    this.controls.enabled = true;
+    this._lastFrame = 0;
+    this.render();
+  }
+
+  /** 接下来 ms 毫秒内按 60 帧渲染；smooth 为 true 时跟随屏幕刷新率（镜头在动） */
+  public markActive(ms = 600, smooth = false): void {
+    const until = performance.now() + ms;
+    this._activeUntil = Math.max(this._activeUntil, until);
+    if (smooth) this._smoothUntil = Math.max(this._smoothUntil, until);
   }
 
   public applyPixelBudget(width = this._element.clientWidth, height = this._element.clientHeight): void {
@@ -95,12 +117,17 @@ export class Three {
 
   /** 让射线指向鼠标或触点所在位置 */
   public aim(event: MouseEvent | TouchEvent): void {
+    this.raycaster.setFromCamera(this.ndc(event), this.camera);
+  }
+
+  /** 鼠标或触点在画布上的位置，换算到 -1 ~ 1 */
+  public ndc(event: MouseEvent | TouchEvent): Vector2 {
     const rect = this.surface.getBoundingClientRect();
     const { clientX, clientY } = event instanceof MouseEvent ? event : event.touches[0];
-    this.raycaster.setFromCamera({
-      x: (clientX - rect.left) / rect.width * 2 - 1,
-      y: 1 - (clientY - rect.top) / rect.height * 2
-    }, this.camera);
+    return new Vector2(
+      (clientX - rect.left) / rect.width * 2 - 1,
+      1 - (clientY - rect.top) / rect.height * 2
+    );
   }
 
   public dispose(): void {

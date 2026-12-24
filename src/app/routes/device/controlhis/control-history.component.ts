@@ -5,7 +5,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { ExportService } from '@app/core/services/export.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { NzAlertModule } from 'ng-zorro-antd/alert';
-import { NzEmptyModule } from 'ng-zorro-antd/empty';
+import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzPaginationModule } from 'ng-zorro-antd/pagination';
@@ -19,19 +19,17 @@ import { attachBusinessFlows, businessControlIds, normalizeBusinessHistory } fro
 import type { HistoryBatch } from '../task-center/models/history-export';
 import { historySheet } from '../task-center/models/history-export';
 import {
-  displaySteps,
   localStamp,
   originLabels,
   problem,
-  stamp,
-  stepClock,
-  stepDuration,
-  stepLabels
+  stamp
 } from '../task-center/models/flow.model';
 import type { Flow } from '../task-center/models/flow.model';
 import { businessStatusMeta, businessTypeMeta } from '../task-center/models/status-meta';
 import type { BusinessOrderItem } from '../task-center/models/task-center.models';
-import { SmartActionBtnComponent } from '../task-center/ui/controls/smart-action-btn.component';
+import { TraceStepsComponent } from '../task-center/ui/components/trace-steps.component';
+import { ActionButtonComponent, ActionResult } from '@app/shared/components/action-button/action-button.component';
+import { DateRangeComponent } from '@app/shared/components/date/date-range.component';
 
 /**
  * 历史任务记录：已完成 / 已取消的任务单（IO_CONTROL_HIS）。
@@ -44,16 +42,18 @@ import { SmartActionBtnComponent } from '../task-center/ui/controls/smart-action
     FormsModule,
     TranslatePipe,
     NzAlertModule,
-    NzEmptyModule,
+    NzButtonModule,
     NzIconModule,
     NzInputModule,
     NzPaginationModule,
     NzSelectModule,
     NzTableModule,
-    SmartActionBtnComponent
+    ActionButtonComponent,
+    DateRangeComponent,
+    TraceStepsComponent
   ],
   templateUrl: './control-history.component.html',
-  styleUrls: ['../task-center/pages/business-orders.page.scss', './control-history.component.scss'],
+  styleUrls: ['./control-history.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ControlHistoryComponent implements OnInit, OnDestroy {
@@ -78,9 +78,6 @@ export class ControlHistoryComponent implements OnInit, OnDestroy {
   readonly types = ['1', '2', '3', '4', '5'].map(value => ({ value, label: businessTypeMeta(value).label }));
   readonly statuses = [{ value: '999', label: '已完成' }, { value: '900', label: businessStatusMeta('900').label }];
   readonly originLabels = originLabels;
-  readonly stepLabels = stepLabels;
-  readonly stepTime = stepClock;
-  readonly stepDur = stepDuration;
 
   from = '';
   to = '';
@@ -125,6 +122,11 @@ export class ControlHistoryComponent implements OnInit, OnDestroy {
     this.from = this.to = localAlarmTime(new Date()).slice(0, 10);
     void this.load();
   }
+
+  readonly reload = async (): Promise<ActionResult> => {
+    await this.load();
+    return this.error ? 'failed' : 'done';
+  };
 
   async load(): Promise<void> {
     const sequence = ++this.sequence;
@@ -213,10 +215,6 @@ export class ControlHistoryComponent implements OnInit, OnDestroy {
     this.selectedControlId = order.controlId;
   }
 
-  traceSteps(order: BusinessOrderItem) {
-    return order.flow ? displaySteps(order.flow) : [];
-  }
-
   rowClass(row: BusinessOrderItem): string {
     const selected = this.selectedControlId === row.controlId ? ' row-selected' : '';
     return `row-tone-${row.statusTone}${selected}`;
@@ -249,21 +247,15 @@ export class ControlHistoryComponent implements OnInit, OnDestroy {
   }
 
   /** 导出当前条件下的全部记录，不只是本页。 */
-  async export(): Promise<void> {
-    if (!this.filteredRaw.length) return;
-    this.exporting = true;
-    this.change.markForCheck();
+  readonly export = async (): Promise<ActionResult> => {
     try {
       const sheet = historySheet('control', this.filteredRaw, key => this.i18n.translate(key));
-      await this.exporter.save(`${this.i18n.translate(this.key + 'title')}_${this.from}_${this.to}`,
+      return await this.exporter.saveReport(`${this.i18n.translate(this.key + 'title')}_${this.from}_${this.to}`,
         sheet.headers, sheet.rows, this.truncated);
     } catch (e) {
-      this.exporter.fail(e);
-    } finally {
-      this.exporting = false;
-      this.change.markForCheck();
+      return this.exporter.fail(e);
     }
-  }
+  };
 
   private clearFilterTimer(): void {
     if (this.filterTimer) {

@@ -1,4 +1,4 @@
-// yzc 全局卡片式表格：<nz-table class="app-card-table"> 即生效（crud 模板、消息列表、报警记录都用它）
+// yzc 全局卡片式表格：<nz-table class="app-card-table"> 即生效；原生 <table> 用 class="ws-card-table"，外观一致
 // 行着色约定：在 tr 上设置 CSS 变量即可，不要直接改 td 背景
 //   --row-accent  左侧色条颜色
 //   --row-tint    卡片底色（叠在卡片白底上）
@@ -44,7 +44,7 @@
   }
 
   // 数据行：圆角卡片
-  .ant-table-tbody > tr:not(.ant-table-placeholder):not(.crud-expanding-row) {
+  .ant-table-tbody > tr:not(.ant-table-placeholder):not(.row-detail) {
     > td {
       padding-top: 12px;
       padding-bottom: 12px;
@@ -54,17 +54,19 @@
       border: 1px solid var(--row-line, var(--app-border-split)) !important;
       border-left-width: 0 !important;
       border-right-width: 0 !important;
-      transition: background .2s;
+      transition: background var(--app-dur-fast);
 
       &:first-child {
         border-left-width: 1px !important;
-        border-radius: 14px 0 0 14px;
+        border-radius: var(--app-shape-lg) 0 0 var(--app-shape-lg);
+        corner-shape: var(--app-corner);
         box-shadow: inset 5px 0 0 var(--row-accent, transparent);
       }
 
       &:last-child {
         border-right-width: 1px !important;
-        border-radius: 0 14px 14px 0;
+        border-radius: 0 var(--app-shape-lg) var(--app-shape-lg) 0;
+        corner-shape: var(--app-corner);
       }
     }
 
@@ -72,6 +74,8 @@
       background: linear-gradient(var(--app-bg-hover), var(--app-bg-hover)), linear-gradient(var(--row-tint, transparent), var(--row-tint, transparent)), var(--app-bg-card) !important;
     }
   }
+
+  td.ws-mono { white-space: nowrap; }
 
   .ant-table-placeholder > td {
     background: transparent !important;
@@ -84,61 +88,112 @@
     font-weight: 500;
   }
 
-  // yzc 各页面已有的行着色类，统一映射成卡片色条/底色
-  .ant-table-tbody > tr.red-row,
-  .ant-table-tbody > tr.app-background-warn-lighter {
-    --row-accent: var(--app-error);
-    --row-tint: var(--app-error-bg);
-    --row-line: color-mix(in srgb, var(--app-error) 35%, transparent);
-  }
-
-  .ant-table-tbody > tr.app-background-accent-lighter,
+  // 消息列表按标记着色的行
   .ant-table-tbody > tr.colorful {
     --row-accent: var(--app-warning);
     --row-tint: var(--app-warning-bg);
     --row-line: color-mix(in srgb, var(--app-warning) 35%, transparent);
   }
+}
 
-  .ant-table-tbody > tr.app-background-success-lighter {
-    --row-accent: var(--app-success);
-    --row-tint: var(--app-success-bg);
-    --row-line: color-mix(in srgb, var(--app-success) 30%, transparent);
+// 按状态给整行着色（与 app-status 的 tone 同名）：平时只有左侧色条，异常行加淡红底
+tr.row-tone-gray { --row-accent: var(--app-border); }
+tr.row-tone-orange { --row-accent: var(--app-orange); }
+tr.row-tone-purple { --row-accent: var(--app-purple); }
+tr.row-tone-cyan { --row-accent: var(--app-cyan); }
+tr.row-tone-blue { --row-accent: var(--app-info); }
+tr.row-tone-green { --row-accent: var(--app-success); }
+tr.row-tone-red {
+  --row-accent: var(--app-error);
+  --row-tint: color-mix(in srgb, var(--app-error) 5%, transparent);
+  --row-line: color-mix(in srgb, var(--app-error) 28%, transparent);
+}
+tr.row-selected {
+  --row-tint: color-mix(in srgb, var(--app-primary-bg) 60%, transparent);
+  --row-line: var(--app-primary-border);
+}
+
+// 原生 <table> 的卡片式行，用在列宽固定、需要横向滚动的工作台。数据行加 data-row，空数据行加 empty-row
+.ws-card-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 7px;
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    padding: 6px 10px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--app-text-2);
+    background: var(--app-card-table-bg, var(--app-bg));
+    white-space: nowrap;
+
+    &:first-child { padding-left: 14px; }
   }
 
-  .ant-table-tbody > tr.app-background-primary-lighter {
-    --row-accent: var(--app-primary);
-    --row-tint: var(--app-primary-bg);
-    --row-line: color-mix(in srgb, var(--app-primary) 30%, transparent);
+  tr.data-row {
+    cursor: pointer;
+
+    > td {
+      padding: 10px;
+      vertical-align: middle;
+      background: linear-gradient(var(--row-tint, transparent), var(--row-tint, transparent)), var(--app-bg-card);
+      border: solid var(--row-line, var(--app-border-split));
+      border-width: 1px 0;
+      transition: background-color var(--app-dur-fast), border-color var(--app-dur-fast);
+    }
+
+    > td:first-child {
+      padding-left: 14px;
+      border-left-width: 1px;
+      border-radius: var(--app-shape-lg) 0 0 var(--app-shape-lg);
+      corner-shape: var(--app-corner);
+      box-shadow: inset 5px 0 0 var(--row-accent, transparent);
+    }
+
+    > td:last-child {
+      border-right-width: 1px;
+      border-radius: 0 var(--app-shape-lg) var(--app-shape-lg) 0;
+      corner-shape: var(--app-corner);
+    }
+
+    &:hover > td {
+      background: linear-gradient(var(--app-bg-hover), var(--app-bg-hover)), linear-gradient(var(--row-tint, transparent), var(--row-tint, transparent)), var(--app-bg-card);
+    }
   }
 
-  // yzc 按状态胶囊同色着色整行：常态行保持干净卡片底色 + 左侧 5px 色条降噪，仅异常行保留淡红底
-  .ant-table-tbody > tr.row-tone-gray {
-    --row-accent: var(--app-border);
+  tr.empty-row > td {
+    padding: 32px 20px;
+    text-align: center;
+    color: var(--app-text-3);
   }
 
-  .ant-table-tbody > tr.row-tone-orange {
-    --row-accent: var(--app-orange);
+  .app-status {
+    padding: 2px 10px 2px 8px;
+    font-size: 12px;
+    line-height: 18px;
   }
+}
 
-  .ant-table-tbody > tr.row-tone-purple {
-    --row-accent: var(--app-purple);
-  }
+// 行内展开：<tr class="row-detail"><td colspan><div class="row-detail-panel">…，紧跟在被展开的行后面，
+// 配合 tbody 上的 [appFlowRows] 让其他行顺势让位
+tr.row-detail > td {
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  cursor: default;
+}
 
-  .ant-table-tbody > tr.row-tone-cyan {
-    --row-accent: var(--app-cyan);
-  }
-
-  .ant-table-tbody > tr.row-tone-blue {
-    --row-accent: var(--app-info);
-  }
-
-  .ant-table-tbody > tr.row-tone-green {
-    --row-accent: var(--app-success);
-  }
-
-  .ant-table-tbody > tr.row-tone-red {
-    --row-accent: var(--app-error);
-    --row-tint: color-mix(in srgb, var(--app-error) 5%, transparent);
-    --row-line: color-mix(in srgb, var(--app-error) 28%, transparent);
-  }
+.row-detail-panel {
+  margin: -4px 0 4px;
+  padding: 14px 16px;
+  color: var(--app-text);
+  background: var(--app-bg-card);
+  border: 1px solid var(--app-primary-border);
+  border-radius: var(--app-shape-lg);
+  corner-shape: var(--app-corner);
 }

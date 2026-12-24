@@ -1,74 +1,74 @@
-<div class="ws-shell">
-  <header class="ws-header">
-    <div class="header-l">
-      <h2 class="page-title">四向车调度</h2>
+<div class="ws-page ws-page--scroll">
+  <header class="ws-topbar">
+    <div class="ws-topbar-l">
+      <h2 class="ws-title">四向车调度</h2>
       @if (store.siteRuntime(); as site) {
-        <span class="kernel-chip" [class.paused]="site.paused">
-          <i></i>Kernel: {{ site.runState || '--' }} · 场地 {{ site.siteId }}@if (site.paused) { · 已暂停派车 }
+        <span [class]="'app-tag is-pill tone-' + (site.paused ? 'orange' : 'green')">
+          <span class="ws-kpi-dot"></span>场地 {{ site.siteId }} · {{ site.runState === 'Running' ? '运行中' : site.runState || '--' }}@if (site.paused) { · 已暂停派车 }
         </span>
       }
     </div>
-    <div class="header-r">
-      <app-smart-action-btn
-        [label]="store.autoRefresh() ? 'Ⅱ 关闭自动刷新' : '▶ 开启自动刷新'"
-        [tone]="store.autoRefresh() ? 'default' : 'warn'"
-        size="sm"
-        [tooltip]="store.autoRefresh() ? '暂停本页列表和底部设备指令的自动轮询，已显示的数据保持不动' : '恢复自动轮询并立即刷新一次'"
-        (clicked)="store.toggleAutoRefresh()" />
+    <div class="ws-topbar-r">
+      <button
+        nz-button
+        nzSize="small"
+        type="button"
+        (click)="store.toggleAutoRefresh()">
+        <i nz-icon [nzType]="store.autoRefresh() ? 'pause' : 'caret-right'"></i>{{ store.autoRefresh() ? '关闭自动刷新' : '开启自动刷新' }}
+      </button>
       @if (store.siteRuntime(); as site) {
-        <app-smart-action-btn
-          [label]="site.paused ? '▶ 恢复派车' : 'Ⅱ 暂停派车'"
-          [tone]="site.paused ? 'primary' : 'warn'"
+        <app-action-button
+          [label]="site.paused ? '恢复派车' : '暂停派车'"
+          [icon]="site.paused ? 'caret-right' : 'pause'"
+          [tone]="site.paused ? 'primary' : 'default'"
           size="sm"
-          [state]="store.isBusy('global:dispatch') ? 'loading' : store.isDone('global:dispatch') ? 'done' : 'idle'"
-          (clicked)="store.toggleDispatchPause()" />
+          [run]="store.toggleDispatchPause" />
       }
-      <app-smart-action-btn label="+ 人工指令" tone="primary" size="sm" (clicked)="openManualDialog()" />
+      <button nz-button nzType="primary" nzSize="small" type="button" (click)="openManualDialog()"><i nz-icon nzType="plus"></i>人工指令</button>
     </div>
   </header>
 
-  @if (store.viewMode() === 'task') {
-    <section class="filter-strip">
-      <div class="f-left">
-        <button type="button" class="chip-filter" [class.active]="!store.statusFilter()" (click)="store.statusFilter.set(null)">
-          全部状态 <span class="chip-cnt">{{ store.statusChips().total }}</span>
+  <section class="ws-filter-bar">
+    @if (store.viewMode() === 'task') {
+      <div class="ws-filter-row">
+        <div class="ws-filter-main">
+          <app-segment [value]="store.statusFilter()" (valueChange)="store.statusFilter.set($event)">
+            <button [appSegmentItem]="null">全部状态 <app-roll-number [value]="store.statusChips().total" /></button>
+            @for (chip of store.statusChips().chips; track chip.label) {
+              <button [appSegmentItem]="chip.label">
+                <span class="ws-kpi-dot" [style.background]="toneColor(chip.tone)"></span>{{ chip.label }}
+                @if (chip.count) { <app-roll-number [value]="chip.count" /> }
+              </button>
+            }
+          </app-segment>
+        </div>
+      </div>
+    }
+    <div class="ws-filter-row">
+      <div class="ws-filter-main">
+        <app-segment [value]="store.viewMode()" (valueChange)="store.viewMode.set($event)">
+          <button appSegmentItem="task">按任务看</button>
+          <button appSegmentItem="fleet">按车队看</button>
+        </app-segment>
+        @if (store.viewMode() === 'task') {
+          <app-segment [value]="store.kindFilter()" (valueChange)="store.kindFilter.set($event)">
+            @for (chip of kindChips; track chip.key) {
+              <button [appSegmentItem]="chip.key">{{ chip.label }} <app-roll-number [value]="store.kindCounts()[chip.key]" /></button>
+            }
+          </app-segment>
+        }
+      </div>
+      <div class="ws-filter-actions">
+        <button nz-button type="button" [attr.aria-expanded]="store.detailPaneOpen()" (click)="store.toggleDetailPane()">
+          {{ ('routes.device.kernelFlow.detailPane.' + (store.detailPaneOpen() ? 'hide' : 'show')) | translate }}
         </button>
-        @for (chip of store.statusChips().chips; track chip.label) {
-          <button type="button" class="chip-filter" [class.active]="store.statusFilter() === chip.label" (click)="store.statusFilter.set(chip.label)">
-            <span class="chip-dot" [style.background]="toneColor(chip.tone)"></span>{{ chip.label }}
-            @if (chip.count) { <span class="chip-cnt">{{ chip.count }}</span> }
-          </button>
-        }
+        <input
+          nz-input
+          class="keyword"
+          placeholder="搜单号 / 车号 / 货位"
+          [ngModel]="store.keyword()"
+          (ngModelChange)="store.keyword.set($event)" />
       </div>
-    </section>
-  }
-
-  <section class="filter-strip">
-    <div class="f-left">
-      <div class="seg-pill" role="tablist">
-        <button type="button" [class.active]="store.viewMode() === 'task'" (click)="store.viewMode.set('task')">按任务看</button>
-        <button type="button" [class.active]="store.viewMode() === 'fleet'" (click)="store.viewMode.set('fleet')">按车队看</button>
-      </div>
-      @if (store.viewMode() === 'task') {
-        @for (chip of kindChips; track chip.key) {
-          <button type="button" class="chip-filter" [class.active]="store.kindFilter() === chip.key" (click)="store.kindFilter.set(chip.key)">
-            {{ chip.label }} <span class="chip-cnt">{{ store.kindCounts()[chip.key] }}</span>
-          </button>
-        }
-      } @else {
-        <span class="sub">按车号查看实时状态，点击车辆加载对应楼层图与当前作业</span>
-      }
-    </div>
-    <div class="f-right">
-      <button type="button" class="pane-toggle" [attr.aria-expanded]="store.detailPaneOpen()" (click)="store.detailPaneOpen.update(v => !v)">
-        {{ ('routes.device.kernelFlow.detailPane.' + (store.detailPaneOpen() ? 'hide' : 'show')) | translate }}
-      </button>
-      <input
-        class="input"
-        placeholder="搜单号 / 车号 / 货位；空格分隔多条件…"
-        title="多个条件用空格分隔，需同时命中，如：25455 03-10-15、1001 11F、搬运 11F"
-        [ngModel]="store.keyword()"
-        (ngModelChange)="store.keyword.set($event)" />
     </div>
   </section>
 
@@ -93,38 +93,38 @@
   }
 
   <div class="split-grid" [class.detail-collapsed]="!store.detailPaneOpen()">
-    <section class="left-pane">
-      <div class="table-scroll">
+    <section class="ws-table-pane">
+      <div class="ws-table-scroll">
         @if (store.viewMode() === 'task') {
           <table class="ws-card-table">
             <thead>
               <tr><th>状态</th><th>作业 / 楼层</th><th>路径 / 业务单</th><th>车号 / 位置</th><th>进度 / 耗时</th></tr>
             </thead>
-            <tbody>
+            <tbody [appFlowRows]="store.inlineId()">
               @for (row of store.filteredTasks(); track row.id) {
-                <tr [class]="'row-tone-' + row.tone" [class.selected]="store.selectedId() === row.id" (click)="store.selectTask(row)">
+                <tr [class]="'data-row row-tone-' + row.tone" [class.row-selected]="store.selectedId() === row.id" (click)="store.pickRow(row)">
                   <td>
                     <span [class]="'app-status tone-' + row.tone">
                       <span class="app-status-dot" [class.pulse]="row.severity === 'active'"></span>{{ row.statusLabel }}
                     </span>
-                    @if (stepText(row); as step) { <div class="sub step-text">{{ step }}</div> }
-                    @if (row.ticket?.wait; as wait) { <div class="sub wait-text">{{ waitKey + wait.code | translate: wait }}</div> }
+                    @if (stepText(row); as step) { <div class="ws-sub step-text">{{ step }}</div> }
+                    @if (row.ticket?.wait; as wait) { <div class="ws-sub wait-text">{{ waitKey + wait.code | translate: wait }}</div> }
                   </td>
                   <td>
-                    <div class="cell-main mono">{{ row.jobId || row.flowId }}</div>
-                    <div class="sub">
+                    <div class="cell-main ws-mono">{{ row.jobId || row.flowId }}</div>
+                    <div class="ws-sub">
                       {{ row.ticket?.taskKindLabel ?? row.kindLabel }} · {{ row.tier != null ? row.tier + 'F' : '--' }}
                       @if (row.ticket; as ticket) { · {{ 'routes.device.kernelFlow.ticket.level' | translate }} {{ ticket.taskLevel ?? '--' }} }
                     </div>
                     @if (row.createdAt) {
-                      <div class="sub mono">创建 {{ createdText(row) }}</div>
+                      <div class="ws-sub ws-mono">创建 {{ createdText(row) }}</div>
                     }
                   </td>
                   <td>
-                    <div class="mono route-text">{{ row.sourceCell || '--' }} → {{ row.destCell || '--' }}</div>
-                    <div class="sub">
+                    <div class="ws-mono route-text"><span>{{ row.sourceCell || '--' }} →</span> <span>{{ row.destCell || '--' }}</span></div>
+                    <div class="ws-sub">
                       @if (row.controlId || row.ticket?.relativeTaskNo; as orderNo) {
-                        <button type="button" class="inline-link" (click)="$event.stopPropagation(); store.navigateToOrder(orderNo)">
+                        <button nz-button nzType="text" nzSize="small" type="button" class="inline-link" (click)="$event.stopPropagation(); store.navigateToOrder(orderNo)">
                           {{ 'routes.device.kernelFlow.ticket.order' | translate }} #{{ orderNo }}
                         </button>
                         @if (row.ticket?.palletBarcode || row.barcode; as code) { · {{ code }} }
@@ -137,19 +137,38 @@
                     </div>
                   </td>
                   <td>
-                    <div class="cell-main mono">{{ vehicleText(row) }}</div>
-                    <div class="sub mono">{{ row.currentCell || '--' }}</div>
+                    <div class="cell-main ws-mono">{{ vehicleText(row) }}</div>
+                    <div class="ws-sub ws-mono">{{ row.currentCell || '--' }}</div>
                   </td>
                   <td>
                     <div class="mini-prog">
                       <div class="mini-track">
-                        <div class="mini-fill" [style.width.%]="progressPct(row)" [style.background]="toneColor(row.tone)"></div>
+                        <div class="mini-fill" [style.transform]="'scaleX(' + progressPct(row) / 100 + ')'" [style.background]="toneColor(row.tone)"></div>
                       </div>
-                      <span class="mono prog-num">{{ progressText(row) }}</span>
+                      <span class="ws-mono prog-num">{{ progressText(row) }}</span>
                     </div>
-                    <div class="sub mono">{{ elapsedText(row) }}</div>
+                    <div class="ws-sub ws-mono">{{ elapsedText(row) }}</div>
                   </td>
                 </tr>
+                @if (store.inlineId() === row.id) {
+                  <tr class="row-detail">
+                    <td colspan="5">
+                      <div class="row-detail-panel">
+                        <app-route-mini-map
+                          [floor]="track.floor()"
+                          [route]="track.route()"
+                          [from]="row.sourceCell"
+                          [to]="row.destCell"
+                          [current]="row.currentCell"
+                          [vehicle]="row.assignedVehicle" />
+                        <div class="inline-foot">
+                          <span class="ws-sub">已确认 {{ progressText(row) }} 步 · {{ elapsedText(row) }}</span>
+                          <button nz-button nzSize="small" type="button" (click)="store.toggleDetailPane()">打开右栏处理</button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                }
               } @empty {
                 <tr class="empty-row"><td colspan="5">{{ store.loading() ? '正在读取调度数据…' : '暂无匹配作业' }}</td></tr>
               }
@@ -160,21 +179,21 @@
             @for (v of store.filteredVehicles(); track v.rmsId) {
               <button
                 type="button"
-                class="veh-card"
-                [class.selected]="store.selectedTask()?.assignedVehicle === v.rmsId"
+                class="app-tile veh-card"
+                [class.is-on]="store.selectedTask()?.assignedVehicle === v.rmsId"
                 [style.--v-accent]="toneColor(vehicleTone(v.state))"
                 (click)="store.selectVehicle(v)">
                 <div class="veh-top">
-                  <strong class="mono">{{ v.rmsId }} 车 · {{ v.tier != null ? v.tier + 'F' : '--' }}</strong>
+                  <strong class="ws-mono">{{ v.rmsId }} 车 · {{ v.tier != null ? v.tier + 'F' : '--' }}</strong>
                   <span [class]="'app-status small tone-' + vehicleTone(v.state)">
                     <span class="app-status-dot" [class.pulse]="v.state === 'Working'"></span>{{ ('routes.device.kernelFlow.vehicleStates.' + v.state) | translate }}
                   </span>
                 </div>
-                <div class="sub mono">格位 {{ v.currentCell || '--' }}</div>
+                <div class="ws-sub ws-mono">格位 {{ v.currentCell || '--' }}</div>
                 <div class="veh-note">{{ v.jobId ? '执行 ' + v.jobId : '空闲' }}</div>
               </button>
             } @empty {
-              <div class="empty-row">暂无车辆</div>
+              <div class="fleet-empty">暂无车辆</div>
             }
           </div>
         }
@@ -182,7 +201,7 @@
     </section>
 
     @if (store.detailPaneOpen()) {
-      <aside class="right-pane">
+      <aside class="ws-table-pane">
         <app-embedded-floor-preview
           [expanded]="store.floorPreviewOpen()"
           [paused]="store.pageHidden() || !store.autoRefresh()"
@@ -202,17 +221,16 @@
 
         <app-task-inspector
           [task]="store.selectedTask()"
-          [activeTab]="store.detailTab()"
+          [battery]="store.selectedBattery()"
+          [auditOpen]="store.auditOpen()"
           [deviceTasks]="store.selectedDeviceTasks()"
           [deviceTasksLoading]="store.deviceTasksLoading()"
           [deviceTasksSupported]="store.deviceTasksSupported()"
           [deviceTasksError]="store.deviceTasksError()"
           [userOps]="store.selectedUserOps()"
           [userOpsError]="store.userOpsError()"
-          [inFlightKeys]="store.inFlightKeys()"
-          [actionDoneKeys]="store.actionDoneKeys()"
-          (tabChange)="store.setDetailTab($event)"
-          (action)="handleInspectorAction($event)"
+          (auditOpenChange)="store.setAuditOpen($event)"
+          [execute]="execute"
           (jumpOrder)="store.navigateToOrder($event)" />
       </aside>
     }
@@ -227,9 +245,8 @@
     [onlySelected]="store.fleetTasksOnlySelected()"
     [selectedLabel]="store.selectedDeviceTaskLabel()"
     [selectedJob]="store.selectedTask()?.jobId ?? null"
-    [exporting]="store.exporting()"
     (toggle)="store.toggleFleetTasks()"
     (pick)="store.selectDeviceTask($event)"
     (onlySelectedChange)="store.setFleetTasksOnlySelected($event)"
-    (exportRun)="exportHistory($event)" />
+    [exportRun]="exportHistory" />
 </div>

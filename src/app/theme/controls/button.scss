@@ -1,0 +1,57 @@
+// 用途只有四种：nzType="primary" 主要 / 默认 普通 / nzType="text" 轻量 / nzDanger 危险
+.ant-btn {
+  font-size: 13px;
+
+  &.ant-btn-sm {
+    font-size: 12px;
+  }
+
+  > .anticon + span,
+  > span + .anticon {
+    margin-inline-start: 6px;
+  }
+}
+
+.ant-btn-primary:not([disabled]) {
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--app-primary) 32%, transparent);
+}
+
+.ant-btn-default:hover {
+  color: var(--app-primary-text);
+}
+
+.ant-btn-text {
+  color: var(--app-text-2);
+
+  &:hover {
+    color: var(--app-primary-text);
+    background: var(--app-bg-hover);
+  }
+}
+
+// 危险按钮平时只有红字，悬停才变红框红底，列表里成排出现也不刺眼
+.ant-btn-default.ant-btn-dangerous {
+  color: var(--app-error-text);
+  border-color: var(--app-border);
+
+  &:hover {
+    color: var(--app-error-text);
+    background: var(--app-error-bg);
+    border-color: var(--app-error);
+  }
+}
+
+.ant-btn[disabled],
+.ant-btn[disabled]:hover {
+  color: var(--app-text-disabled);
+  background: var(--app-bg);
+  border-color: var(--app-border-split);
+}
+
+.ant-btn-text[disabled],
+.ant-btn-text[disabled]:hover,
+.ant-btn-link[disabled],
+.ant-btn-link[disabled]:hover {
+  background: transparent;
+  border-color: transparent;
+}

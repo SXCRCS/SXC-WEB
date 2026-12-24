@@ -1,5 +1,5 @@
 // yzc 全局状态胶囊：<span class="app-status tone-blue">…</span>
-// 配置类型见 routes/.templates/crud/status-pill.ts；整行色条用 table.scss 的 row-tone-xxx（同名 tone）
+// 放在明细、图例等紧凑位置时加 small；整行色条用 table.scss 的 row-tone-xxx（同名 tone）
 .app-status {
   display: inline-flex;
   align-items: center;
@@ -19,18 +19,11 @@
     font-size: 15px;
   }
 
-  .anim-drive {
-    animation: app-status-drive 1.4s ease-in-out infinite;
-  }
-
-  .anim-drop {
-    animation: app-status-drop 1.2s ease-in-out infinite;
-  }
-
-  // 附加信息（如等待时长）
-  .app-status-extra {
-    font-variant-numeric: tabular-nums;
-    opacity: .8;
+  &.small {
+    flex: none;
+    padding: 1px 8px;
+    font-size: 11px;
+    line-height: 18px;
   }
 
   &.tone-gray {
@@ -76,7 +69,39 @@
   }
 }
 
-// 运行中的呼吸点
+// 小标签：<span class="app-tag tone-blue">…</span>，标记分类、属性、数量；任务和设备的状态用 app-status
+.app-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  border-radius: var(--app-shape-sm);
+  corner-shape: var(--app-corner);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  color: var(--app-text-2);
+  background: color-mix(in srgb, var(--app-text-3) 12%, transparent);
+
+  // 顶栏标记和计数用全圆角
+  &.is-pill {
+    padding: 0 8px;
+    border-radius: 999px;
+  }
+
+  &.tone-blue { color: var(--app-info-text, var(--app-info)); background: color-mix(in srgb, var(--app-info) 11%, transparent); }
+  &.tone-green { color: var(--app-success-text, var(--app-success)); background: color-mix(in srgb, var(--app-success) 12%, transparent); }
+  &.tone-orange { color: var(--app-orange-text, var(--app-orange)); background: color-mix(in srgb, var(--app-orange) 13%, transparent); }
+  &.tone-red { color: var(--app-error-text, var(--app-error)); background: color-mix(in srgb, var(--app-error) 11%, transparent); }
+  &.tone-purple { color: var(--app-purple-text, var(--app-purple)); background: color-mix(in srgb, var(--app-purple) 12%, transparent); }
+  &.tone-cyan { color: var(--app-cyan-text, var(--app-cyan)); background: color-mix(in srgb, var(--app-cyan) 12%, transparent); }
+
+  .ws-kpi-dot { background: currentColor; }
+}
+
+// 状态点：只有加了 pulse（正在进行）才呼吸
 .app-status-dot {
   position: relative;
   flex: none;
@@ -85,7 +110,7 @@
   border-radius: 50%;
   background: currentColor;
 
-  &::after {
+  &.pulse::after {
     content: '';
     position: absolute;
     top: 0;
@@ -110,22 +135,8 @@
   }
 }
 
-@keyframes app-status-drive {
-  0%, 100% {
-    transform: translateX(-2px);
-  }
-
-  50% {
-    transform: translateX(2px);
-  }
-}
-
-@keyframes app-status-drop {
-  0%, 100% {
-    transform: translateY(-1px);
-  }
-
-  50% {
-    transform: translateY(2px);
+@media (prefers-reduced-motion: reduce) {
+  .app-status-dot.pulse::after {
+    animation: none;
   }
 }

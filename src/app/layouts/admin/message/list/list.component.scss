@@ -30,9 +30,6 @@ app-message-list {
   }
 
   .toolbar-icon {
-    color: var(--app-text-2);
-
-    &:hover,
     &.active {
       color: var(--app-primary);
     }

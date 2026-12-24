@@ -3,7 +3,7 @@ import { AttentionComponent } from '../attention/attention.component';
 import { AttentionLink } from '../attention/attention-link';
 import { Fleet, Jump } from '../attention/attention.model';
 import { Flow, estimate, kindLabel, statusLabel, tone, verifiedManual } from '../task-center/models/flow.model';
-import { DestroyRef, inject, AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { DestroyRef, inject, AfterViewInit, ChangeDetectorRef, Component, ElementRef, NgZone, OnDestroy, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 // 导入网络请求工具
 import { HttpClient } from '@angular/common/http';
 import { Subscription } from 'rxjs';
@@ -16,7 +16,10 @@ import { I18nService } from '@app/core/services/i18n.service';
 import { RouterService } from '@app/core/services/router.service';
 import { SignalrService } from '@app/core/services/signalr.service';
 import { ThemeService } from '@app/core/services/theme.service';
+import { onPageParked } from '@app/core/strategies/page-parked';
+import { DailyTasksComponent } from '../daily-tasks/daily-tasks.component';
 import { ToastService } from '@app/core/services/toast.service';
+import { ActionResult } from '@app/shared/components/action-button/action-button.component';
 import { MonitorCanvas, MonitorCanvasTheme } from './monitor.canvas';
 import { monitorRead, readIssue, requireItems } from './monitor-read';
 import { mapTokens, MapColors } from './monitor.plan3d';
@@ -32,7 +35,12 @@ import { MonitorScannerComponent } from './scanner/scanner.component';
 import { MonitorBinComponent } from './bin/bin.component';
 import { VehicleControllerComponent } from './vehicle-controller/vehicle-controller.component'; // yzc - 车辆遥控器
 import { MoveVehicleComponent } from './move-vehicle.component';
-import { executeManualLift, manualActionKey, ManualLiftAction } from './manual-lift';
+import { MockWmsTaskApi } from '../task-center/api/mock-wms-task.api';
+import type { MockWmsTaskDialogData } from '../task-center/models/mock-wms-task.model';
+import { MockWmsTaskDialogComponent } from '../task-center/ui/components/mock-wms-task-dialog.component';
+import { executeManualLift, ManualLiftAction } from './manual-lift';
+import { resultOf } from '../task-center/models/task-center.models';
+import { failureResult, isUnconfirmed } from '@app/shared/utilities/request-outcome';
 import { formatRegisterAllSummary } from './register-all-summary';
 import { InstructionConfig } from '../device-core/instruction.config';
 
@@ -50,7 +58,15 @@ import { InstructionConfig } from '../device-core/instruction.config';
 export class MonitorComponent implements AfterViewInit, OnDestroy {
 
   @ViewChild(AttentionComponent) private attention?: AttentionComponent;
+  @ViewChild(DailyTasksComponent) private dailyTasks?: DailyTasksComponent;
+  private readonly zone = inject(NgZone);
+  private readonly change = inject(ChangeDetectorRef);
+  /** 已离开但保留着：画面与轮询停下，只有实时推送继续更新车辆和货位 */
+  public parked = false;
+  private themeStale = false;
+  private readsFailed = false;
   private readonly attentionLink = inject(AttentionLink);
+  private readonly mockWmsTaskApi = inject(MockWmsTaskApi);
   private readonly onDestroy = inject(DestroyRef);
   private pendingFocus?: Extract<Jump, {kind:'queue'|'map'}>;
   private hubReady = false;
@@ -61,8 +77,29 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     this.attentionLink.bind(['queue','map'], this.onDestroy, target => {
       this.pendingFocus = target;
       this.focusUntil = performance.now()+12000;
+      if (this.initialised && target.kind === 'map' && this._layer?.selected < 0) {
+        this._switchToPendingMapFloor();
+      }
       this.consumeFocus();
     });
+  }
+
+  /** 带车辆定位意图进入监控页时，先直接切入目标楼层 2D 平面图，避免先闪 3D 透视图。 */
+  private _switchToPendingMapFloor(): boolean {
+    const target = this.pendingFocus;
+    if (target?.kind !== 'map' || !this._visual?.layout || !this._layer?.items?.length) return false;
+    const rawTier = target.tier ?? this._vehicleCoordinate(this._vehicles[target.id]?.raw)?.tier;
+    const tier = Number(rawTier);
+    const targetIndex = Number.isInteger(tier) ? tier - 1 : -1;
+    if (targetIndex < 0 || targetIndex >= this._layer.items.length) return false;
+    if (buildFloor(this._visual.layout, targetIndex, id => this._visual.deviceInfo(id), this.original) === null) {
+      return false;
+    }
+    this.layerChanged(targetIndex);
+    if (this.floorFleet.some(v => v.id === target.id)) {
+      this.inspectFloor(target.id);
+    }
+    return true;
   }
 
   private consumeFocus() {
@@ -75,7 +112,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       this.pendingFocus = undefined;
     } else if (performance.now() >= this.focusUntil || this._pickMode) {
       this.pendingFocus = undefined;
-      this._toastService.show('没有可核实的新报位，未切换车辆。');
+      this._toastService.warn('没有可核实的新报位，未切换车辆。');
     } else {
       setTimeout(() => { if (this.pendingFocus === target) this.consumeFocus(); },350);
     }
@@ -121,7 +158,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     return true;
   };
 
-  public readonly liftFeedback = new GalaxisFeedback(id => this._expireVehicle(id));
+  public readonly liftFeedback = new GalaxisFeedback(id => this.zone.run(() => this._expireVehicle(id)));
   public vehicleTask: {
     vehicleId: string;
     taskLabel: string;
@@ -157,8 +194,8 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   private _loading: boolean;
   private _scopeRead = 0;
   public loadIssue = '';
-  public registerAllPending = false;
   public liftAction: ManualLiftAction | null = null;
+  private _liftVehicle: number | string | null = null;
   private _pendingBroadcast: any;
   // 四向车最近一次推送的数据：新协议数据不变时不推送，切换区域重绘后靠它恢复状态，不能按离线显示
   private _rgvLive: { [id: string]: any } = {};
@@ -172,6 +209,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   private _scopeRgv = new Set<string>();
   private _galaxisRgv = new Set<string>();
   private _legacyRgv = new Set<string>();
+  private _railCarIns = new Map<string, { number: number; target: string; type: string }>();
   private _fleetMap = new Map<number, FloorMap | null>();
   public floor: FloorMap | null = null;
   public disabledChargers: string[] = [];
@@ -233,7 +271,8 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     this._pickMode = false;
     this._pickStart = null;
     this._pickHint = null;
-    this._visual = new MonitorCanvas(_httpClient, _i18nService);
+    this._visual = new MonitorCanvas(_httpClient, this.zone, _i18nService);
+    onPageParked(this, () => this._park(), () => this._resume());
     this._visual.on('inspect', (e: any) => this.detail(e));
     this._visual.on('charger', (cell: string) => this.inspectCharger(cell));
     // 透视图里点楼层牌，直接进入该层平面图
@@ -269,60 +308,120 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     if (this.loadIssue && !this._loading) window.location.reload();
   }
 
-  async ngAfterViewInit(): Promise<void> {
+  ngAfterViewInit(): void {
+    this._subscription = this._themeService.onchange.subscribe(() => {
+      // yzc - 等待根节点主题类更新完成后再读变量
+      setTimeout(() => this._applyTheme());
+    });
+    document.addEventListener('fullscreenchange', this._fullscreenHandler);
+    void this._start();
+  }
+
+  private _applyTheme(): void {
+    if (!this._alive || this.loadIssue || !this._visual.scope.length) return;
+    // 离开文档后读不到主题变量，回来再换
+    this.themeStale = this.parked;
+    if (this.parked) return;
+    this._theme = this._readCanvasTheme();
+    this._applyStateColors();
+    this._visual.theme(this._theme);
+  }
+
+  private _park(): void {
+    this.parked = true;
+    if (this._pickMode) this.cancelPickTaskMode(false);
+    this._visual.pause();
+    this._stopPolling();
+    this._equipment?.restart();
+    // 页面已脱离变更检测，主动通知一次，让平面图停掉路线轮询
+    this.change.detectChanges();
+  }
+
+  private _resume(): void {
+    this.parked = false;
+    if (this.loadIssue) {
+      this.loadIssue = '';
+      this._loading = true;
+      this._visual.resume();
+      void this._start();
+      return;
+    }
+    if (this.themeStale) this._applyTheme();
+    this._visual.resume();
+    void this.dailyTasks?.refresh();
+    this._pollRoute();
+    if (this._loading) return;
+    if (this.readsFailed) {
+      // 上次有数据没读到，不能一直留着残缺的画面，按首次进入重读
+      const index = this._scope.selected;
+      this._scope.selected = -1;
+      void this.scopeChanged(index);
+      return;
+    }
+    if (this.capacity.summary().status === 'error') void this.refreshCapacity();
+    this._loadDashboardData();
+    void this._syncOverview();
+    if (this._device?.type === 'rgv') void this._loadVehicleTask(String(this._device.id));
+    this._equipment?.restart();
+  }
+
+  private _pollRoute(): void {
+    clearInterval(this._routeTimer);
+    if (!this.parked) this._routeTimer = setInterval(this._syncOverview, 3000);
+  }
+
+  private _stopPolling(): void {
+    clearInterval(this._routeTimer);
+    clearTimeout(this._dashboardTimer);
+    clearTimeout(this._vehicleTaskTimer);
+  }
+
+  private async _start(): Promise<void> {
     try {
       this._theme = this._readCanvasTheme();
       this._applyStateColors();
-      await this._visual.init(this._canvas, this._theme);
+      // 重试时地图可能已经读到，画布不能建两次
+      if (!this._visual.scope.length) await this._visual.init(this._canvas, this._theme);
     } catch (err) {
       if (this._alive) {
         this._loading = false;
-        this.loadIssue = readIssue(err, 'shared.notification.mapReadFailed', this._i18nService, this._dialogService);
+        this.loadIssue = readIssue(err, 'shared.notification.mapReadFailed', this._i18nService, this._toastService);
       }
       return;
     }
     if (!this._alive) return;
-    this._subscription = this._themeService.onchange.subscribe(() => {
-      // yzc - 等待根节点主题类更新完成后再读变量
-      setTimeout(() => {
-        if (!this._alive || this.loadIssue) return;
-        this._theme = this._readCanvasTheme();
-        this._applyStateColors();
-        this._visual.theme(this._theme);
-      });
-    });
     this._scope = { items: this._visual.scope, selected: -1 };
     this._layer = { items: this._visual.layer, selected: -1 };
     await this.scopeChanged(0);
     if (!this._alive || this.loadIssue || this._loading) return;
+    this._pollRoute();
+    // 换区域失败后的重试：推送和仿真接收已经在运行，不再建第二份
+    if (this.initialised) return;
     // The optional v1 receiver belongs to one three-level commissioning layout.
     // Never paint a 3-floor replay onto another site merely because some equipment IDs overlap.
     if (webApis['equipmentSimulation'] === 'v1' && !this._visual.supportsV1Equipment()) {
       this.simEquipment = '机电仿真 · 站点不匹配';
     } else if (webApis['equipmentSimulation'] === 'v1') {
       this._equipment = new EquipmentFeed(this._httpClient,
-        () => this._alive && this._scope?.selected === 0 && this._layer?.selected === -1 && this.has3D,
+        () => this._alive && !this.parked && this._scope?.selected === 0 && this._layer?.selected === -1 && this.has3D,
         frame => {
           this.simEquipment = frame['15001'] ? '机电仿真 · 已同步' : '机电仿真 · 状态未知';
           this._visual?.refreshEquipment(frame);
         });
       this._equipment.start();
     }
-    this._routeTimer = setInterval(this._syncOverview, 3000);
     await this.connect();
     if (!this._alive) return;
     this.initialised = true;
     this.consumeFocus();
-    document.addEventListener('fullscreenchange', this._fullscreenHandler);
   }
 
   ngOnDestroy(): void {
     this._alive = false;
     this.hubReady = false;
+    this._railCarIns.clear();
     this._equipment?.stop();
-    clearInterval(this._routeTimer);
-    clearTimeout(this._dashboardTimer);
-    clearTimeout(this._vehicleTaskTimer);
+    this._stopPolling();
     document.removeEventListener('fullscreenchange', this._fullscreenHandler);
     if (this._visual) {
       this._visual.dispose();
@@ -376,7 +475,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
    * 透视图的选中框与指令路线：数据、裁剪规则与单层平面图相同，单层时由平面图自己绘制
    */
   private _syncOverview = async (): Promise<void> => {
-    if (!this._alive || !this._visual || this._loading || this.loadIssue || document.hidden || this._routeBusy) return;
+    if (!this._alive || this.parked || !this._visual || this._loading || this.loadIssue || document.hidden || this._routeBusy) return;
     const id = this._device ? String(this._device.id) : null;
     this._visual.select(id);
     const data = this._vehicles[id], at = this._vehicleCoordinate(data?.raw);
@@ -425,12 +524,6 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
 
   public get capacityTier(): number | null {
     return this.floor?.tier ?? this._visual?.perspectiveTier ?? null;
-  }
-
-  public get layerTitle(): string {
-    return this._layer?.selected >= 0 ?
-      this.levelLabel(this._layer.items[this._layer.selected], this._layer.selected) :
-      this._i18nService.translate('routes.device.monitor.overview');
   }
 
   public get onlineTotal(): number {
@@ -692,6 +785,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     const seq = ++this._scopeRead;
     const current = () => this._alive && seq === this._scopeRead;
     this._loading = true;
+    this.readsFailed = false;
     let stage = 'shared.notification.mapReadFailed';
     try {
       this._device = null;
@@ -718,6 +812,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       this._liftCells.clear();
       this._liftOccupied.clear();
       this._liftCargoSince.clear();
+      this._railCarIns.clear();
       for (const id of this._scopeRgv) this._vehicles[id] = { state: 'offline', enabled: false, positionUnknown: true };
       try {
         const res: any = await this._httpService.get('devices', undefined, monitorRead);
@@ -739,7 +834,11 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
             error: item.error, instruction: item.instruction, enabled: item.enabled !== undefined ? item.enabled : true
           };
           // 单叉轨道车（railCar）独立于四向车列表，但保留后端真实上报的 raw/loaded/state 供 2D/3D 视图驱动
-          if (mapType === 'railCar') { data[id] = status; continue; }
+          if (mapType === 'railCar') {
+            this._syncRailCarInstruction(id, status);
+            data[id] = status;
+            continue;
+          }
           if (mapType === 'elevator') for (const cell of liftCells(item.parameter)) this._liftCells.set(cell, id);
           if (!rgv) { data[id] = status; continue; }
           if (galaxisKind(raw)) this._galaxisRgv.add(id);
@@ -750,14 +849,16 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
         this._visual.refresh(data, false);
       } catch (err) {
         if (!current()) return;
-        readIssue(err, 'shared.notification.devicesReadFailed', this._i18nService, this._dialogService);
+        this.readsFailed = true;
+        readIssue(err, 'shared.notification.devicesReadFailed', this._i18nService, this._toastService);
       }
       await this.refreshCapacity();
       if (!current()) return;
       try { await this._applyVehiclePositions(seq); }
       catch (err) {
         if (!current()) return;
-        readIssue(err, 'shared.notification.positionsReadFailed', this._i18nService, this._dialogService);
+        this.readsFailed = true;
+        readIssue(err, 'shared.notification.positionsReadFailed', this._i18nService, this._toastService);
       }
       if (!current()) return;
       stage = 'shared.notification.mapReadFailed';
@@ -765,6 +866,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       // yzc - 大屏首次进入时默认选中第一台四向车，右侧详情区保持饱满
       if (!this._device && this.vehicles.length) {
         this._device = this.vehicleDetail(this.vehicles[0].id);
+        void this._loadVehicleTask(String(this._device.id), true);
       }
 
       if (this._pendingBroadcast) {
@@ -772,7 +874,8 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
         this._pendingBroadcast = null;
       }
 
-      if (!this.has3D) {
+      const switchedToMap = this._switchToPendingMapFloor();
+      if (!switchedToMap && !this.has3D) {
         const firstFloor = this._layer.items.findIndex((_, index) =>
           buildFloor(this._visual.layout, index, id => this._visual.deviceInfo(id), this.original) !== null);
         if (firstFloor >= 0) this.layerChanged(firstFloor);
@@ -784,7 +887,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       this._visual.visible(this._layer.selected);
       this._equipment?.restart();
     } catch (err) {
-      if (current()) this.loadIssue = readIssue(err, stage, this._i18nService, this._dialogService);
+      if (current()) this.loadIssue = readIssue(err, stage, this._i18nService, this._toastService);
       return;
     } finally {
       if (current()) this._loading = false;
@@ -881,21 +984,21 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     try {
       const disabled = (await this.readDisabledChargers(Number(cell.slice(0, 2)))).includes(cell);
       const t = (key: string) => this._i18nService.translate('routes.device.monitor.' + key, { cell });
-      if (!await this._dialogService.confirm(t(disabled ? 'chargerEnableConfirm' : 'chargerDisableConfirm'))) return;
+      if (!await this._dialogService.confirm(t(disabled ? 'chargerEnableConfirm' : 'chargerDisableConfirm'), { okText: t(disabled ? 'enable' : 'disable') })) return;
       const action = disabled ? 'EnableCharger' : 'DisableCharger';
       try {
         const res: any = await this._httpService.post('kernel/manual', { action, cell, reason: '监控页操作' });
         if (res?.done !== true) throw { error: res };
-        this._toastService.show(res.message);
+        this._toastService.success(res.message);
       } catch (e: any) {
         if ([401, 403, 419].includes(Number(e?.status))) return;
         // 后端拒绝时原因在 attemptedValue；没有原因就是结果不明（超时、断网），提示先核对状态
         const detail = [e?.error?.message, e?.error?.attemptedValue].find(v => typeof v === 'string' && v.trim());
-        this._dialogService.actionAlert([t('chargerFailed'), detail || t('chargerUnconfirmed')].join(' · '));
+        this._toastService.fail([t('chargerFailed'), detail || t('chargerUnconfirmed')].join(' · '));
       }
       await this.refreshChargers();
     } catch (e) {
-      readIssue(e, 'routes.device.monitor.chargerReadFailed', this._i18nService, this._dialogService);
+      readIssue(e, 'routes.device.monitor.chargerReadFailed', this._i18nService, this._toastService);
     } finally {
       this.chargerPending = false;
     }
@@ -957,11 +1060,11 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
         this.inspectFloor(keyword);
         return;
       }
-      this._toastService.show(this._i18nService.translate('routes.device.monitor.notfound'));
+      this._toastService.warn(this._i18nService.translate('routes.device.monitor.notfound'));
       return;
     }
     if (keyword && !this._visual?.tooltip(keyword)) {
-      this._toastService.show(this._i18nService.translate('routes.device.monitor.notfound'));
+      this._toastService.warn(this._i18nService.translate('routes.device.monitor.notfound'));
     }
   };
 
@@ -986,6 +1089,8 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this._device = e;
+    this.logicGoods = null;
+    this._loadLogicGoods();
     this._loadLogicGoods();
     if (e.type !== 'rgv') {
       this.vehicleTask = null;
@@ -1115,7 +1220,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
 
     this.vehicleTaskLoading = false;
     clearTimeout(this._vehicleTaskTimer);
-    if (this._alive && this._device?.type === 'rgv' && String(this._device?.id) === vehicleId) {
+    if (this._alive && !this.parked && this._device?.type === 'rgv' && String(this._device?.id) === vehicleId) {
       this._vehicleTaskTimer = setTimeout(() => {
         if (this._alive && this._device?.type === 'rgv' && String(this._device?.id) === vehicleId) {
           this._loadVehicleTask(vehicleId, false);
@@ -1127,40 +1232,48 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   /** 选中的站台是不是逻辑有货；不是站台为 null */
   public logicGoods: boolean | null = null;
 
-  /** 只有输送机可能是站台；读回来时已经换了设备就丢掉 */
+  /** 只有输送机可能是站台；读回来时已经换了设备就丢掉。换设备时的清空在 detail 里，指令后重读不清空，按钮不能被拆掉 */
   private async _loadLogicGoods(): Promise<void> {
     const device = this._device;
-    this.logicGoods = null;
     if (device?.logicType !== 'conveyor') return;
     const res: any = await this._httpService.get(`devices/${device.id}/logic-goods`).catch(() => null);
     if (this._device === device) this.logicGoods = res?.hasGoods ?? null;
   }
 
-  public command = async (command: string) => {
-    if (this._device.type === 'rgv') {
-      if (await this._dialogService.confirm(this._i18nService.translate('shared.notification.confirm'))) {
-        if (command === 'enable' || command === 'disable') {
-          const res = await this._httpService.put(`forbidden/${this._device.id}`, { status: command }).catch(() => undefined);
-          if (res !== undefined) {
-            this._toastService.show(this._i18nService.translate('shared.notification.success'));
-          }
-        }
-        else {
-          this._toastService.show(this._i18nService.translate('shared.notification.success'));
-        }
-      }
-      return;
+  // 确认方式由按钮决定（ActionButton 的 hold / confirm），这里只执行
+  public command = async (command: string): Promise<ActionResult> => {
+    let request: Promise<any>;
+    if (this._device.type !== 'rgv') {
+      request = this._httpService.post(`devices/${this._device.id}/command`, { command });
     }
-
-    const confirm = command === 'logic-on' ? 'routes.device.monitor.logicOnConfirm' : command === 'logic-off' ? 'routes.device.monitor.logicOffConfirm' : 'shared.notification.confirm';
-    if (await this._dialogService.confirm(this._i18nService.translate(confirm, { device: this._device.id }))) {
-      const res = await this._httpService.post(`devices/${this._device.id}/command`, { command }).catch(() => undefined);
-      if (res !== undefined) {
-        this._toastService.show(this._i18nService.translate('shared.notification.success'));
-      }
+    else if (command === 'enable' || command === 'disable') {
+      request = this._httpService.put(`forbidden/${this._device.id}`, { status: command });
+    }
+    else {
+      // 四向车的刷新、复位、应答还没有后端接口，只有提示；不能在按钮上显示成功
+      this._toastService.info(this._i18nService.translate('shared.notification.success'));
+      return 'cancelled';
+    }
+    // 失败和结果不明的原因由请求拦截器提示
+    try {
+      await request;
+    } catch (e) {
+      return failureResult(e);
+    } finally {
+      // 下发过指令后站台的逻辑有货可能变了
       this._loadLogicGoods();
     }
+    this._toastService.success(this._i18nService.translate('shared.notification.success'));
+    return 'done';
+  };
 
+  // 停用在“更多”菜单里，菜单点完就收起，没有按钮可以依附，用弹窗确认
+  public disable = async (): Promise<void> => {
+    const ask = this._device.type === 'rgv' ? 'action.ask.disableVehicle' : 'action.ask.disableDevice';
+    if (await this._dialogService.confirm(this._i18nService.translate(ask, { name: this._device.id }),
+      { okText: this._i18nService.translate('routes.device.monitor.disable') })) {
+      await this.command('disable');
+    }
   };
 
   public instruct = () => {
@@ -1221,7 +1334,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       return;
     }
     if (this._layer.selected < 0) {
-      this._toastService.show(this._i18nService.translate('routes.device.monitor.pickOverviewDenied'));
+      this._toastService.warn(this._i18nService.translate('routes.device.monitor.pickOverviewDenied'));
       return;
     }
     this._pickMode = true;
@@ -1242,7 +1355,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     this._pickStart = null;
     this._pickHint = null;
     if (showToast) {
-      this._toastService.show(this._i18nService.translate('routes.device.monitor.pickTaskCanceled'));
+      this._toastService.warn(this._i18nService.translate('routes.device.monitor.pickTaskCanceled'));
     }
   };
 
@@ -1252,7 +1365,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     const id = target.id.trim();
     if (!id || target.kind !== this.pickType) return;
     if (target.kind === 'conveyor' && id === this._pickStart) {
-      this._toastService.show(this._i18nService.translate('routes.device.monitor.pickAnother'));
+      this._toastService.warn(this._i18nService.translate('routes.device.monitor.pickAnother'));
       return;
     }
     if (target.kind === 'bin') {
@@ -1271,7 +1384,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     if (!this._pickStart) {
       this._pickStart = id;
       this._pickHint = this._i18nService.translate('routes.device.monitor.pickConveyorEndHint', { start: id });
-      this._toastService.show(this._pickHint);
+      this._toastService.warn(this._pickHint);
       return;
     }
     const start = this._pickStart;
@@ -1322,46 +1435,52 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
 
   private async connect(): Promise<void> {
     if (this._alive) {
-      this._hub = await this._signalrService.connect('monitor', {
-        broadcast: (data: any) => {
-          if (!this._alive || this.loadIssue) return;
-          try { data = typeof data === 'string' ? JSON.parse(data) : data; } catch { return; }
-          if (!objectData(data)) return;
-          // Keep only object entries. An unrecognized equipment frame is not a monitor outage.
-          data = Object.fromEntries(Object.entries(data).filter(([key, value]) => validDeviceId(key) && objectData(value)));
-          if (!this._visual || this._loading) {
-            // 加载期间的推送合并暂存，不能只留最后一次（否则前面推送里的车状态会丢）
-            this._pendingBroadcast = this._pendingBroadcast || {};
-            for (const key in data) {
-              // Never turn a merged/replayed frame into a fresh Galaxis heartbeat.
-              if (galaxisKind(data[key].raw)) continue;
-              this._pendingBroadcast[key] = this._mergeDeviceData(this._pendingBroadcast[key], data[key]);
-            }
-            return;
-          }
-          this._applyBroadcast(data, true);
-        }
-      }).catch(e => {
+      // 连接建在 zone 外：离开期间的推送只更新数据，不引发当前页面的变更检测
+      this._hub = await this.zone.runOutsideAngular(() => this._signalrService.connect('monitor', {
+        broadcast: (data: any) => this.parked ? this._receive(data) : this.zone.run(() => this._receive(data))
+      })).catch(e => {
         if (e) {
           setTimeout(async () => await this.connect(), 5000);
         }
       });
       if (!this._alive) { this._hub?.stop(); return; }
       if (!this._hub) { this.capacity.connected(false); return; }
-      this._hub.onreconnecting(this._clearFleetPositions);
-      this._hub.onclose(this._clearFleetPositions);
-      this._hub.onreconnecting(() => { this.hubReady = false; this.capacity.connected(false); });
-      this._hub.onclose(() => { this.hubReady = false; this.capacity.connected(false); });
-      this._hub.onreconnected(() => {
+      const lost = () => this.zone.run(() => {
+        this._clearFleetPositions();
+        this.hubReady = false;
+        this.capacity.connected(false);
+      });
+      this._hub.onreconnecting(lost);
+      this._hub.onclose(lost);
+      this._hub.onreconnected(() => this.zone.run(() => {
         this.hubReady = true;
         this.capacity.connected(true);
         void this.refreshCapacity();
-      });
+      }));
       this.hubReady = true;
       this.capacity.connected(true);
       // The initial hub acknowledgement contains devices, not missed cell changes.
       if (this.capacity.summary().status !== 'error') void this.refreshCapacity();
     }
+  }
+
+  private _receive(data: any): void {
+    if (!this._alive || this.loadIssue) return;
+    try { data = typeof data === 'string' ? JSON.parse(data) : data; } catch { return; }
+    if (!objectData(data)) return;
+    // Keep only object entries. An unrecognized equipment frame is not a monitor outage.
+    data = Object.fromEntries(Object.entries(data).filter(([key, value]) => validDeviceId(key) && objectData(value)));
+    if (!this._visual || this._loading) {
+      // 加载期间的推送合并暂存，不能只留最后一次（否则前面推送里的车状态会丢）
+      this._pendingBroadcast = this._pendingBroadcast || {};
+      for (const key in data) {
+        // Never turn a merged/replayed frame into a fresh Galaxis heartbeat.
+        if (galaxisKind(data[key].raw)) continue;
+        this._pendingBroadcast[key] = this._mergeDeviceData(this._pendingBroadcast[key], data[key]);
+      }
+      return;
+    }
+    this._applyBroadcast(data, true);
   }
 
   private _allowsRgv(id: string, kind?: unknown, raw?: unknown): boolean {
@@ -1434,6 +1553,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       }
       if (this._visual.deviceInfo(key)?.type === 'railCar') {
         // 单叉轨道车（11001 / 31001）不进入四向车车队，直接透传实时状态与坐标给 2D/3D 视图刷新
+        this._syncRailCarInstruction(key, change);
         continue;
       }
       const rgv = this._scopeRgv.has(key) || isRgvKind(this._devices[key]?.type) || galaxisKind(change.raw) || !!this._vehicles[key];
@@ -1502,9 +1622,45 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       // yzc - 不再按 i18n 删除 raw 字段：新详情面板不逐条显示 raw，删除会让画布丢失 HighStatus 等实时字段（选中车不顶升联动）
     }
 
-    this._visual.refresh(data, tween && !this.floor);
+    this._visual.refresh(data, tween && !this.floor && !this.parked);
     this.updateFloorVehicles();
     this._visual.visible(this._layer.selected);
+  }
+
+  /** 拉取并缓存单叉轨道车（11001 / 31001）当前指令的目标站台与动作类型，供未选中时判断 2D/3D 伸叉方向 */
+  private _syncRailCarInstruction(id: string, status: any): void {
+    const num = Number(status?.instruction ?? status?.raw?.instruction ?? 0);
+    const state = String(status?.state ?? '').toLowerCase();
+    if (!num || state === 'offline' || state === 'disabled') {
+      const cached = this._railCarIns.get(id);
+      if (state !== 'offline' && state !== 'disabled' && status?.raw?.fork1Middle === false && cached?.target) {
+        status.forkTarget = cached.target;
+        status.forkAction = cached.type;
+        return;
+      }
+      if (status?.raw?.fork1Middle !== false || state === 'offline' || state === 'disabled') {
+        this._railCarIns.delete(id);
+      }
+      status.forkTarget = '';
+      status.forkAction = '';
+      return;
+    }
+    const cached = this._railCarIns.get(id);
+    if (cached && cached.number === num) {
+      status.forkTarget = cached.target;
+      status.forkAction = cached.type;
+      return;
+    }
+    this._railCarIns.set(id, { number: num, target: '', type: '' });
+    void this._httpService.get(`instructions?number=${num}`, undefined, monitorRead).then((res: any) => {
+      if (!this._alive || this._railCarIns.get(id)?.number !== num) return;
+      const item = Array.isArray(res?.items) ? res.items[0] : null;
+      const target = item?.destinationDevice != null ? String(item.destinationDevice) : '';
+      const type = typeof item?.type === 'string' ? item.type : '';
+      this._railCarIns.set(id, { number: num, target, type });
+      this._visual.refresh({ [id]: { forkTarget: target, forkAction: type } }, !this.floor && !this.parked);
+      this.updateFloorVehicles();
+    }).catch(() => { /* ignore transient instruction read failure */ });
   }
 
   // yzc - 从 RCS_VEHICLES 补充四向车坐标（格式：Tier-Bay-Row，如 01-01-01）
@@ -1519,7 +1675,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       if (!this._allowsRgv(id, 'Rgv') || this._rgvLive[id]) continue;
       this._devices[id] ??= { type: 'Rgv' };
       const initial = this._vehicles[id];
-      const pos = this._placeRgv({ ...initial?.raw, BatteryStatus: vehicle.battey, ChargeStatus: vehicle.batteing,
+      const pos = this._placeRgv({ ...initial?.raw, BatteryStatus: vehicle.battey,
         currentCell: vehicle.currentCell, realCell: vehicle.realCell });
       vehicleData[id] = this._vehicles[id] = { ...initial, ...pos, state: 'offline',
         instruction: vehicle.taskNo || initial?.instruction || 0,
@@ -1534,7 +1690,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
   private _loadDashboardData(): void {
     // yzc - 大屏常开，面板数据每 30 秒刷新一次；重复调用只保留一个定时器
     clearTimeout(this._dashboardTimer);
-    if (!this._alive) {
+    if (!this._alive || this.parked) {
       return;
     }
     this._dashboardTimer = setTimeout(() => this._loadDashboardData(), 30000);
@@ -1596,20 +1752,19 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  /** 一次只执行一个车辆动作；执行中的那个按钮自己显示进度，不锁 */
+  public liftBlocked(action: ManualLiftAction): boolean {
+    return !!this.liftAction && (this.liftAction !== action || this._liftVehicle !== this._device?.id);
+  }
+
   // 四向车原地单步取货（顶升）/ 放货（放下）、去充电 / 结束充电
-  public manualLift = async (action: ManualLiftAction): Promise<void> => {
+  public manualLift = async (action: ManualLiftAction): Promise<ActionResult> => {
     if (this.liftAction || !this._device || this._device.type !== 'rgv') {
-      return;
+      return 'cancelled';
     }
     const vehicleId = this._device.id;
-    const confirmKey = manualActionKey(action) + 'Confirm';
-    const confirmed = await this._dialogService.confirm(
-      this._i18nService.translate(confirmKey, { id: vehicleId })
-    );
-    if (!confirmed) {
-      return;
-    }
     this.liftAction = action;
+    this._liftVehicle = vehicleId;
     try {
       const reason = '监控详情栏' + { PickUp: '原地顶升取货', DropOff: '原地放下放货', GoCharge: '去充电', EndCharge: '结束充电' }[action];
       const res = await executeManualLift(
@@ -1619,42 +1774,56 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
         action,
         reason
       );
-      if (res.ok) {
-        this._toastService.show(res.message);
-      } else if (!res.silent && res.message) {
-        this._dialogService.actionAlert(res.message);
+      if (res.outcome === 'ok') {
+        this._toastService.success(res.message);
+      } else if (!res.silent) {
+        this._toastService.fail(res.message);
       }
+      return resultOf(res);
     } finally {
       this.liftAction = null;
+      this._liftVehicle = null;
     }
   };
 
+  public get mockWmsEnabled(): boolean {
+    return this.mockWmsTaskApi.isEnabled();
+  }
+
+  public openMockWmsTask(): void {
+    const data: MockWmsTaskDialogData = {
+      defaultLayer: this.floor?.tier ?? 1,
+      defaultWhArea: this.mockWmsTaskApi.defaultWhArea(),
+      loadLayer: layer => this.mockWmsTaskApi.loadLayer(layer),
+      plan: req => this.mockWmsTaskApi.plan(req),
+      submitOne: req => this.mockWmsTaskApi.submitSingleTask(req),
+      onSubmitted: () => { void this.refreshCapacity(); }
+    };
+    void this._dialogService.open(MockWmsTaskDialogComponent, {
+      width: '780px',
+      disableClose: true,
+      data
+    });
+  }
+
   // 一键登记：内核按每台车最近上报的格子登记位置，只处理卡住的车（停用/离线/正常作业/有排队请求的车后端会跳过）
-  public registerAllPositions = async (): Promise<void> => {
-    if (this.registerAllPending) {
-      return;
+  public registerAllPositions = async (): Promise<ActionResult> => {
+    const title = this._i18nService.translate('routes.device.monitor.registerAll');
+    if (!await this._dialogService.confirm(this._i18nService.translate('routes.device.monitor.registerAllConfirm'), { title, okText: title, danger: true })) {
+      return 'cancelled';
     }
-    const confirmed = await this._dialogService.confirm(
-      this._i18nService.translate('routes.device.monitor.registerAllConfirm')
-    );
-    if (!confirmed) {
-      return;
-    }
-    this.registerAllPending = true;
     try {
       const res: any = await this._httpService.post('kernel/manual', {
         action: 'RegisterAllPositions',
         reason: '监控页一键登记所有车'
       });
       this.showRegisterAllResult(res, res?.done === true ? 'routes.device.monitor.registerAllDone' : 'routes.device.monitor.registerAllFailed');
+      return res?.done === true ? 'done' : 'failed';
     } catch (e: any) {
-      const status = Number(e?.status);
-      if ([401, 403, 419].includes(status)) {
-        return;
+      if (![401, 403, 419].includes(Number(e?.status))) {
+        this.showRegisterAllResult(e?.error, isUnconfirmed(e) ? 'shared.notification.actionUnknown' : 'routes.device.monitor.registerAllFailed');
       }
-      this.showRegisterAllResult(e?.error, 'routes.device.monitor.registerAllFailed');
-    } finally {
-      this.registerAllPending = false;
+      return failureResult(e);
     }
   };
 
@@ -1664,7 +1833,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     if (text) {
       this._dialogService.alert(formatRegisterAllSummary(text, this._i18nService));
     } else {
-      this._dialogService.actionAlert(this._i18nService.translate(fallbackKey));
+      this._toastService.fail(this._i18nService.translate(fallbackKey));
     }
   }
 }

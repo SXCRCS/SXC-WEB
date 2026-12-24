@@ -100,7 +100,8 @@ class Solid {
   }
 
   private tri(a: number[], b: number[], c: number[], ca: Color, cb = ca, cc = ca): void {
-    this._position.push(...a, ...b, ...c);
+    // 每次进入监控页要写几十万个顶点，逐个传入比展开数组快得多
+    this._position.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
     this._color.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b);
   }
 
@@ -282,6 +283,7 @@ export class MonitorPlan3D {
   private _obsoleteGeoms = new Set<BufferGeometry>();
   private _disposed = false;
   private _moves = new Map<string, Tween<any>>();
+  private _forkTweens = new Map<string, Tween<any>>();
   private _plate = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .86, depthWrite: false });
   // 底板为深色时用加色发光，浅色时用普通混合的彩色柔光（加色在白底上看不见）
   private _dark: boolean;
@@ -857,14 +859,14 @@ export class MonitorPlan3D {
         gaps.visible = !scultaReady && unit.state === 'disabled';
         led.visible = scultaReady && !['offline', 'disabled'].includes(unit.state);
         if (led.visible) {
-          led.material = this._tint(unit.state === 'error' ? color : (this._dark ? '#18f5ff' : '#00c8f8'));
+          led.material = this._tint(['error', 'charging'].includes(unit.state) ? color : (this._dark ? '#18f5ff' : '#00c8f8'));
         }
         glow.material = this._glow(color);
         glow.visible = !['offline', 'disabled'].includes(unit.state);
         this._pulses.delete(pulse);
         (pulse.material as MeshBasicMaterial).dispose();
         pulse.material = new MeshBasicMaterial({ color, transparent: true, depthWrite: false });
-        pulse.visible = unit.state === 'running' || unit.state === 'error';
+        pulse.visible = ['running', 'charging', 'error'].includes(unit.state);
         if (pulse.visible) this._pulses.add(pulse);
         pin.style.setProperty('--pin', color);
         // 浅色状态（停用等）用深字，保证看得清
@@ -1073,13 +1075,19 @@ export class MonitorPlan3D {
     const fallback = new Solid(this._light, this._dark ? .62 : .82);
     fallback.prism(rounded({ x: 0, z: 0, w: across * .94, d: carLen * .96 }, .4, 2), PLATE_TOP + .38, PLATE_TOP + 1.35, c.conveyor);
     fallback.prism(rounded({ x: 0, z: -carLen * .32, w: across * .84, d: carLen * .26 }, .3, 2), PLATE_TOP + 1.35, PLATE_TOP + 2.85, '#1b3150');
+    const fallbackForks = new Solid(this._light, this._dark ? .62 : .82);
     for (const fz of [-.10 * carLen, .26 * carLen]) {
-      fallback.prism(rounded({ x: 0, z: fz, w: across * 1.02, d: 1.1 }, .18, 1), TRANSFER_TOP - .32, TRANSFER_TOP, '#d7e7f7');
+      fallbackForks.prism(rounded({ x: 0, z: fz, w: across * 1.02, d: 1.1 }, .18, 1), TRANSFER_TOP - .32, TRANSFER_TOP, '#d7e7f7');
     }
     const body = new Mesh(fallback.build(), this._solid);
+    const forkBase = new Mesh(new BufferGeometry(), this._solid);
+    const forkMid = new Mesh(new BufferGeometry(), this._solid);
+    const forkTop = new Mesh(fallbackForks.build(), this._solid);
     const led = new Mesh(new BufferGeometry(), this._hidden);
-    const load = this._machineLoad(across, carLen);
-    model.add(body, led, load);
+    const loadSpan = Math.min(across, this._cell - .3);
+    const load = this._machineLoad(loadSpan, loadSpan);
+    load.position.z = -.26 * (carLen / 2.04);
+    model.add(body, forkBase, forkMid, forkTop, led, load);
     this._floors[index].add(group);
 
     const pin = document.createElement('span');
@@ -1088,6 +1096,9 @@ export class MonitorPlan3D {
     const unit: Unit = {
       id, type: 'railCar', item, group, size: { w: alongX ? carLen : across, d: alongX ? across : carLen },
       state: 'offline', floor: index, loaded: load, pin,
+      forkBase, forkMid, forkTop, forkRotY: model.rotation.y, forkStroke: across * .65,
+      forkLiftH: .24, loadBaseY: TRANSFER_TOP + .015,
+      forkExt: 0, forkTargetExt: 0, lastForkDir: 1,
       paint: () => {
         const color = this._stateColor(unit.state);
         led.visible = !['offline', 'disabled'].includes(unit.state);
@@ -1109,14 +1120,25 @@ export class MonitorPlan3D {
     this._scultaForkRgvs.get(scultaKey).then(sculta => {
       if (this._disposed) {
         sculta.body.dispose();
+        sculta.forkBase.dispose();
+        sculta.forkMid.dispose();
+        sculta.forkTop.dispose();
         sculta.indicator.dispose();
         return;
       }
       this._obsoleteGeoms.add(body.geometry);
+      this._obsoleteGeoms.add(forkBase.geometry);
+      this._obsoleteGeoms.add(forkMid.geometry);
+      this._obsoleteGeoms.add(forkTop.geometry);
       this._obsoleteGeoms.add(led.geometry);
       body.geometry = sculta.body;
+      forkBase.geometry = sculta.forkBase;
+      forkMid.geometry = sculta.forkMid;
+      forkTop.geometry = sculta.forkTop;
       led.geometry = sculta.indicator;
-      load.position.y = sculta.top + .015;
+      unit.loadBaseY = sculta.top + .015;
+      load.position.z = sculta.forkCenterZ;
+      this._applyForkPose(unit, Number(unit.forkExt ?? 0));
       unit.paint();
       this._onAssetReady?.();
     }).catch(() => { /* Keep procedural fallback if GLB is unavailable */ });
@@ -1422,7 +1444,95 @@ export class MonitorPlan3D {
         this._syncPins();
       }
       if (unit.loaded) unit.loaded.visible = false;
-    } else if (unit.type === 'rgv' || unit.type === 'railCar') this._moveCar(unit, change.raw ?? data.raw, tween);
+    } else if (unit.type === 'rgv' || unit.type === 'railCar') {
+      this._moveCar(unit, change.raw ?? data.raw, tween);
+      if (unit.type === 'railCar') this._updateFork(unit, data, tween);
+    }
+  }
+
+  /** 根据目标站台相对轨道车的位置，求 model 局部 +X 轴上的伸叉方向（+1 / -1） */
+  private _resolveForkDir3D(unit: Unit, data: any): -1 | 1 {
+    const rotY = Number(unit.forkRotY ?? 0);
+    const lx = Math.cos(rotY), lz = -Math.sin(rotY);
+    const cx = unit.group.position.x, cz = unit.group.position.z;
+    const targetId = data?.forkTarget ? String(data.forkTarget) : '';
+    const target = targetId ? this._units[targetId] : null;
+    if (target) {
+      const dot = (target.group.position.x - cx) * lx + (target.group.position.z - cz) * lz;
+      return dot >= 0 ? 1 : -1;
+    }
+    // 兜底：目标指令尚未返回时，按同层沿轨邻接输送机位置与载货状态匹配
+    const tx = -lz, tz = lx; // 沿轨切向单位向量
+    let posHit: Unit | null = null, negHit: Unit | null = null;
+    for (const candidate of Object.values(this._units)) {
+      if (candidate.type !== 'conveyor' || candidate.floor !== unit.floor) continue;
+      const dx = candidate.group.position.x - cx;
+      const dz = candidate.group.position.z - cz;
+      const alongDist = Math.abs(dx * tx + dz * tz);
+      const sideProj = dx * lx + dz * lz;
+      if (alongDist > this._step * .7 || Math.abs(sideProj) < 1) continue;
+      if (sideProj > 0 && (!posHit || sideProj < (posHit.group.position.x - cx) * lx + (posHit.group.position.z - cz) * lz)) {
+        posHit = candidate;
+      } else if (sideProj < 0 && (!negHit || Math.abs(sideProj) < Math.abs((negHit.group.position.x - cx) * lx + (negHit.group.position.z - cz) * lz))) {
+        negHit = candidate;
+      }
+    }
+    if (posHit && !negHit) return 1;
+    if (negHit && !posHit) return -1;
+    if (posHit && negHit) {
+      const carLoaded = !!data?.loaded;
+      const posLoaded = !!posHit.loaded?.visible;
+      const negLoaded = !!negHit.loaded?.visible;
+      if (!carLoaded && posLoaded !== negLoaded) return posLoaded ? 1 : -1;
+      if (carLoaded && posLoaded !== negLoaded) return posLoaded ? -1 : 1;
+    }
+    return unit.lastForkDir === -1 ? -1 : 1;
+  }
+
+  /** 同步应用单叉轨道车 3D 微升降（消除与输送线滚筒穿模）与三级货叉/随动货物伸缩姿态 */
+  private _applyForkPose(unit: Unit, v: number): void {
+    const stroke = Number(unit.forkStroke ?? 10);
+    const liftMax = Number(unit.forkLiftH ?? .24);
+    const baseY = Number(unit.loadBaseY ?? (TRANSFER_TOP + .015));
+    const ext = Math.abs(v);
+    const t = Math.min(1, ext / .32);
+    const liftY = t * t * (3 - 2 * t) * liftMax;
+    unit.forkExt = v;
+    if (unit.forkBase) unit.forkBase.position.y = liftY;
+    if (unit.forkMid) {
+      unit.forkMid.position.x = v * stroke * .48;
+      unit.forkMid.position.y = liftY;
+    }
+    if (unit.forkTop) {
+      unit.forkTop.position.x = v * stroke;
+      unit.forkTop.position.y = liftY;
+    }
+    if (unit.loaded) {
+      unit.loaded.position.x = v * stroke;
+      unit.loaded.position.y = baseY + liftY;
+    }
+  }
+
+  /** 驱动单叉轨道车 3D 二级中叉 / 三级上叉与随动货物平滑伸缩 */
+  private _updateFork(unit: Unit, data: any, tween: boolean): void {
+    const forkMid = unit.forkMid as Mesh | undefined;
+    const forkTop = unit.forkTop as Mesh | undefined;
+    if (!forkMid || !forkTop) return;
+    const active = !['offline', 'disabled'].includes(unit.state) && data?.raw?.fork1Middle === false;
+    const targetExt: -1 | 0 | 1 = active ? this._resolveForkDir3D(unit, data) : 0;
+    if (active) unit.lastForkDir = targetExt;
+    if (unit.forkTargetExt === targetExt) return;
+    unit.forkTargetExt = targetExt;
+    this._forkTweens.get(unit.id)?.stop();
+    if (!tween) {
+      this._applyForkPose(unit, targetExt);
+      return;
+    }
+    const from = Number(unit.forkExt ?? 0);
+    this._forkTweens.set(unit.id, new Tween({ v: from }).to({ v: targetExt }, 520)
+      .easing(Easing.Cubic.InOut)
+      .onUpdate(p => this._applyForkPose(unit, p.v))
+      .start());
   }
 
   private _moveCar(unit: Unit, raw: any, tween: boolean): void {
@@ -1882,6 +1992,8 @@ export class MonitorPlan3D {
   public dispose(): void {
     this._disposed = true;
     this._moves.forEach(tween => tween.stop());
+    this._forkTweens.forEach(tween => tween.stop());
+    this._forkTweens.clear();
     for (const { object } of this._labels) {
       object.element.remove();
     }

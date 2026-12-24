@@ -1,6 +1,5 @@
-import { Injectable, inject } from '@angular/core';
-import { Router, NavigationEnd, UrlHandlingStrategy, UrlTree } from '@angular/router';
-import { DynamicReuseStrategy } from '@app/core/strategies/dynamic.strategy';
+import { Injectable } from '@angular/core';
+import { Router, NavigationCancel, NavigationCancellationCode, NavigationEnd, NavigationError, NavigationStart } from '@angular/router';
 
 export interface RouterItem {
   id: number;
@@ -26,21 +25,26 @@ export class RouterService {
   private _path: { [key: string]: number[]; } = {};
   private _active: number[] = [];
   private _permission: { [key: string]: boolean; };
-  private _urlHandlingStrategy = inject(UrlHandlingStrategy);
 
   constructor(
     private _router: Router
   ) {
     _router.events.subscribe(result => {
-      if (result instanceof NavigationEnd) {
-        this._active.forEach(i => this._items[i].active = false);
-        this._active.length = 0;
-        this._path[result.url]?.forEach(i => {
-          this._items[i].active = true;
-          this._active.push(i);
-        });
+      // 点下就高亮目标菜单，不等懒加载；导航没走成再退回当前页
+      if (result instanceof NavigationStart || result instanceof NavigationEnd) {
+        this.activate(result.url);
+      }
+      else if (result instanceof NavigationError
+        || result instanceof NavigationCancel && result.code !== NavigationCancellationCode.SupersededByNewNavigation) {
+        this.activate(_router.url);
       }
     });
+  }
+
+  private activate(url: string): void {
+    this._active.forEach(i => this._items[i].active = false);
+    this._active = this._path[url]?.slice() ?? [];
+    this._active.forEach(i => this._items[i].active = true);
   }
 
   public get current() {
@@ -101,10 +105,7 @@ export class RouterService {
       item.height = 0;
       height(item, item);
     });
-    this._path[this._router.url]?.forEach(i => {
-      this._items[i].active = true;
-      this._active.push(i);
-    });
+    this.activate(this._router.url);
     return tree;
   }
 
@@ -141,29 +142,5 @@ export class RouterService {
       typeof url == 'string' ? [url] : url,
       params ? { queryParams: params } : undefined
     );
-  }
-
-  public reuse(url: string | any[], value: boolean): Promise<void> {
-    if (this._router.getCurrentNavigation()) {
-      return new Promise(resolve => setTimeout(() => this.reuse(url, value).then(resolve)));
-    }
-    else {
-      let urlTree = this._router.createUrlTree(typeof url == 'string' ? [url] : url);
-      // 与 Router.navigateByUrl() 内部一致：urlHandlingStrategy.merge(urlTree, rawUrlTree)。
-      // UrlHandlingStrategy 为公开的根级单例，注入得到的就是 Router 内部使用的同一实例。
-      // Router 没有公开 rawUrlTree 的 API：Angular 22 中它是 Router 上的 private getter
-      // （转发 StateManager.getRawUrlTree()），运行时仍存在，这里继续读取；万一缺失则退回当前 url。
-      const rawUrlTree: UrlTree = (this._router as unknown as { rawUrlTree?: UrlTree }).rawUrlTree
-        ?? this._router.parseUrl(this._router.url);
-      urlTree = this._urlHandlingStrategy.merge(urlTree, rawUrlTree);
-      const strategy = this._router.routeReuseStrategy as DynamicReuseStrategy;
-      if (value) {
-        strategy.addUrl(urlTree.toString());
-      }
-      else {
-        strategy.removeUrl(urlTree.toString());
-      }
-      return Promise.resolve();
-    }
   }
 }

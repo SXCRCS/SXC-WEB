@@ -8,49 +8,43 @@ import { TranslateDirective, TranslatePipe } from '@ngx-translate/core';
 import { NgProgressbar } from 'ngx-progressbar';
 import { NgProgressRouter } from 'ngx-progressbar/router';
 import { NgZorroModule } from './modules/ng-zorro';
-import { DialogPromptComponent } from './components/dialog-prompt/dialog-prompt.component';
-import { TableColumnPatternComponent } from './components/table-column-pattern/table-column-pattern.component';
-import { TableRowSelectionComponent } from './components/table-row-selection/table-row-selection.component';
+import { ActionButtonComponent } from './components/action-button/action-button.component';
+import { DateFieldComponent } from './components/date/date-field.component';
+import { DateRangeComponent } from './components/date/date-range.component';
+import { RollNumberComponent } from './components/roll-number/roll-number.component';
+import { SegmentComponent, SegmentItemDirective } from './components/segment/segment.component';
 import { CleaveDirective } from './directives/cleave.directive';
 import { FocusDirective } from './directives/focus.directive';
-import { LoadingDirective } from './directives/loading.directive';
 import { ScrollspyDirective } from './directives/scrollspy.directive';
 import { FieldPipe } from './pipes/field.pipe';
 import { FindPipe } from './pipes/find.pipe';
-import { JoinPipe } from './pipes/join.pipe';
-import { SortPipe } from './pipes/sort.pipe';
-import { UrlPipe } from './pipes/url.pipe';
 
 const MODULES = [
   DragDropModule,
+  ActionButtonComponent,
+  DateFieldComponent,
+  DateRangeComponent,
+  RollNumberComponent,
+  SegmentComponent,
+  SegmentItemDirective,
   NgZorroModule,
   NgProgressbar,
   NgProgressRouter,
   TranslatePipe,
   TranslateDirective
 ];
-const COMPONENTS = [
-  DialogPromptComponent,
-  TableColumnPatternComponent,
-  TableRowSelectionComponent
-];
 const DIRECTIVES = [
   CleaveDirective,
   FocusDirective,
-  LoadingDirective,
   ScrollspyDirective
 ];
 const PIPES = [
   FieldPipe,
-  FindPipe,
-  JoinPipe,
-  SortPipe,
-  UrlPipe
+  FindPipe
 ];
 
 @NgModule({
   declarations: [
-    ...COMPONENTS,
     ...DIRECTIVES,
     ...PIPES
   ],
@@ -67,7 +61,6 @@ const PIPES = [
     HttpClientModule,
     RouterModule,
     ...MODULES,
-    ...COMPONENTS,
     ...DIRECTIVES,
     ...PIPES,
   ]

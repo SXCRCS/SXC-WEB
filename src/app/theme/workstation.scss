@@ -1,0 +1,529 @@
+// 全站统一紧凑工作台布局：列表页、记录页、调度页都用这一套，页面 scss 只写自己独有的内容。
+// 禁止硬编码过渡时长（统一 var(--app-dur-*)）；禁止 :active scale；全色走 var(--app-*) 以兼容三套主题。
+
+.ws-page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+  padding: 12px 16px;
+  background: var(--app-bg);
+  color: var(--app-text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  --ws-ink: color-mix(in srgb, var(--app-link) 76%, var(--app-text));
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  &.ws-page--scroll {
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+}
+
+.ws-mono {
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+// ===== 单行紧凑顶栏（~34px） =====
+.ws-topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 34px;
+  flex-wrap: wrap;
+}
+
+.ws-topbar-l,
+.ws-topbar-r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ws-topbar-l {
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+}
+
+.ws-topbar-r {
+  flex: none;
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+}
+
+h2.ws-title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--app-text);
+  white-space: nowrap;
+}
+
+.ws-sub {
+  font-size: 12px;
+  color: var(--app-text-3);
+  white-space: nowrap;
+}
+
+// ===== 行内 KPI 胶囊 =====
+.ws-kpi-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ws-kpi-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--app-text-2);
+  background: var(--app-bg-card);
+  border: 1px solid var(--app-border-split);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+
+  .ws-kpi-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--app-text-3);
+  }
+
+  strong {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--app-text);
+  }
+
+  .ws-kpi-sub {
+    font-size: 11px;
+    font-weight: 500;
+    opacity: .82;
+  }
+
+  &.tone-primary {
+    .ws-kpi-dot { background: var(--app-primary); }
+    strong { color: var(--ws-ink); }
+  }
+
+  &.tone-green {
+    .ws-kpi-dot { background: var(--app-success); }
+    strong { color: var(--app-success-text, var(--app-success)); }
+  }
+
+  &.tone-blue {
+    .ws-kpi-dot { background: var(--app-info); }
+    strong { color: var(--app-info-text, var(--app-info)); }
+  }
+
+  &.tone-purple {
+    .ws-kpi-dot { background: var(--app-purple); }
+    strong { color: var(--app-purple-text, var(--app-purple)); }
+  }
+
+  &.tone-cyan {
+    .ws-kpi-dot { background: var(--app-cyan); }
+    strong { color: var(--app-cyan-text, var(--app-cyan)); }
+  }
+
+  &.tone-orange {
+    background: color-mix(in srgb, var(--app-orange) 10%, var(--app-bg-card));
+    border-color: color-mix(in srgb, var(--app-orange) 28%, transparent);
+    color: var(--app-orange-text, var(--app-orange));
+    .ws-kpi-dot { background: var(--app-orange); }
+    strong { color: var(--app-orange-text, var(--app-orange)); }
+  }
+
+  &.tone-red {
+    background: var(--app-error-bg);
+    border-color: color-mix(in srgb, var(--app-error) 32%, transparent);
+    color: var(--app-error-text, var(--app-error));
+    .ws-kpi-dot { background: var(--app-error); }
+    strong { color: var(--app-error-text, var(--app-error)); }
+  }
+
+  &.tone-gray {
+    .ws-kpi-dot { background: var(--app-text-3); }
+    strong { color: var(--app-text-2); }
+  }
+
+  &.app-tile {
+    cursor: pointer;
+    transition: border-color var(--app-dur-fast), background-color var(--app-dur-fast), color var(--app-dur-fast);
+
+    &:hover:not(:disabled) {
+      border-color: var(--app-primary-border);
+      background: var(--app-bg-hover);
+    }
+
+    &.is-on {
+      border-color: var(--app-primary);
+      background: var(--app-primary-bg);
+      color: var(--ws-ink);
+    }
+
+    &:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+    }
+  }
+}
+
+.ws-kpi-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--app-primary);
+
+  &.dot-all { background: var(--app-primary); }
+  &.dot-open { background: var(--app-warning); }
+  &.dot-cleared { background: var(--app-success); }
+  &.dot-neutral { background: var(--app-primary); }
+  &.dot-green { background: var(--app-success); }
+  &.dot-blue { background: var(--app-info); }
+  &.dot-purple { background: var(--app-purple); }
+  &.dot-orange { background: var(--app-orange); }
+  &.dot-red { background: var(--app-error); }
+  &.dot-gray { background: var(--app-text-3); }
+}
+
+// ===== 通用紧凑卡片容器 =====
+.ws-card {
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--app-bg-card);
+  border: 1px solid var(--app-border-split);
+  border-radius: var(--app-shape-lg);
+  corner-shape: var(--app-corner);
+  box-shadow: var(--app-shadow);
+}
+
+// ===== 紧凑筛选条 =====
+.ws-filter-bar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--app-bg-card);
+  border: 1px solid var(--app-border-split);
+  border-radius: var(--app-shape-lg);
+  corner-shape: var(--app-corner);
+  box-shadow: var(--app-shadow);
+}
+
+.ws-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+// 放分段筛选：放不下时自己横向滚动，不挤压右侧搜索框
+.ws-filter-main {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar { display: none; }
+
+  > * { flex: none; }
+}
+
+.ws-filter-actions {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.ws-active-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--app-text-2);
+}
+
+.ws-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 4px 0 8px;
+  border-radius: 999px;
+  background: var(--app-primary-bg);
+  color: var(--ws-ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+
+  .chip-close {
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    padding: 0;
+    line-height: 1;
+    color: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    font-size: 10px;
+  }
+}
+
+// 排行名次：<span class="ws-rank" [class.top1] …>
+.ws-rank {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--app-shape-sm);
+  corner-shape: var(--app-corner);
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--app-bg);
+  color: var(--app-text-2);
+
+  &.top1 {
+    background: color-mix(in srgb, var(--app-warning) 22%, var(--app-bg-card));
+    color: var(--app-orange-text, var(--app-warning));
+  }
+
+  &.top2 {
+    background: color-mix(in srgb, var(--app-info) 16%, var(--app-bg-card));
+    color: var(--app-info-text, var(--app-info));
+  }
+
+  &.top3 {
+    background: color-mix(in srgb, var(--app-cyan) 16%, var(--app-bg-card));
+    color: var(--app-cyan-text, var(--app-cyan));
+  }
+}
+
+// ===== 主数据表格区 =====
+.ws-table-pane {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--app-bg-card);
+  border: 1px solid var(--app-border-split);
+  border-radius: var(--app-shape-lg);
+  corner-shape: var(--app-corner);
+  box-shadow: var(--app-shadow);
+  overflow: hidden;
+  --app-card-table-bg: var(--app-bg-card);
+
+  .app-card-table .ant-table-thead > tr > th { white-space: nowrap; }
+
+  // 卡片式表格的行与面板边缘留出间距（app-card-table 自带）
+  .ws-table-scroll > .ws-card-table,
+  .ws-table-scroll > .ant-spin-nested-loading { padding: 0 12px; }
+}
+
+.ws-page--scroll > .ws-table-pane {
+  flex: 1 1 320px;
+  min-height: 280px;
+}
+
+.ws-pane-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--app-border-split);
+  font-size: 12px;
+  color: var(--app-text-2);
+
+  strong {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--app-text);
+  }
+
+  .ws-pane-actions {
+    margin-inline-start: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+  }
+
+  &.is-batch {
+    background: color-mix(in srgb, var(--app-primary) 6%, var(--app-bg-card));
+  }
+}
+
+.ws-table-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.ws-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 8px 12px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--app-text-2);
+    background: var(--app-bg-table-header);
+    border-bottom: 1px solid var(--app-border-split);
+    white-space: nowrap;
+  }
+
+  tbody td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--app-border-split);
+    color: var(--app-text);
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  tbody tr:hover td {
+    background: var(--app-bg-hover);
+  }
+
+  td.wrap {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 140px;
+  }
+
+  td.none {
+    padding: 28px 12px;
+    text-align: center;
+    color: var(--app-text-3);
+    white-space: normal;
+  }
+}
+
+.ws-pager-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 12px;
+  border-top: 1px solid var(--app-border-split);
+  font-size: 12px;
+  color: var(--app-text-2);
+}
+
+// 可排序表头：<button class="app-plain ws-sort" [class.active]>文字<span class="ws-sort-arrow">↑</span></button>
+.ws-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: inherit;
+
+  &.active { color: var(--ws-ink); }
+
+  .ws-sort-arrow {
+    font-size: 10px;
+    color: var(--app-text-3);
+  }
+
+  &.active .ws-sort-arrow { color: var(--app-primary); }
+}
+
+// ===== 提示与异常态 =====
+.ws-page > nz-alert { flex: none; }
+
+.ws-alert-error {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 12px;
+  padding: 8px 12px;
+  border-radius: var(--app-shape);
+  corner-shape: var(--app-corner);
+  background: var(--app-error-bg);
+  border-left: 3px solid var(--app-error);
+  color: var(--app-error-text, var(--app-error));
+  font-size: 12.5px;
+}
+
+.ws-trunc-note {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--app-warning-bg);
+  color: color-mix(in srgb, var(--app-warning) 55%, var(--app-text));
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+@media (max-width: 760px) {
+  .ws-page {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .ws-filter-bar {
+    padding: 7px 10px;
+  }
+
+  .ws-filter-main {
+    flex-basis: 100%;
+  }
+
+  .ws-filter-actions {
+    margin-inline-start: 0;
+  }
+
+  .ws-table thead th,
+  .ws-table tbody td {
+    padding: 7px 8px;
+  }
+}

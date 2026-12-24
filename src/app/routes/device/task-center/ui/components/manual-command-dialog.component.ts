@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NzAlertModule } from 'ng-zorro-antd/alert';
+import { ActionButtonComponent, ActionResult } from '@app/shared/components/action-button/action-button.component';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
@@ -32,13 +33,13 @@ const ACTIONS_REQUIRING_CELL = new Set<ManualActionType>([
 @Component({
   selector: 'app-manual-command-dialog',
   standalone: true,
-  imports: [FormsModule, NzAlertModule, NzButtonModule, NzIconModule, NzInputModule, NzSelectModule],
+  imports: [FormsModule, NzAlertModule, ActionButtonComponent, NzButtonModule, NzIconModule, NzInputModule, NzSelectModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="dlg-wrap">
       <header class="dlg-head">
         <h3>手动调度指令</h3>
-        <button type="button" class="close-x" (click)="close()"><i nz-icon nzType="close"></i></button>
+        <button nz-button nzType="text" nzSize="small" type="button" aria-label="关闭" (click)="close()"><i nz-icon nzType="close"></i></button>
       </header>
 
       <div class="dlg-body">
@@ -72,7 +73,7 @@ const ACTIONS_REQUIRING_CELL = new Set<ManualActionType>([
         }
 
         <div class="field">
-          <label>操作原因（记入操作留痕 wcs_user_op）</label>
+          <label>操作原因</label>
           <input nz-input [(ngModel)]="reason" placeholder="填写调度调整原因" [disabled]="sending || locked" />
         </div>
 
@@ -87,9 +88,7 @@ const ACTIONS_REQUIRING_CELL = new Set<ManualActionType>([
       <footer class="dlg-foot">
         <button nz-button [disabled]="sending" (click)="close()">{{ locked ? '关闭' : '取消' }}</button>
         @if (!locked) {
-          <button nz-button nzType="primary" [nzLoading]="sending" [disabled]="!canSubmit || sending" (click)="submit()">
-            确认下发
-          </button>
+          <app-action-button label="确认下发" busyLabel="下发中" doneLabel="已下发" tone="primary" [disabled]="!canSubmit" [run]="submit" />
         }
       </footer>
     </div>
@@ -98,7 +97,6 @@ const ACTIONS_REQUIRING_CELL = new Set<ManualActionType>([
     .dlg-wrap { padding: 4px; }
     .dlg-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
     .dlg-head h3 { margin: 0; font-size: 16px; font-weight: 700; color: var(--app-text); }
-    .close-x { border: 0; background: transparent; color: var(--app-text-3); cursor: pointer; font-size: 15px; }
     .dlg-body { display: flex; flex-direction: column; gap: 12px; }
     .field { display: flex; flex-direction: column; gap: 5px; }
     .field label { font-size: 12px; font-weight: 600; color: var(--app-text-2); }
@@ -156,8 +154,8 @@ export class ManualCommandDialogComponent implements OnInit {
     this.feedback = null;
   }
 
-  async submit(): Promise<void> {
-    if (this.sending || this.locked || !this.canSubmit || !this.data?.submitFn) return;
+  readonly submit = async (): Promise<ActionResult> => {
+    if (this.locked || !this.canSubmit || !this.data?.submitFn) return 'cancelled';
     this.sending = true;
     this.feedback = null;
     try {
@@ -171,14 +169,15 @@ export class ManualCommandDialogComponent implements OnInit {
       if (receipt.outcome === 'ok') {
         this.locked = true;
         setTimeout(() => this.modal.close(true), 600);
-      } else if (receipt.outcome === 'unconfirmed') {
-        this.locked = true;
+        return 'done';
       }
+      this.locked = receipt.outcome === 'unconfirmed';
+      return 'failed';
     } finally {
       this.sending = false;
       this.cdr.markForCheck();
     }
-  }
+  };
 
   close(): void {
     this.modal.close(this.locked);

@@ -1,23 +1,336 @@
-<!-- lishuo 路径状态：与四向车任务相同的 crud 壳，仅保留「修改步骤」样式按钮 -->
-<crud-template
-  #$crud
-  [selectable]="false"
-  [addable]="false"
-  [editable]="false"
-  [deletable]="false"
-  [defination]="defination"
-  [api]="api"
-  [row-operation-template]="$operation"
->
-  <ng-template #$flag let-row>
-    {{ routeFlagStateKey(row.flag) | translate }}
-  </ng-template>
+<div class="ws-page" [attr.aria-label]="key + 'title' | translate">
+  <!-- 单行紧凑顶栏 -->
+  <header class="ws-topbar">
+    <div class="ws-topbar-l">
+      <h2 class="ws-title">{{ key + 'title' | translate }}</h2>
+      <span class="app-tag is-pill tone-blue">
+        {{ key + 'scopeChip' | translate }}
+      </span>
+      <div class="ws-kpi-group">
+        <span class="ws-kpi-pill">
+          <span class="ws-kpi-dot dot-blue"></span>
+          {{ key + 'kpiTotal' | translate }}
+          <strong><app-roll-number [value]="summary().totalPorts" /></strong>
+        </span>
+        <span class="ws-kpi-pill tone-green">
+          <span class="ws-kpi-dot"></span>
+          {{ key + 'status.clear' | translate }}
+          <strong><app-roll-number [value]="summary().clearPorts" /></strong>
+        </span>
+        @if (summary().degradedPorts > 0) {
+          <span class="ws-kpi-pill tone-orange">
+            <span class="ws-kpi-dot"></span>
+            {{ key + 'status.degraded' | translate }}
+            <strong><app-roll-number [value]="summary().degradedPorts" /></strong>
+          </span>
+        }
+        @if (summary().unhealthyPorts > 0) {
+          <span class="ws-kpi-pill tone-orange">
+            <span class="ws-kpi-dot"></span>
+            {{ key + 'status.unhealthy' | translate }}
+            <strong><app-roll-number [value]="summary().unhealthyPorts" /></strong>
+          </span>
+        }
+        @if (summary().blockedPorts > 0) {
+          <span class="ws-kpi-pill tone-red">
+            <span class="ws-kpi-dot"></span>
+            {{ key + 'status.blocked' | translate }}
+            <strong><app-roll-number [value]="summary().blockedPorts" /></strong>
+          </span>
+        }
+        @if (summary().manualPorts > 0) {
+          <span class="ws-kpi-pill tone-orange">
+            <span class="ws-kpi-dot"></span>
+            {{ key + 'manualWarn' | translate }}
+            <strong><app-roll-number [value]="summary().manualPorts" /></strong>
+          </span>
+        }
+      </div>
+    </div>
 
-  <ng-template #$time let-row let-col="field.id">{{ row[col] | date:'yyyy-MM-dd HH:mm:ss' }}</ng-template>
+    <div class="ws-topbar-r">
+      <span class="ws-sub ws-mono">{{ lastSyncText() }}</span>
+      <button
+        nz-button
+        nzSize="small"
+        type="button"
+        [attr.aria-pressed]="autoRefresh()"
+        (click)="toggleAutoRefresh()">
+        <span nz-icon [nzType]="autoRefresh() ? 'pause-circle' : 'play-circle'"></span>
+        <span>{{ (autoRefresh() ? key + 'autoRefreshOn' : key + 'autoRefreshOff') | translate }}</span>
+      </button>
+      <app-action-button
+        [label]="'shared.operation.reload' | translate"
+        icon="reload"
+        size="sm"
+        [run]="reloadAction" />
+    </div>
+  </header>
 
-  <ng-template #$operation let-row>
-    <button nz-button nzType="text" nzSize="small" nz-tooltip [nzTooltipTitle]="'routes.device.vehicle.deviceroute.edit' | translate" (click)="editPathState(row)">
-      <i nz-icon nzType="edit"></i>
-    </button>
-  </ng-template>
-</crud-template>
+  @if (apiUnsupported()) {
+    <nz-alert nzType="warning" nzShowIcon [nzMessage]="key + 'apiUnsupported' | translate"></nz-alert>
+  } @else if (loadError()) {
+    <nz-alert nzType="warning" nzShowIcon [nzMessage]="key + 'loadError' | translate"></nz-alert>
+  }
+
+  <!-- 左右双栏工作台：左侧出入口分组导航 + 右侧导图与概览 -->
+  <nz-spin class="corridor-spin" [nzSpinning]="refreshing() && !initialLoading()">
+    @if (initialLoading()) {
+      <div class="ws-card mindmap-card skeleton-pad">
+        <nz-skeleton [nzActive]="true" [nzParagraph]="{ rows: 6 }"></nz-skeleton>
+      </div>
+    } @else if (ports().length > 0 && activePort(); as port) {
+      <div class="corridor-workspace">
+        <!-- 左栏：可搜索/筛选的出入口分组列表 -->
+        <aside class="ws-table-pane port-rail" [attr.aria-label]="key + 'portTabsLabel' | translate">
+          <div class="rail-controls">
+            <nz-input-group nzPrefixIcon="search" nzSize="small" class="rail-search">
+              <input
+                nz-input
+                type="text"
+                [ngModel]="portQuery()"
+                (ngModelChange)="onPortQueryChange($event)"
+                [placeholder]="key + 'searchPortPlaceholder' | translate" />
+            </nz-input-group>
+            <app-segment
+              size="sm"
+              [value]="portFilter()"
+              (valueChange)="setPortFilter($event)"
+              [label]="key + 'portTabsLabel' | translate">
+              <button [appSegmentItem]="'all'">
+                {{ key + 'filterAll' | translate: { count: ports().length } }}
+              </button>
+              <button [appSegmentItem]="'abnormal'">
+                {{ key + 'filterAbnormal' | translate: { count: abnormalPortCount() } }}
+              </button>
+            </app-segment>
+          </div>
+
+          <div class="rail-scroll">
+            @if (outboundPorts().length > 0) {
+              <div class="rail-group">
+                <div class="rail-group-title">
+                  <span>{{ key + 'groupOutbound' | translate }}</span>
+                  <span class="ws-mono">{{ outboundPorts().length }}</span>
+                </div>
+                @for (p of outboundPorts(); track p.portId) {
+                  <button
+                    type="button"
+                    class="app-tile port-item"
+                    [class.is-on]="p.portId === port.portId"
+                    (click)="selectPort(p.portId)">
+                    <span [class]="'ws-kpi-dot dot-' + portStatusTone(p.status)"></span>
+                    <span class="port-item-name ws-mono">{{ portDisplayLabel(p) }}</span>
+                    <span [class]="'app-tag is-pill tone-' + portStatusTone(p.status)">
+                      {{ portRailMeta(p) }}
+                    </span>
+                  </button>
+                }
+              </div>
+            }
+
+            @if (inboundPorts().length > 0) {
+              <div class="rail-group">
+                <div class="rail-group-title">
+                  <span>{{ key + 'groupInbound' | translate }}</span>
+                  <span class="ws-mono">{{ inboundPorts().length }}</span>
+                </div>
+                @for (p of inboundPorts(); track p.portId) {
+                  <button
+                    type="button"
+                    class="app-tile port-item"
+                    [class.is-on]="p.portId === port.portId"
+                    (click)="selectPort(p.portId)">
+                    <span [class]="'ws-kpi-dot dot-' + portStatusTone(p.status)"></span>
+                    <span class="port-item-name ws-mono">{{ portDisplayLabel(p) }}</span>
+                    <span [class]="'app-tag is-pill tone-' + portStatusTone(p.status)">
+                      {{ portRailMeta(p) }}
+                    </span>
+                  </button>
+                }
+              </div>
+            }
+
+            @if (outboundPorts().length === 0 && inboundPorts().length === 0) {
+              <div class="rail-empty">{{ key + 'noMatchedPorts' | translate }}</div>
+            }
+          </div>
+        </aside>
+
+        <!-- 右栏：上卡导图 + 贴合式单段启停条；折叠态下方展示异常段明细与各层概览矩阵 -->
+        <main class="corridor-main">
+          <section [class]="'ws-card mindmap-card tone-' + portStatusTone(port.status)" [class.is-expanded]="expandAll()">
+            <!-- 卡头：先写结论 + 三色线型图例 + 展开全部按钮 -->
+            <header class="card-head">
+              <div class="head-conclusion">
+                <strong>{{ conclusionText(port) }}</strong>
+                @if (port.hasManual) {
+                  <span class="app-tag tone-orange">
+                    <span nz-icon nzType="warning"></span>
+                    <span>{{ key + 'hasManualBadge' | translate }}</span>
+                  </span>
+                }
+              </div>
+
+              <div class="legend-row">
+                <span class="legend-item"><span class="l-line is-ok"></span>{{ key + 'legendOk' | translate }}</span>
+                <span class="legend-item"><span class="l-line is-unhealthy"></span>{{ key + 'legendUnhealthy' | translate }}</span>
+                <span class="legend-item"><span class="l-line is-disabled"></span>{{ key + 'legendDisabled' | translate }}</span>
+              </div>
+
+              @if (port.layers.length > 0) {
+                <button nz-button nzSize="small" type="button" (click)="toggleExpandAll()">
+                  {{ (expandAll() ? key + 'collapseToIssues' : key + 'expandAllLayers') | translate: { count: port.layers.length } }}
+                </button>
+              }
+            </header>
+
+            <!-- SVG 思维导图连线区 -->
+            <div #svgWrap class="mindmap-svg-wrap" [class.is-compact]="!expandAll()">
+              @let lay = layout();
+              <svg
+                class="mindmap-svg"
+                [attr.viewBox]="'0 0 ' + lay.width + ' ' + lay.height"
+                [attr.width]="lay.width"
+                [attr.height]="lay.height"
+                role="img"
+                [attr.aria-label]="portDisplayLabel(port)">
+                @for (e of lay.edges; track e.key) {
+                  <g
+                    class="svg-edge-group"
+                    [class.is-clickable]="e.routeId != null || e.key === 'edge:summary'"
+                    [class.is-selected]="e.routeId != null && selectedEdge()?.routeId === e.routeId"
+                    (click)="onEdgeClick(e)">
+                    <path class="edge-hit" [attr.d]="e.d"></path>
+                    <path [class]="'edge-line st-' + e.status" [attr.d]="e.d"></path>
+                  </g>
+                }
+
+                @for (n of lay.nodes; track n.key) {
+                  <g
+                    [class]="'svg-node kind-' + n.kind + ' st-' + n.status"
+                    (click)="onNodeClick(n)">
+                    <title>{{ n.reasonText || n.label }}</title>
+                    <rect
+                      [attr.x]="n.x"
+                      [attr.y]="n.y"
+                      [attr.width]="n.w"
+                      [attr.height]="n.h"
+                      rx="7"
+                      ry="7">
+                    </rect>
+                    <text
+                      [attr.x]="n.x + n.w / 2"
+                      [attr.y]="n.y + n.h / 2"
+                      text-anchor="middle"
+                      dominant-baseline="central">
+                      {{ n.label }}
+                    </text>
+                  </g>
+                }
+              </svg>
+            </div>
+
+            <!-- 紧贴画布底部的选中段详情与单段启停条 -->
+            @if (selectedEdge(); as edge) {
+              <footer [class]="'edge-inspector st-' + edge.status">
+                <div class="insp-main">
+                  <div class="insp-top">
+                    <strong class="ws-mono insp-route">{{ edge.start }} → {{ edge.end }}</strong>
+                    <span [class]="'app-tag tone-' + edgeStatusTone(edge.status)">
+                      {{ key + 'edgeStatus.' + edge.status | translate }}
+                    </span>
+                    @if (edge.isShared) {
+                      <span class="app-tag tone-blue">{{ key + 'sharedBadge' | translate }}</span>
+                    }
+                    <span class="insp-reason">
+                      {{ edge.reasonText || (key + 'edgeHealthyNote' | translate) }}
+                    </span>
+                  </div>
+                  <div class="insp-history">
+                    {{ edgeHistoryText(edge) }}
+                  </div>
+                </div>
+
+                <app-action-button
+                  size="sm"
+                  [key]="edge.routeId"
+                  [tone]="edge.enabled ? 'default' : 'primary'"
+                  [label]="(edge.enabled ? key + 'disableEdge' : key + 'enableEdge') | translate"
+                  [run]="toggleSelectedEdgeAction" />
+              </footer>
+            }
+          </section>
+
+          <!-- 折叠态下方双区块：异常段明细 + 各层通路概览矩阵（彻底消除底部大空白） -->
+          @if (!expandAll()) {
+            <section class="ws-card overview-card">
+              @if (abnormalEdges().length > 0) {
+                <div class="ov-section">
+                  <div class="ov-head">
+                    <span class="ov-title">{{ key + 'abnormalEdgesTitle' | translate }}</span>
+                    <span class="app-tag is-pill tone-red ws-mono">{{ abnormalEdges().length }}</span>
+                  </div>
+                  <div class="issue-list">
+                    @for (item of abnormalEdges(); track item.edge.routeId) {
+                      <button
+                        type="button"
+                        class="app-tile issue-row"
+                        [class.is-on]="selectedEdge()?.routeId === item.edge.routeId"
+                        (click)="selectAbnormalEdge(item)">
+                        <span [class]="'app-tag tone-' + edgeStatusTone(item.edge.status)">
+                          {{ key + 'edgeStatus.' + item.edge.status | translate }}
+                        </span>
+                        <strong class="ws-mono issue-route">{{ item.edge.start }} → {{ item.edge.end }}</strong>
+                        @if (abnormalLayerHint(item)) {
+                          <span class="app-tag">{{ abnormalLayerHint(item) }}</span>
+                        }
+                        <span class="issue-reason">{{ item.edge.reasonText }}</span>
+                        @if (item.edge.history?.flagChangedAt || item.edge.history?.healthChangedAt) {
+                          <span class="issue-time ws-mono">
+                            {{ formatShortTime(item.edge.status === 'disabled' ? item.edge.history?.flagChangedAt : item.edge.history?.healthChangedAt) }}
+                          </span>
+                        }
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+
+              <div class="ov-section">
+                <div class="ov-head">
+                  <span class="ov-title">{{ key + 'layersOverviewTitle' | translate }}</span>
+                </div>
+                <div class="layer-grid">
+                  @for (lv of port.layers; track lv.lanewayId) {
+                    <button
+                      type="button"
+                      [class]="'app-tile layer-chip st-' + lv.status"
+                      [class.is-on]="focusedLayer()?.lanewayId === lv.lanewayId"
+                      [attr.aria-pressed]="focusedLayer()?.lanewayId === lv.lanewayId"
+                      (click)="toggleLayerFocus(lv)">
+                      <div class="layer-chip-top">
+                        <span [class]="'ws-kpi-dot dot-' + portStatusTone(lv.status)"></span>
+                        <span class="layer-chip-name ws-mono">{{ lv.label }}</span>
+                      </div>
+                      <div class="layer-chip-meta">
+                        <span>{{ key + 'layerBranches' | translate: { avail: lv.availableBranches, total: lv.totalBranches } }}</span>
+                        <span [class]="'layer-state tone-' + portStatusTone(lv.status)">
+                          {{ key + 'status.' + lv.status | translate }}
+                        </span>
+                      </div>
+                    </button>
+                  }
+                </div>
+              </div>
+            </section>
+          }
+        </main>
+      </div>
+    } @else {
+      <div class="ws-card mindmap-card empty-box">
+        {{ key + 'emptyData' | translate }}
+      </div>
+    }
+  </nz-spin>
+</div>

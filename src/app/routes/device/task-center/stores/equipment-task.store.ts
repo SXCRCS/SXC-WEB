@@ -3,6 +3,8 @@ import { DialogService } from '@app/core/services/dialog.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { RouterService } from '@app/core/services/router.service';
 import { ToastService } from '@app/core/services/toast.service';
+import { ActionResult } from '@app/shared/components/action-button/action-button.component';
+import { failureResult } from '@app/shared/utilities/request-outcome';
 import { AttentionLink } from '../../attention/attention-link';
 import { InstructionConfig } from '../../device-core/instruction.config';
 import { CreateEquipmentTaskPayload, EquipmentTaskApi } from '../api/equipment-task.api';
@@ -33,6 +35,7 @@ export class EquipmentTaskStore {
   readonly total = signal(0);
   readonly stateFilter = signal('');
   readonly keyword = signal('');
+  /** 由后端排除，总数和分页才准 */
   readonly hideVirtual = signal(true);
   readonly expandedId = signal<number | null>(null);
 
@@ -44,17 +47,8 @@ export class EquipmentTaskStore {
   readonly lastSyncedAt = signal('--');
   readonly busyIds = signal<ReadonlySet<number>>(new Set());
 
-  readonly hiddenVirtualCount = computed(() =>
-    this.allItems().filter(item => item.isLanewayVirtual).length
-  );
-
-  private readonly scopedItems = computed(() => {
-    const items = this.allItems();
-    return this.hideVirtual() ? items.filter(i => !i.isLanewayVirtual) : items;
-  });
-
   readonly stateCounts = computed<Record<string, number>>(() => {
-    const list = this.scopedItems();
+    const list = this.allItems();
     const counts: Record<string, number> = {
       all: list.length,
       Error: 0,
@@ -77,7 +71,7 @@ export class EquipmentTaskStore {
 
   readonly visibleItems = computed(() => {
     const sf = this.stateFilter();
-    let list = this.scopedItems();
+    let list = this.allItems();
     if (sf === 'Blocked') {
       list = list.filter(i => i.state === 'Ready' && Boolean(i.errorText));
     } else if (sf === 'Ready') {
@@ -109,14 +103,15 @@ export class EquipmentTaskStore {
       total: this.total(),
       runningCount: list.filter(i => i.state === 'Running' || i.state === 'Sent').length,
       blockedCount: list.filter(i => i.state === 'Ready' && Boolean(i.errorText)).length,
-      errorCount: list.filter(i => i.state === 'Error').length,
-      virtualHiddenCount: this.hiddenVirtualCount()
+      errorCount: list.filter(i => i.state === 'Error').length
     };
   });
 
   constructor() {
     this.attentionLink.bind(['instruction'], this.destroyRef, target => {
+      this.stateFilter.set('');
       this.keyword.set(target.id);
+      this.expandedId.set(target.segment ?? null);
       this.pageIndex.set(1);
       void this.refresh(false);
     });
@@ -146,10 +141,16 @@ export class EquipmentTaskStore {
     if (patch.keyword !== undefined) this.keyword.set(patch.keyword);
     if (patch.hideVirtual !== undefined) this.hideVirtual.set(patch.hideVirtual);
     if (patch.pageIndex !== undefined) this.pageIndex.set(patch.pageIndex);
-    else if (patch.state !== undefined || patch.keyword !== undefined) this.pageIndex.set(1);
+    else if (patch.state !== undefined || patch.keyword !== undefined || patch.hideVirtual !== undefined) this.pageIndex.set(1);
     if (patch.pageSize !== undefined) this.pageSize.set(patch.pageSize);
     void this.refresh(false);
   }
+
+  /** 手动刷新，结果显示在按钮上 */
+  readonly reload = async (): Promise<ActionResult> => {
+    await this.refresh(false);
+    return this.loadError() ? 'failed' : 'done';
+  };
 
   async refresh(initial = false): Promise<void> {
     if (!this.alive) return;
@@ -171,6 +172,7 @@ export class EquipmentTaskStore {
         offset: (this.pageIndex() - 1) * this.pageSize(),
         limit: this.pageSize(),
         state: queryState,
+        excludeVirtual: this.hideVirtual(),
         task: isTaskNum ? kw : undefined,
         barcode: kw && !isTaskNum ? kw : undefined
       });
@@ -200,7 +202,7 @@ export class EquipmentTaskStore {
       const res = await this.api.create(payload);
       if (res !== undefined) {
         // 手动换层可能只是排队，后端给了说明就照实显示
-        this.toast.show((res as { message?: string } | null)?.message || '设备指令已下发');
+        this.toast.success((res as { message?: string } | null)?.message || '设备指令已下发');
         this.pageIndex.set(1);
         await this.refresh(false);
         return true;
@@ -211,72 +213,64 @@ export class EquipmentTaskStore {
     }
   }
 
-  async resend(row: EquipmentTaskItem): Promise<void> {
-    if (this.busyIds().has(row.id)) return;
-    this.setBusy(row.id, true);
-    try {
-      const res = await this.api.resend(row.id);
-      if (res !== undefined) {
-        this.toast.show('重发成功');
-        await this.refresh(false);
-      }
-    } finally {
-      this.setBusy(row.id, false);
-    }
+  resend(row: EquipmentTaskItem): Promise<ActionResult> {
+    return this.operate(row, () => this.api.resend(row.id), '重发成功');
   }
 
   /** 强制完成本段 */
-  async finish(row: EquipmentTaskItem): Promise<void> {
-    if (this.busyIds().has(row.id)) return;
-    this.setBusy(row.id, true);
-    try {
-      const rows = await this.groupRows(row);
-      if (rows.length > 1) {
-        const progress = (100 * rows.filter((item: any) => item.number).length) / rows.length;
-        if (progress < 50 && !(await this.dialog.confirm(
-          `关联控制单进度仅 ${Math.round(progress)}%，确定强制完成本段吗？`
-        ))) return;
-      }
-      if ((await this.api.finishOrCancel(row.id, true)) !== undefined) {
-        this.toast.show('已强制推进完成');
-        await this.refresh(false);
-      }
-    } finally {
-      this.setBusy(row.id, false);
+  async finish(row: EquipmentTaskItem): Promise<ActionResult> {
+    const rows = await this.groupRows(row);
+    if (rows.length > 1) {
+      const progress = (100 * rows.filter((item: any) => item.number).length) / rows.length;
+      if (progress < 50 && !(await this.dialog.confirm(
+        `关联控制单进度仅 ${Math.round(progress)}%。强制完成本段后不能撤回。`,
+        { title: `推进完成 #${row.id}`, okText: '推进完成', danger: true }
+      ))) return 'cancelled';
     }
+    return this.operate(row, () => this.api.finishOrCancel(row.id, true), '已强制推进完成');
   }
 
   /** 取消本段 / 取消整单；规则与后端 ManualDeleteCommandHandler 一致：后面还有四向车段，或本段是最后一段，取消本段就是取消整单 */
-  async cancel(row: EquipmentTaskItem, whole: boolean): Promise<void> {
-    if (this.busyIds().has(row.id)) return;
+  async cancel(row: EquipmentTaskItem, whole: boolean): Promise<ActionResult> {
+    // 换层指令组（组号 20 亿以上）不是 WMS 控制单
+    const isLift = Number(row.task) > 2_000_000_000;
+    let reason = '';
+    if (!whole && row.task && !isLift) {
+      const order = row.order ?? 0;
+      const rows = await this.groupRows(row);
+      if (rows.some((i: any) => i.type === 'LanewayVirtual' && i.state !== 'Completed' && i.index >= order)) {
+        reason = '后面还有四向车任务，取消本段会取消整单。';
+      } else if (rows.every((i: any) => i.index <= order) && rows.every((i: any) => i.index >= order || i.state === 'Completed')) {
+        reason = '本段是最后一段，取消后整单按取消结束；托盘已到位请用“推进完成”。';
+      }
+    }
+    if (whole || reason) {
+      const target = isLift
+        ? '将结束这组换层指令。'
+        : `将取消控制单 #${row.task}（${row.barcode || '无条码'}），删除全部指令并通知 WMS 取消。`;
+      const note = '已下发给设备的动作不会停，线上的托盘需人工处理。';
+      if (!(await this.dialog.confirm([reason, target, note].filter(Boolean).join('\n'),
+        { title: isLift ? '结束换层指令组' : `取消控制单 #${row.task}`, okText: isLift ? '结束这组指令' : '取消整单', danger: true }))) return 'cancelled';
+    }
+    return this.operate(row, () => this.api.finishOrCancel(whole ? -row.id : row.id, false),
+      whole || reason ? (isLift ? '已结束换层指令组' : `已取消控制单 #${row.task}`) : '已取消本段指令');
+  }
+
+  /** 同一行同时只执行一个操作；失败和结果不明的原因由请求拦截器提示，之后都重新读一次实际状态 */
+  private async operate(row: EquipmentTaskItem, send: () => Promise<unknown>, success: string): Promise<ActionResult> {
+    if (this.busyIds().has(row.id)) return 'cancelled';
     this.setBusy(row.id, true);
+    let result: ActionResult = 'done';
     try {
-      // 换层指令组（组号 20 亿以上）不是 WMS 控制单
-      const isLift = Number(row.task) > 2_000_000_000;
-      let reason = '';
-      if (!whole && row.task && !isLift) {
-        const order = row.order ?? 0;
-        const rows = await this.groupRows(row);
-        if (rows.some((i: any) => i.type === 'LanewayVirtual' && i.state !== 'Completed' && i.index >= order)) {
-          reason = '后面还有四向车任务，取消本段会取消整单。';
-        } else if (rows.every((i: any) => i.index <= order) && rows.every((i: any) => i.index >= order || i.state === 'Completed')) {
-          reason = '本段是最后一段，取消后整单按取消结束；托盘已到位请用“推进完成”。';
-        }
-      }
-      if (whole || reason) {
-        const target = isLift
-          ? '将结束这组换层指令。'
-          : `将取消控制单 #${row.task}（${row.barcode || '无条码'}），删除全部指令并通知 WMS 取消。`;
-        const note = '已下发给设备的动作不会停，线上的托盘需人工处理。确定吗？';
-        if (!(await this.dialog.confirm(reason + target + note))) return;
-      }
-      if ((await this.api.finishOrCancel(whole ? -row.id : row.id, false)) !== undefined) {
-        this.toast.show(whole || reason ? (isLift ? '已结束换层指令组' : `已取消控制单 #${row.task}`) : '已取消本段指令');
-        await this.refresh(false);
-      }
+      await send();
+    } catch (e) {
+      result = failureResult(e);
     } finally {
       this.setBusy(row.id, false);
     }
+    if (result === 'done') this.toast.success(success);
+    await this.refresh(false);
+    return result;
   }
 
   private async groupRows(row: EquipmentTaskItem): Promise<any[]> {

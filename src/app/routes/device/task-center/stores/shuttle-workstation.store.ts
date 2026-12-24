@@ -1,19 +1,21 @@
 import { DestroyRef, Injectable, NgZone, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ToastService } from '@app/core/services/toast.service';
-import { DialogService } from '@app/core/services/dialog.service';
+import { ActionResult } from '@app/shared/components/action-button/action-button.component';
 import { ExportService } from '@app/core/services/export.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { RouterService } from '@app/core/services/router.service';
 import { AttentionLink } from '../../attention/attention-link';
 import { FleetRealtimeStore } from '../../device-core/fleet-realtime.store';
 import { SiteFloorCacheService } from '../../device-core/site-floor-cache.service';
+import { parseBattery } from '../../vehicle/vehicles/vehicles.model';
 import { EquipmentTaskApi } from '../api/equipment-task.api';
 import { KernelCommandApi } from '../api/kernel-command.api';
 import { KernelTaskApi } from '../api/kernel-task.api';
 import { JOB_STATUS_CHIPS, mergeShuttleTasks } from '../api/normalizers';
 import { FlowSnapshot, problem } from '../models/flow.model';
 import { historySheet } from '../models/history-export';
-import { TASK_WAIT_KEY, stepText } from '../models/status-meta';
+import { TASK_WAIT_KEY, isCharge, stepText } from '../models/status-meta';
+import { RouteTrackStore } from './route-track.store';
 import type {
   CommandReceipt,
   KernelDeviceTaskItem,
@@ -21,11 +23,11 @@ import type {
   KernelUserOpItem,
   KernelVehicleSummary,
   ManualCommandRequest,
-  ShuttleDetailTab,
   ShuttleKindFilter,
   ShuttleTaskView,
   ShuttleViewMode
 } from '../models/task-center.models';
+import { resultOf } from '../models/task-center.models';
 
 /** 调度工作台轮询的三类数据源，用于在页面上提示哪一类刷新失败。 */
 export type ShuttlePollSource = 'flows' | 'jobs' | 'vehicles';
@@ -40,14 +42,13 @@ interface DeviceTaskQuery {
 const POLL_MS = 3500;
 
 const KIND_FILTER_KEYS: readonly Exclude<ShuttleKindFilter, 'all'>[] = ['alert', 'transport', 'charge', 'manual'];
-const CHARGE_KINDS = new Set(['Charging', 'Charge']);
 
 function matchesKind(task: ShuttleTaskView, filter: Exclude<ShuttleKindFilter, 'all'>): boolean {
   switch (filter) {
     case 'alert': return task.severity === 'error' || task.severity === 'blocked';
     case 'manual': return task.isManual;
-    case 'charge': return !task.isManual && CHARGE_KINDS.has(task.kind);
-    case 'transport': return !task.isManual && !CHARGE_KINDS.has(task.kind);
+    case 'charge': return isCharge(task);
+    case 'transport': return !task.isManual && !isCharge(task);
   }
 }
 const DEVICE_TASK_POLL_MS = 10_000;
@@ -68,7 +69,7 @@ export class ShuttleWorkstationStore {
   private readonly floorCache = inject(SiteFloorCacheService);
   private readonly fleetRealtime = inject(FleetRealtimeStore);
   private readonly toast = inject(ToastService);
-  private readonly dialog = inject(DialogService);
+  private readonly routeTrack = inject(RouteTrackStore);
   private readonly i18n = inject(I18nService);
   private readonly exporter = inject(ExportService);
   private readonly routerService = inject(RouterService);
@@ -93,7 +94,7 @@ export class ShuttleWorkstationStore {
   readonly kindFilter = signal<ShuttleKindFilter>('all');
   /** 按状态显示名筛选；null = 全部状态。 */
   readonly statusFilter = signal<string | null>(null);
-  readonly detailTab = signal<ShuttleDetailTab>('route');
+  readonly auditOpen = signal(false);
   readonly siteRuntime = signal<KernelSiteRuntime | null>(null);
   readonly keyword = signal('');
   readonly selectedId = signal<string | null>(null);
@@ -113,13 +114,14 @@ export class ShuttleWorkstationStore {
   readonly fleetTasksLoading = signal(true);
   readonly fleetTasksSupported = signal(true);
   readonly fleetTasksError = signal('');
-  readonly exporting = signal('');
   /** 从其他页面跳来的定位目标未在当前任务中找到时的目标号，页面据此提示。 */
   readonly missedTargetId = signal<string | null>(null);
 
   readonly floorPreviewOpen = signal(true);
   /** 右侧实景 + 详情整栏是否展开；收起后左侧列表占满宽度。 */
   readonly detailPaneOpen = signal(true);
+  /** 右栏收起时就地展开的作业 */
+  readonly inlineId = signal<string | null>(null);
   readonly manualPreviewTier = signal<number | null>(null);
   readonly pageHidden = signal(typeof document !== 'undefined' && document.hidden);
   /** 本页自动刷新开关：关掉后暂停 3.5 秒主轮询与 10 秒设备指令轮询，已显示的数据保持不变。 */
@@ -131,12 +133,10 @@ export class ShuttleWorkstationStore {
     equal: (a, b) => a.length === b.length && a.every((x, i) => x === b[i])
   });
   readonly inFlightKeys = signal<ReadonlySet<string>>(new Set());
-  readonly actionDoneKeys = signal<ReadonlySet<string>>(new Set());
   readonly sameFloorHits = signal(0);
   readonly floorSwitchCount = signal(0);
 
   readonly loadedCells = this.fleetRealtime.loadedCells;
-  readonly realtimeConnected = this.fleetRealtime.connected;
 
   readonly availableTiers = computed(() => {
     this.floorCache.loaded();
@@ -240,7 +240,13 @@ export class ShuttleWorkstationStore {
     return task.jobId ?? (task.assignedVehicle != null ? `${task.assignedVehicle}` : null);
   });
 
-  /** 操作审计页签：只列与选中作业 / 车辆相关的人工操作。 */
+  /** 选中作业所用车辆的实时电量（%），没有车或没有上报时为空。 */
+  readonly selectedBattery = computed(() => {
+    const id = this.selectedTask()?.assignedVehicle;
+    return id == null ? null : parseBattery(this.fleetRealtime.vehicles()[id]?.raw['BatteryStatus']);
+  });
+
+  /** 操作审计：只列与选中作业 / 车辆相关的人工操作。 */
   readonly selectedUserOps = computed(() => {
     const task = this.selectedTask();
     if (!task) return [];
@@ -336,11 +342,16 @@ export class ShuttleWorkstationStore {
     void this.refresh(true);
   }
 
-  /** 切换右侧子页签；进入操作审计时立即读一次人工操作留痕，之后随轮询刷新。 */
-  setDetailTab(tab: ShuttleDetailTab): void {
-    if (this.detailTab() === tab) return;
-    this.detailTab.set(tab);
-    if (tab === 'audit') void this.refresh(false);
+  /** 展开 / 收起操作审计；展开时立即读一次人工操作留痕，之后随轮询刷新。 */
+  toggleAudit(): void {
+    this.setAuditOpen(!this.auditOpen());
+  }
+
+  /** 按页签切换操作审计开关；开启时立即刷新一次人工操作留痕。 */
+  setAuditOpen(open: boolean): void {
+    if (this.auditOpen() === open) return;
+    this.auditOpen.set(open);
+    if (open) void this.refresh(false);
   }
 
   /** 按车队看时点选车辆：有作业就选中其作业，否则只把楼层图切到该车所在层。 */
@@ -360,7 +371,7 @@ export class ShuttleWorkstationStore {
       ? t.jobId === frame.jobId
       : frame.active && t.assignedVehicle === frame.rmsId);
     if (!task) {
-      this.toast.show(this.i18n.translate('routes.device.kernelFlow.deviceTasks.notListed'));
+      this.toast.warn(this.i18n.translate('routes.device.kernelFlow.deviceTasks.notListed'));
       return;
     }
     this.viewMode.set('task');
@@ -396,12 +407,36 @@ export class ShuttleWorkstationStore {
   }
 
   /** 暂停 / 恢复全站派车。 */
-  toggleDispatchPause(): void {
+  readonly toggleDispatchPause = (): Promise<ActionResult> => {
     const paused = this.siteRuntime()?.paused === true;
-    void this.runManualAction('global:dispatch', {
+    return this.runManualAction('global:dispatch', {
       action: paused ? 'ResumeDispatch' : 'PauseDispatch',
       reason: paused ? '调度台恢复派车' : '调度台暂停派车'
-    });
+    }).then(resultOf);
+  };
+
+  /** 点列表行：右栏开着就在右栏看，收起时就地展开，再点收起 */
+  pickRow(task: ShuttleTaskView): void {
+    this.selectTask(task);
+    if (!this.detailPaneOpen()) {
+      this.inlineId.update(id => id === task.id ? null : task.id);
+      this.showInlineRoute();
+    }
+  }
+
+  toggleDetailPane(): void {
+    this.detailPaneOpen.update(open => !open);
+    this.inlineId.set(null);
+    this.showInlineRoute();
+  }
+
+  private showInlineRoute(): void {
+    const task = this.allTasks().find(t => t.id === this.inlineId());
+    void this.routeTrack.show(task ? {
+      jobId: task.jobId,
+      vehicle: task.assignedVehicle,
+      cells: [task.currentCell, task.sourceCell, task.destCell]
+    } : null);
   }
 
   selectTask(task: ShuttleTaskView | null): void {
@@ -443,18 +478,14 @@ export class ShuttleWorkstationStore {
   }
 
   /** 导出车任务（task）或分段（segment）历史。 */
-  async exportHistory(detail: 'task' | 'segment', from: string, to: string): Promise<void> {
-    if (this.exporting()) return;
-    this.exporting.set(detail);
+  async exportHistory(detail: 'task' | 'segment', from: string, to: string): Promise<ActionResult> {
     try {
       const t = (key: string) => this.i18n.translate(key);
       const batch = await this.taskApi.fetchTaskHistory(detail, from, to);
       const sheet = historySheet(detail, batch.items, t);
-      await this.exporter.save(`${t('routes.device.kernelFlow.history.' + detail)}_${from}_${to}`, sheet.headers, sheet.rows, batch.truncated);
+      return await this.exporter.saveReport(`${t('routes.device.kernelFlow.history.' + detail)}_${from}_${to}`, sheet.headers, sheet.rows, batch.truncated);
     } catch (err) {
-      this.exporter.fail(err);
-    } finally {
-      this.exporting.set('');
+      return this.exporter.fail(err);
     }
   }
 
@@ -478,14 +509,6 @@ export class ShuttleWorkstationStore {
     void this.routerService.navigate('/device/vcontrol');
   }
 
-  isBusy(key: string): boolean {
-    return this.inFlightKeys().has(key);
-  }
-
-  isDone(key: string): boolean {
-    return this.actionDoneKeys().has(key);
-  }
-
   async refresh(initial = false): Promise<void> {
     if (!this.alive) return;
     if (this.pollTimer) {
@@ -496,11 +519,11 @@ export class ShuttleWorkstationStore {
     if (initial) this.loading.set(true);
 
     try {
-      // 人工操作留痕只在"操作审计"子页签打开时读取。
+      // 人工操作留痕只在操作审计展开时读取。
       await Promise.all([
         this.pollTasks(seq),
         this.loadFleetTasks(),
-        this.detailTab() === 'audit' ? this.pollUserOps(seq) : Promise.resolve()
+        this.auditOpen() ? this.pollUserOps(seq) : Promise.resolve()
       ]);
     } finally {
       if (this.isCurrentPoll(seq)) {
@@ -513,7 +536,7 @@ export class ShuttleWorkstationStore {
   async runManualAction(lockKey: string, req: ManualCommandRequest): Promise<CommandReceipt> {
     return this.withLock(lockKey, async () => {
       const receipt = await this.commandApi.executeManual(req);
-      this.handleReceiptToast(lockKey, receipt);
+      this.handleReceiptToast(receipt);
       if (receipt.outcome !== 'refused') {
         void this.refresh(false);
       }
@@ -537,7 +560,7 @@ export class ShuttleWorkstationStore {
       } catch (err) {
         receipt = { outcome: 'unconfirmed', silent: true, message: problem(err, true) };   // 原因已由请求拦截器弹出
       }
-      this.handleReceiptToast(lockKey, receipt);
+      this.handleReceiptToast(receipt);
       if (receipt.outcome !== 'refused') void this.refresh(false);
       return receipt;
     });
@@ -555,7 +578,7 @@ export class ShuttleWorkstationStore {
         revision: task.recovery.revision!,
         reason: '四向车调度工作台发起恢复'
       });
-      this.handleReceiptToast(lockKey, receipt);
+      this.handleReceiptToast(receipt);
       if (receipt.outcome !== 'refused') {
         void this.refresh(false);
       }
@@ -604,6 +627,7 @@ export class ShuttleWorkstationStore {
     this.loadError.set('');
     const merged = mergeShuttleTasks(this.lastSnapshot, this.lastJobsRaw, this.vehicles());
     this.allTasks.set(merged);
+    if (this.inlineId()) this.showInlineRoute();
 
     if (this.pendingTargetId) {
       const hit = merged.find(t => t.flowId === this.pendingTargetId || t.jobId === this.pendingTargetId);
@@ -707,24 +731,11 @@ export class ShuttleWorkstationStore {
     }
   }
 
-  private handleReceiptToast(key: string, receipt: CommandReceipt): void {
+  private handleReceiptToast(receipt: CommandReceipt): void {
     if (receipt.outcome === 'ok') {
-      this.toast.show(receipt.message);
-      this.actionDoneKeys.update(set => {
-        const next = new Set(set);
-        next.add(key);
-        return next;
-      });
-      this.zone.runOutsideAngular(() => setTimeout(() => {
-        if (!this.alive) return;
-        this.actionDoneKeys.update(set => {
-          const next = new Set(set);
-          next.delete(key);
-          return next;
-        });
-      }, 1500));
+      this.toast.success(receipt.message);
     } else if (!receipt.silent && receipt.message) {
-      this.dialog.actionAlert(receipt.message);
+      this.toast.fail(receipt.message);
     }
   }
 

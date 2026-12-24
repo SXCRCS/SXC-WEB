@@ -1,6 +1,8 @@
 @import 'tokens.scss';
+@import 'controls/index.scss';
 @import 'table.scss';
 @import 'status.scss';
+@import 'workstation.scss';
 
 // 滚动条
 ::-webkit-scrollbar-track,
@@ -20,26 +22,9 @@
   }
 }
 
-// 状态色工具类（列表页与监控页仍在使用）
-.app-background { background-color: var(--app-bg) !important; }
+// 工具类
 .app-background-card { background-color: var(--app-bg-card) !important; }
-.app-background-focus { background-color: var(--app-bg-hover) !important; }
-.app-background-primary { background-color: var(--app-primary) !important; }
-.app-background-primary-lighter { background-color: var(--app-primary-bg); }
-.app-background-accent { background-color: var(--app-warning) !important; }
-.app-background-accent-lighter { background-color: var(--app-warning-bg); }
-.app-background-warn { background-color: var(--app-error) !important; }
-.app-background-warn-lighter { background-color: var(--app-error-bg); }
-.app-background-success { background-color: var(--app-success) !important; }
-.app-background-success-lighter { background-color: var(--app-success-bg); }
-
-.app-foreground { color: var(--app-text) !important; }
 .app-foreground-primary { color: var(--app-primary) !important; }
-.app-foreground-secondary { color: var(--app-text-3) !important; }
-.app-foreground-accent { color: var(--app-warning) !important; }
-.app-foreground-warn { color: var(--app-error) !important; }
-.app-foreground-success { color: var(--app-success) !important; }
-.app-foreground-disabled { color: var(--app-text-disabled) !important; }
 
 // 让布局底色、分割线与浮层/控件边框始终跟随设计令牌（无需等待静态主题重编译即可实时生效）
 .ant-layout,
@@ -47,25 +32,9 @@
   background: var(--app-bg);
 }
 
-.ant-modal-content {
-  background: var(--app-bg-elevated);
-  border-radius: 12px;
-}
-
-.ant-pagination-item,
-.ant-pagination-prev .ant-pagination-item-link,
-.ant-pagination-next .ant-pagination-item-link {
-  border-color: var(--app-border);
-  border-radius: 6px;
-}
-
 ::-ms-clear,
 ::-ms-reveal {
   display: none;
-}
-
-:focus {
-  outline: 0;
 }
 
 html,
@@ -120,40 +89,5 @@ textarea {
   ::-webkit-scrollbar-corner,
   ::-webkit-resizer {
     display: none;
-  }
-}
-
-.clearfix {
-  &::after {
-    content: "";
-    display: block;
-    visibility: hidden;
-    height: 0;
-    line-height: 0;
-    font-size: 0;
-    clear: both;
-  }
-}
-
-.unlimited {
-  min-width: initial !important;
-  min-height: initial !important;
-  max-width: initial !important;
-  max-height: initial !important;
-}
-
-.loading-spinner {
-  display: inline-block;
-  width: 20px;
-  height: 20px;
-  border: 2px solid var(--app-border);
-  border-top-color: var(--app-primary);
-  border-radius: 50%;
-  animation: loading-spin .8s linear infinite;
-}
-
-@keyframes loading-spin {
-  to {
-    transform: rotate(360deg);
   }
 }

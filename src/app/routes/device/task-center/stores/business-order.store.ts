@@ -1,28 +1,36 @@
 import { DestroyRef, Injectable, NgZone, computed, inject, signal } from '@angular/core';
 import { RouterService } from '@app/core/services/router.service';
 import { ToastService } from '@app/core/services/toast.service';
+import { ActionResult } from '@app/shared/components/action-button/action-button.component';
 import { AttentionLink } from '../../attention/attention-link';
 import { BusinessOrderApi } from '../api/business-order.api';
 import { KernelTaskApi } from '../api/kernel-task.api';
+import { MockWmsTaskApi } from '../api/mock-wms-task.api';
 import { attachBusinessFlows, businessControlIds, normalizeBusinessOrders } from '../api/normalizers';
 import { formatClockTime } from '../models/duration.util';
 import { problem } from '../models/flow.model';
+import type { MockWmsTaskDialogData } from '../models/mock-wms-task.model';
+import { RouteTrackStore } from './route-track.store';
+import type { FlowTask } from '../models/flow.model';
 import type { BusinessOrderItem } from '../models/task-center.models';
 
 /** 分页选项；flows/business?controlIds= 一次最多 100 个单号，页大小不得超过 100。 */
 export const BUSINESS_PAGE_SIZES = [10, 25, 50, 100];
 const MAX_PAGE_SIZE = 100;
 const KEYWORD_DEBOUNCE_MS = 300;
+const HISTORY_URL = '/device/controlhis';
 
 @Injectable()
 export class BusinessOrderStore {
   private readonly destroyRef = inject(DestroyRef);
   private readonly orderApi = inject(BusinessOrderApi);
   private readonly kernelApi = inject(KernelTaskApi);
+  private readonly mockWmsApi = inject(MockWmsTaskApi);
   private readonly attentionLink = inject(AttentionLink);
   private readonly routerService = inject(RouterService);
   private readonly toast = inject(ToastService);
   private readonly zone = inject(NgZone);
+  private readonly routeTrack = inject(RouteTrackStore);
 
   private alive = true;
   private reqSeq = 0;
@@ -51,19 +59,13 @@ export class BusinessOrderStore {
     return this.orders().find(o => o.controlId === id) ?? null;
   });
 
-  readonly kpis = computed(() => {
-    const list = this.orders();
-    return {
-      total: this.total(),
-      activeCount: list.filter(o => ['7', '10', '11', '12'].includes(o.status)).length,
-      pendingCount: list.filter(o => o.status === '0').length,
-      doneCount: list.filter(o => o.status === '999').length,
-      errorCount: list.filter(o => !!o.errorText || o.flow?.steps.some(s => s.state === 'Error')).length
-    };
-  });
+  readonly historyAllowed = this.routerService.hasMenu(HISTORY_URL);
+  readonly mockWmsEnabled = this.mockWmsApi.isEnabled();
 
   constructor() {
     this.attentionLink.bind(['control'], this.destroyRef, target => {
+      this.statusFilter.set('');
+      this.typeFilter.set('');
       this.keyword.set(target.id);
       this.selectedControlId.set(target.id);
       this.pageIndex.set(1);
@@ -90,8 +92,21 @@ export class BusinessOrderStore {
     void this.refresh(true);
   }
 
-  selectOrder(order: BusinessOrderItem | null): void {
-    this.selectedControlId.set(order?.controlId ?? null);
+  /** 点一行展开，再点收起 */
+  toggleOrder(order: BusinessOrderItem): void {
+    this.selectedControlId.update(id => id === order.controlId ? null : order.controlId);
+    this.showRoute();
+  }
+
+  /** 已完成、已取消的留痕里也可能带车号，但那台车早已在跑别的单，不取路线 */
+  private showRoute(): void {
+    const order = this.selectedOrder();
+    const flow = order?.flow;
+    void this.routeTrack.show(order ? {
+      jobId: flow?.jobId ?? null,
+      vehicle: flow?.completedAtLocal ? null : flow?.assignedVehicle ?? null,
+      cells: [flow?.currentCell, flow?.source, flow?.destination, order.startCode, order.endCode]
+    } : null);
   }
 
   setFilters(patch: { status?: string; type?: string; keyword?: string; pageIndex?: number; pageSize?: number }): void {
@@ -115,6 +130,12 @@ export class BusinessOrderStore {
     }, KEYWORD_DEBOUNCE_MS));
   }
 
+  /** 手动刷新，结果显示在按钮上 */
+  readonly reload = async (): Promise<ActionResult> => {
+    await this.refresh(false);
+    return this.loadError() ? 'failed' : 'done';
+  };
+
   async refresh(initial = false): Promise<void> {
     if (!this.alive) return;
     if (this.timer) {
@@ -135,7 +156,7 @@ export class BusinessOrderStore {
     try {
       let controlRaw: unknown;
       try {
-        controlRaw = await this.orderApi.list({
+        controlRaw = await this.orderApi.listOpen({
           offset: (this.pageIndex() - 1) * this.pageSize(),
           limit: this.pageSize(),
           status: this.statusFilter() || undefined,
@@ -175,11 +196,8 @@ export class BusinessOrderStore {
       this.total.set(normalized.total);
       this.orders.set(items);
 
-      if (this.selectedControlId() && !items.some(o => o.controlId === this.selectedControlId())) {
-        this.selectedControlId.set(items[0]?.controlId ?? null);
-      } else if (!this.selectedControlId() && items.length) {
-        this.selectedControlId.set(items[0].controlId);
-      }
+      if (!items.some(o => o.controlId === this.selectedControlId())) this.selectedControlId.set(null);
+      this.showRoute();
       this.lastSyncedAt.set(formatClockTime(new Date().toISOString()));
     } finally {
       if (this.alive && seq === this.reqSeq) {
@@ -190,11 +208,25 @@ export class BusinessOrderStore {
     }
   }
 
+  buildMockWmsDialogData(): MockWmsTaskDialogData {
+    return {
+      defaultLayer: 1,
+      defaultWhArea: this.mockWmsApi.defaultWhArea(),
+      loadLayer: layer => this.mockWmsApi.loadLayer(layer),
+      plan: req => this.mockWmsApi.plan(req),
+      submitOne: req => this.mockWmsApi.submitSingleTask(req),
+      onSubmitted: () => {
+        this.pageIndex.set(1);
+        void this.refresh(false);
+      }
+    };
+  }
+
   async createOrder(device: string, barcode: string): Promise<boolean> {
     try {
       const res = await this.orderApi.create(device, barcode);
       if (res !== undefined) {
-        this.toast.show('业务控制单已下发');
+        this.toast.success('业务控制单已下发');
         this.pageIndex.set(1);
         await this.refresh(false);
         return true;
@@ -205,26 +237,23 @@ export class BusinessOrderStore {
     }
   }
 
-  /** 调度台按 jobId 匹配行；业务留痕尚未拆出内核作业时按控制单号作为关键字过滤。 */
-  jumpToShuttle(order: BusinessOrderItem): void {
-    const jobId = order.flow?.jobId;
-    if (jobId && this.attentionLink.allowed('flow')) {
-      void this.attentionLink.go({ kind: 'flow', source: 'business', id: jobId });
-      return;
-    }
-    if (this.attentionLink.allowed('rmstask')) {
-      void this.attentionLink.go({ kind: 'rmstask', id: order.controlId });
-      return;
-    }
-    void this.routerService.navigate('/device/vtask');
+  /**
+   * 能不能跳到子任务所在的页面：已完成的在那两页查不到；
+   * 四向车段要等内核接单、有了作业号才会出现在调度页
+   */
+  readonly canViewTask = (task: FlowTask): boolean =>
+    task.state !== 'Done' && (task.kind === 'Vehicle'
+      ? !!task.jobId && this.attentionLink.allowed('flow')
+      : this.attentionLink.allowed('instruction'));
+
+  viewTask(order: BusinessOrderItem, task: FlowTask): void {
+    void this.attentionLink.go(task.kind === 'Vehicle'
+      ? { kind: 'flow', source: 'business', id: task.jobId! }
+      : { kind: 'instruction', id: order.controlId, segment: task.id });
   }
 
-  jumpToEquipment(controlId: string): void {
-    if (this.attentionLink.allowed('instruction')) {
-      void this.attentionLink.go({ kind: 'instruction', id: controlId });
-      return;
-    }
-    void this.routerService.navigate('/device/instruction');
+  openHistory(): void {
+    void this.routerService.navigate(HISTORY_URL);
   }
 
   private scheduleNext(): void {

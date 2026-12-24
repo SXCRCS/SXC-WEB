@@ -1,0 +1,24 @@
+// 输入框、选择框、日期、数字同一反馈：悬停边框变色（主题自带），聚焦时边框加一圈柔和光圈
+.ant-input:focus,
+.ant-input-affix-wrapper-focused,
+.ant-input-number-focused,
+.ant-picker-focused,
+.ant-select-focused:not(.ant-select-customize-input) .ant-select-selector,
+.ant-select-open:not(.ant-select-customize-input) .ant-select-selector {
+  box-shadow: var(--app-ring) !important; // 主题用多层 :not() 写死了 0 宽外发光，优先级压不过
+}
+
+.ant-input-affix-wrapper > .ant-input:focus {
+  box-shadow: none !important;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+.ant-select-selector :focus-visible {
+  outline: 0;
+}
+
+.ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+  color: var(--app-primary-text);
+  background: var(--app-primary-bg);
+}

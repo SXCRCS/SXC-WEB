@@ -34,8 +34,12 @@
             (click)="layout.sidenavpos = 'start'; layout.sidenavopen = true">
             <i nz-icon nzType="menu"></i>
           </button>
+          @let trail = breadcrumbs;
+          @if (trail.at(-1); as page) {
+            <i nz-icon class="page-icon" [nzType]="menuIcon(page)" [style.--ico-col]="pageIconColor(page)" [appPageIcon]="page.url"></i>
+          }
           <nz-breadcrumb class="header-breadcrumb">
-            <nz-breadcrumb-item *ngFor="let item of breadcrumbs">{{ item.header | translate }}</nz-breadcrumb-item>
+            <nz-breadcrumb-item *ngFor="let item of trail">{{ item.header | translate }}</nz-breadcrumb-item>
           </nz-breadcrumb>
         </div>
 
@@ -166,7 +170,7 @@
             </button>
             <nz-dropdown-menu #$profile="nzDropdownMenu">
               <ul nz-menu nzMode="vertical" class="header-menu">
-                <input #$avatar type="file" accept=".jpg,.jpeg,.png,.gif,.bmp,.tiff" hidden (change)="profile($event)">
+                <input #$avatar data-native type="file" accept=".jpg,.jpeg,.png,.gif,.bmp,.tiff" hidden (change)="profile($event)">
                 <li nz-menu-item (click)="$avatar.click()">
                   <i nz-icon nzType="user"></i>
                   <span>{{ 'layouts.admin.profile' | translate }}</span>
@@ -185,7 +189,7 @@
         </div>
       </nz-header>
 
-      <nz-content class="app-content">
+      <nz-content class="app-content" appPageMotion>
         <ng-progress #$progress ngProgressRouter relative flat [spinner]="false"></ng-progress>
         <router-outlet></router-outlet>
       </nz-content>
@@ -293,7 +297,7 @@
         <i nz-icon nzType="menu-unfold"></i>
       </button>
     </div>
-    <div class="sider-menu">
+    <div class="sider-menu" appMenuIndicator>
       <ng-container *ngFor="let group of groups">
         <div class="menu-group-title" *ngIf="!collapsed">{{ 'layouts.admin.menu.' + group.key | translate }}</div>
         <ng-container *ngTemplateOutlet="$menu; context: { $implicit: group.items }"></ng-container>
@@ -304,7 +308,7 @@
 
 <ng-template #$settings>
   <div class="settings-panel">
-    <input #$avatarMobile type="file" accept=".jpg,.jpeg,.png,.gif,.bmp,.tiff" hidden (change)="profile($event)">
+    <input #$avatarMobile data-native type="file" accept=".jpg,.jpeg,.png,.gif,.bmp,.tiff" hidden (change)="profile($event)">
     <button nz-button nzType="text" class="settings-avatar" (click)="$avatarMobile.click()">
       <img class="avatar" [src]="account.avatar">
     </button>
@@ -316,7 +320,10 @@
     <h4>{{ 'layouts.admin.theme' | translate }}</h4>
     <div class="theme-swatches">
       <button
+        type="button"
+        class="app-plain"
         *ngFor="let item of themes"
+        [attr.aria-label]="item.theme"
         [ngStyle]="{ 'background-color': item.preview.bg, 'border-color': item.preview.accent }"
         (click)="theme = item.theme">
         <span class="theme-swatch-dot" [style.background-color]="item.preview.accent"></span>

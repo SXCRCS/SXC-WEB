@@ -1,64 +1,473 @@
-<section class="ledger" [attr.aria-label]="key+'title'|translate">
-  <header>
-    <span class="bell">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.5 1 2.2 2 2.5C10.500 8.500 10.500 5.500 12 3z"/>
-      </svg>
-    </span>
-    <div class="title">
-      <h1>{{key+'title'|translate}}</h1>
-      <small>{{key+'subtitle'|translate}}</small>
+<section class="ws-page ws-page--scroll" [attr.aria-label]="key+'title'|translate">
+  <header class="ws-topbar">
+    <div class="ws-topbar-l">
+      <h2 class="ws-title">{{key+'title'|translate}}</h2>
+      <div class="ws-kpi-group">
+        <span class="ws-kpi-pill tone-orange" [nz-tooltip]="key+'kpiPerDay'|translate:{time: time(allSummary.avgDelayPerDay)}">
+          <span class="ws-kpi-dot"></span>
+          {{key+'kpiTotalDelay'|translate}}
+          <strong>{{time(allSummary.totalDelaySeconds)}}</strong>
+        </span>
+        <span class="ws-kpi-pill tone-primary" [nz-tooltip]="key+'kpiHeadOnNoSpot'|translate:{headOn: allSummary.totalHeadOn, noSpot: allSummary.totalNoSpot}">
+          <span class="ws-kpi-dot"></span>
+          {{key+'kpiTotalEvades'|translate}}
+          <strong><app-roll-number [value]="allSummary.totalEvades" /></strong>
+        </span>
+        <span class="ws-kpi-pill tone-cyan" [nz-tooltip]="key+'kpiOneWayLayers'|translate:{oneWay: allSummary.oneWayCount, layers: allSummary.layerCount}">
+          <span class="ws-kpi-dot"></span>
+          {{key+'kpiSegments'|translate}}
+          <strong><app-roll-number [value]="allSummary.segmentCount" /></strong>
+        </span>
+        <button
+          type="button"
+          class="app-tile ws-kpi-pill"
+          [class.tone-red]="allSummary.stoppedAdviceCount > 0"
+          [class.tone-orange]="allSummary.stoppedAdviceCount === 0 && allSummary.adviceRowCount > 0"
+          [class.tone-gray]="allSummary.adviceRowCount === 0"
+          [class.is-on]="adviceFilter === 'any'"
+          [attr.aria-pressed]="adviceFilter === 'any'"
+          [nz-tooltip]="allSummary.stoppedAdviceCount > 0
+            ? (key+'kpiStoppedWarn'|translate:{count: allSummary.stoppedAdviceCount})
+            : (allSummary.adviceRowCount > 0
+              ? (key+'kpiAdviceSplit'|translate:{oneWay: allSummary.oneWayAdviceCount, reserve: allSummary.reserveAdviceCount})
+              : (key+'kpiNoAdvice'|translate))"
+          (click)="toggleAdviceQuickFilter()">
+          <span class="ws-kpi-dot"></span>
+          {{key+'kpiAdvices'|translate}}
+          <strong><app-roll-number [value]="allSummary.adviceRowCount" /></strong>
+        </button>
+      </div>
+    </div>
+    <div class="ws-topbar-r">
+      <button nz-button nzSize="small" type="button" (click)="showAnalytics = !showAnalytics">
+        <i nz-icon nzType="bar-chart"></i>
+        <span>{{(showAnalytics ? 'shared.workstation.hideAnalytics' : 'shared.workstation.showAnalytics')|translate}}</span>
+      </button>
+      <app-action-button [label]="key+'refresh'|translate" icon="reload" size="sm" [disabled]="loading" [run]="() => load()" />
+      <app-action-button [label]="key+'export'|translate" icon="download" tone="primary" size="sm" [disabled]="!displayRows.length" [run]="() => export()" />
     </div>
   </header>
-  <div class="analysis" [attr.aria-busy]="loading">
-    <section class="sheet">
-      <div class="filters">
-        <div class="calendar">
-          <input type="date" [value]="from" [attr.aria-label]="key+'from'|translate" (change)="from=$any($event.target).value;load()">
-          <span>~</span>
-          <input type="date" [value]="to" [attr.aria-label]="key+'to'|translate" (change)="to=$any($event.target).value;load()">
-          <button type="button" (click)="recent(7)">{{key+'week'|translate}}</button>
-          <button type="button" (click)="recent(30)">{{key+'month'|translate}}</button>
-          <select [value]="layer" [attr.aria-label]="key+'layer'|translate" (change)="layer=$any($event.target).value">
-            <option value="">{{key+'allLayers'|translate}}</option>
-            @for (l of layers; track l) { <option [value]="l">{{key+'layerName'|translate:{layer: +l} }}</option> }
-          </select>
-          <button type="button" [disabled]="loading" (click)="load()">{{key+'refresh'|translate}}</button>
+
+  @if (showAnalytics) {
+    <div class="analytics-grid" [attr.aria-busy]="loading">
+      <section class="ws-card stat-card">
+        <div class="card-head">
+          <div class="card-title">
+            <h3>{{key+'trendTitle'|translate}}</h3>
+            <small>{{from}} ~ {{to}} · {{key+'daysCount'|translate:{days: dayCount} }}</small>
+          </div>
+          @if (hasDailyEvades) {
+            <app-segment size="sm" [value]="trendMetric" (valueChange)="setTrendMetric($event)" [label]="key+'trendTitle'|translate">
+              <button appSegmentItem="delay">{{key+'trendByDelay'|translate}}</button>
+              <button appSegmentItem="evades">{{key+'trendByEvades'|translate}}</button>
+            </app-segment>
+          }
+        </div>
+
+        @if (dailySeries.truncated) {
+          <div class="ws-trunc-note">{{key+'trendTruncated'|translate:{days: 31} }}</div>
+        }
+
+        @if (!dailySeries.buckets.length) {
+          <div class="stat-empty">{{key+'noDailyData'|translate}}</div>
+        } @else {
+          @if (activeDay; as ad) {
+            <div class="trend-readout">
+              <strong>{{ad.date}}</strong>
+              <span>{{key+'lost'|translate}}: {{time(ad.delaySeconds)}}</span>
+              @if (hasDailyEvades) {
+                <span class="sep-dot">·</span>
+                <span>{{key+'evades'|translate}}: {{ad.evades}}</span>
+              }
+              <span class="sep-dot">·</span>
+              <span>{{key+'trendSegmentsCount'|translate:{count: ad.activeSegments} }}</span>
+            </div>
+          }
+
+          <div class="trend-chart">
+            <div class="trend-plot">
+              <div class="grid-line" style="top: 0%"><span>{{trendMaxLabel}}</span></div>
+              <div class="grid-line" style="top: 50%"><span>{{trendMidLabel}}</span></div>
+              <div class="grid-line" style="top: 100%"><span>0</span></div>
+
+              @for (b of dailySeries.buckets; track b.date; let idx = $index) {
+                <button
+                  type="button"
+                  class="app-plain trend-col"
+                  [class.metric-delay]="trendMetric==='delay'"
+                  [class.active]="idx === activeDayIndex"
+                  [attr.title]="b.date + ' · ' + time(b.delaySeconds) + (hasDailyEvades ? ' · ' + b.evades : '')"
+                  (pointerenter)="setActiveDay(idx)"
+                  (click)="setActiveDay(idx)">
+                  <span
+                    class="trend-bar"
+                    [class.nonzero]="barHeight(b) > 0"
+                    [style.height.%]="barHeight(b)"></span>
+                </button>
+              }
+            </div>
+            <div class="trend-axis">
+              @for (b of dailySeries.buckets; track b.date; let idx = $index) {
+                <span>{{isAxisTick(idx, dailySeries.buckets.length) ? b.shortLabel : ''}}</span>
+              }
+            </div>
+          </div>
+        }
+      </section>
+
+      <section class="ws-card stat-card">
+        <div class="card-head">
+          <div class="card-title">
+            <h3>{{rankTab === 'segments' ? (key+'rankTabSegments'|translate) : (key+'rankTabLayers'|translate)}}</h3>
+          </div>
+          <app-segment size="sm" [(value)]="rankTab">
+            <button appSegmentItem="segments">{{key+'rankTabSegments'|translate}}</button>
+            <button appSegmentItem="layers">{{key+'rankTabLayers'|translate}}</button>
+          </app-segment>
+        </div>
+
+        @if (rankTab === 'segments') {
+          @if (!hotspotRanks.length) {
+            <div class="stat-empty">{{key+'rankEmpty'|translate}}</div>
+          } @else {
+            <ol class="rank-list">
+              @for (item of hotspotRanks; track item.key) {
+                <li>
+                  <button
+                    type="button"
+                    class="app-tile rank-btn"
+                    [class.is-on]="pickedSegmentKey === item.key"
+                    (click)="pickRankSegment(item.key)">
+                    <span class="ws-rank"
+                      [class.top1]="item.rank === 1"
+                      [class.top2]="item.rank === 2"
+                      [class.top3]="item.rank === 3">{{item.rank}}</span>
+                    <span class="rank-name">
+                      @if (item.layer) { <span class="app-tag">{{+item.layer}}F</span> }
+                      <strong [attr.title]="item.label">{{item.label}}</strong>
+                      @if (item.hasStopped) { <span class="warn-dot" [attr.title]="key+'adviceStopped'|translate"></span> }
+                    </span>
+                    <span class="rank-progress">
+                      <span class="track">
+                        <span class="fill" [class.nonzero]="item.barWidthPct > 0" [style.width.%]="item.barWidthPct"></span>
+                      </span>
+                      <span class="sub-meta">
+                        <span>{{key+'evades'|translate}} {{item.row.evades}}</span>
+                        @if (item.row.headOn > 0) { <span>{{key+'headOn'|translate}} {{item.row.headOn}}</span> }
+                        @if (item.row.noSpot > 0) { <span class="warn-txt">{{key+'noSpot'|translate}} {{item.row.noSpot}}</span> }
+                      </span>
+                    </span>
+                    <span class="rank-val">{{time(item.row.lostSeconds)}}</span>
+                    <span class="rank-share">{{item.shareText}}</span>
+                  </button>
+                </li>
+              }
+            </ol>
+          }
+        } @else {
+          @if (!layerSummaries.length) {
+            <div class="stat-empty">{{key+'rankEmpty'|translate}}</div>
+          } @else {
+            <ol class="rank-list">
+              @for (ls of layerSummaries; track ls.layer || 'none'; let idx = $index) {
+                <li>
+                  <button
+                    type="button"
+                    class="app-tile rank-btn"
+                    [class.is-on]="!!ls.layer && layer === ls.layer"
+                    [disabled]="!ls.layer"
+                    (click)="pickRankLayer(ls.layer)">
+                    <span class="ws-rank"
+                      [class.top1]="idx === 0"
+                      [class.top2]="idx === 1"
+                      [class.top3]="idx === 2">{{idx + 1}}</span>
+                    <span class="rank-name">
+                      <strong>{{layerDisplay(ls.layer)}}</strong>
+                      <span class="app-tag">{{key+'layerSegments'|translate:{count: ls.segmentCount} }}</span>
+                    </span>
+                    <span class="rank-progress">
+                      <span class="track">
+                        <span class="fill layer-fill" [class.nonzero]="ls.barWidthPct > 0" [style.width.%]="ls.barWidthPct"></span>
+                      </span>
+                      <span class="sub-meta">
+                        <span>{{key+'evades'|translate}} {{ls.evades}}</span>
+                        @if (ls.noSpot > 0) { <span class="warn-txt">{{key+'noSpot'|translate}} {{ls.noSpot}}</span> }
+                        @if (ls.oneWayCount > 0) { <span>{{key+'oneWay'|translate}} {{ls.oneWayCount}}</span> }
+                      </span>
+                    </span>
+                    <span class="rank-val">{{time(ls.delaySeconds)}}</span>
+                    <span class="rank-share">{{ls.shareText}}</span>
+                  </button>
+                </li>
+              }
+            </ol>
+          }
+        }
+      </section>
+    </div>
+  }
+
+  <section class="ws-filter-bar">
+    <div class="ws-filter-row">
+      <app-segment size="sm" [value]="activePreset" (valueChange)="applyPreset($event)" [label]="key+'dateRange'|translate">
+        @for (p of presets; track p) {
+          <button [appSegmentItem]="p">{{(p === 7 ? key+'week' : p === 14 ? key+'days14' : key+'month')|translate}}</button>
+        }
+      </app-segment>
+      <app-date-range size="sm" [from]="from" [to]="to" [label]="key+'dateRange'|translate" (rangeChange)="onRangeChange($event)" />
+      <input
+        nz-input
+        nzSize="small"
+        class="f-kw"
+        type="search"
+        [value]="keyword"
+        [placeholder]="key+'keywordPlaceholder'|translate"
+        [attr.aria-label]="key+'keyword'|translate"
+        (input)="keyword=$any($event.target).value;onFilterChange()">
+      <nz-select nzSize="small" class="f-sel" [ngModel]="layer" [attr.aria-label]="key+'layer'|translate" (ngModelChange)="layer=$event;onFilterChange()">
+        <nz-option nzValue="" [nzLabel]="key+'allLayers'|translate" />
+        @for (l of layers; track l) {
+          <nz-option [nzValue]="l" [nzLabel]="key+'layerName'|translate:{layer: +l}" />
+        }
+      </nz-select>
+      <nz-select nzSize="small" class="f-sel" [ngModel]="oneWayFilter" [attr.aria-label]="key+'oneWayFilter'|translate" (ngModelChange)="oneWayFilter=$event;onFilterChange()">
+        <nz-option nzValue="" [nzLabel]="key+'oneWayFilter'|translate" />
+        <nz-option nzValue="on" [nzLabel]="key+'on'|translate" />
+        <nz-option nzValue="off" [nzLabel]="key+'off'|translate" />
+      </nz-select>
+      <nz-select nzSize="small" class="f-sel-lg" [ngModel]="adviceFilter" [attr.aria-label]="key+'adviceFilter'|translate" (ngModelChange)="adviceFilter=$event;onFilterChange()">
+        <nz-option nzValue="" [nzLabel]="key+'adviceFilter'|translate" />
+        <nz-option nzValue="any" [nzLabel]="key+'adviceAny'|translate" />
+        <nz-option nzValue="stopped" [nzLabel]="key+'adviceStopped'|translate" />
+        <nz-option nzValue="oneWay" [nzLabel]="key+'adviceOneWay'|translate" />
+        <nz-option nzValue="reserve" [nzLabel]="key+'adviceReserve'|translate" />
+        <nz-option nzValue="none" [nzLabel]="key+'adviceNone'|translate" />
+      </nz-select>
+      <div class="ws-filter-actions">
+        <button nz-button nzType="primary" nzSize="small" type="button" [disabled]="loading" (click)="load()">{{key+'search'|translate}}</button>
+        <button nz-button nzType="text" nzSize="small" type="button" (click)="resetFilters()">{{key+'reset'|translate}}</button>
+      </div>
+    </div>
+
+    @if (activeChips.length) {
+      <div class="ws-active-chips">
+        <span>{{key+'activeFilters'|translate}}</span>
+        @for (chip of activeChips; track chip.id) {
+          <span class="ws-chip">{{chip.label}} <button nz-button nzType="text" nzSize="small" type="button" class="chip-close" [attr.aria-label]="'rmsTaskHistory.removeChip'|translate" (click)="clearChip(chip.id)"><i nz-icon nzType="close"></i></button></span>
+        }
+        <button nz-button nzType="text" nzSize="small" type="button" (click)="resetFilters()">{{key+'clearFilters'|translate}}</button>
+      </div>
+    }
+  </section>
+
+  <section class="ws-table-pane" [attr.aria-busy]="loading">
+    @if (error) {
+      <div role="alert" class="ws-alert-error">{{error|translate}} <button nz-button nzSize="small" type="button" (click)="load()">{{common+'retry'|translate}}</button></div>
+    } @else {
+      <div class="ws-pane-bar">
+        <strong>{{from}} ~ {{to}}</strong>
+        <span>
+          @if (loading) {
+            {{key+'reading'|translate}}
+          } @else if (hasActiveFilters) {
+            {{key+'filteredCount'|translate:{shown: displayRows.length, total: all.length, time: time(filteredSummary.totalDelaySeconds)} }}
+          } @else {
+            {{key+'count'|translate:{count: displayRows.length, time: time(filteredSummary.totalDelaySeconds)} }}
+          }
+        </span>
+        <div class="ws-pane-actions">
+          <button nz-button nzSize="small" type="button" [nzType]="adviceFilter === 'any' ? 'primary' : 'default'" [attr.aria-pressed]="adviceFilter === 'any'" (click)="toggleAdviceQuickFilter()">
+            {{key+'onlyAdvice'|translate}}
+          </button>
         </div>
       </div>
-      @if (error) {
-        <div role="alert" class="message error">{{error|translate}} <button type="button" (click)="load()">{{common+'retry'|translate}}</button></div>
+
+      @if (loading && !all.length) {
+        <div class="skeleton" role="status" [attr.aria-label]="key+'reading'|translate"><nz-skeleton [nzTitle]="false" [nzParagraph]="{ rows: 5 }" /></div>
       } @else {
-        <div class="scope">
-          <strong>{{from}} ~ {{to}}</strong>
-          <span>{{loading ? (key+'reading'|translate) : (key+'count'|translate:{count: rows.length, time: total})}}</span>
-          <button type="button" class="export" [disabled]="!rows.length" (click)="export()">{{key+'export'|translate}}</button>
-        </div>
-        <div class="scroll">
-          <table>
-            <thead><tr>@for (c of columns; track c) { <th [attr.title]="key+'tips.'+c|translate" [attr.aria-sort]="sort===c?'descending':null">@if (sortable.includes(c)) { <button type="button" class="sort" [class.on]="sort===c" (click)="sort=c">{{key+c|translate}}{{sort===c?' ↓':''}}</button> } @else { {{key+c|translate}} }</th> }</tr></thead>
-            <tbody>
-              @for (x of rows; track x.segment) {
-                <tr>
-                  <td>{{segment(x)}}</td>
-                  <td>{{time(lost(x))}}<span class="bar" [style.width.%]="share(x)"></span></td>
-                  <td>{{perDay(x)}}</td>
-                  <td>{{time(x.holdSeconds)}}</td>
-                  <td>{{time(x.queueSeconds)}}</td>
-                  <td>{{time(x.delaySeconds)}}</td>
-                  <td>{{x.evades}}</td>
-                  <td>{{x.headOn}}</td>
-                  <td>{{x.noSpot}}</td>
-                  <td>{{traffic(x) || '—'}}</td>
-                  <td>{{x.oneWay ? (key+'on'|translate) : '—'}}</td>
-                  <td><span class="trend">@for (d of trend(x); track d.title) { <i [style.height.%]="d.height" [attr.title]="d.title"></i> }</span></td>
-                  <td class="wrap">{{advice(x) || '—'}}</td>
+        <div class="ws-table-scroll">
+          <table class="ws-table evasion-table">
+            <thead>
+              <tr>
+                @for (c of columns; track c) {
+                  <th [attr.title]="key+'tips.'+c|translate" [attr.aria-sort]="sortKey === c ? (sortDir === 'desc' ? 'descending' : 'ascending') : null">
+                    @if (isSortable(c)) {
+                      <button
+                        type="button"
+                        class="app-plain ws-sort"
+                        [class.active]="sortKey === c"
+                        (click)="toggleSort(c)">
+                        {{key+c|translate}}
+                        <span class="ws-sort-arrow">{{sortArrow(c)}}</span>
+                      </button>
+                    } @else {
+                      {{key+c|translate}}
+                    }
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody [appFlowRows]="expandedKey">
+              @for (vm of displayRows; track vm.key) {
+                <tr
+                  class="data-row"
+                  [class.row-stopped]="vm.hasStopped"
+                  [class.row-picked]="pickedSegmentKey === vm.key"
+                  (click)="toggleExpand(vm.key)">
+                  <td>
+                    <span class="seg-cell">
+                      <span class="expand-caret" [class.open]="expandedKey === vm.key">▸</span>
+                      <span class="ws-rank"
+                        [class.top1]="vm.rank === 1"
+                        [class.top2]="vm.rank === 2"
+                        [class.top3]="vm.rank === 3">{{vm.rank}}</span>
+                      @if (vm.layer) { <span class="app-tag">{{+vm.layer}}F</span> }
+                      <span class="seg-code">{{vm.segmentLabel}}</span>
+                    </span>
+                  </td>
+                  <td>
+                    <div class="delay-cell">
+                      <div class="delay-top">
+                        <strong>{{vm.delayText}}</strong>
+                        @if (vm.shareText) { <small>{{vm.shareText}}</small> }
+                      </div>
+                      <span class="delay-track">
+                        <span class="delay-fill" [class.nonzero]="vm.barWidthPct > 0" [style.width.%]="vm.barWidthPct"></span>
+                      </span>
+                    </div>
+                  </td>
+                  <td>{{vm.perDayText}}</td>
+                  <td>{{time(vm.row.holdSeconds)}}</td>
+                  <td>{{time(vm.row.queueSeconds)}}</td>
+                  <td>{{time(vm.row.delaySeconds)}}</td>
+                  <td><span [class.num-zero]="vm.row.evades === 0">{{vm.row.evades}}</span></td>
+                  <td>
+                    @if (vm.row.headOn > 0) {
+                      <span class="app-tag is-pill tone-orange">{{vm.row.headOn}}</span>
+                    } @else {
+                      <span class="num-zero">0</span>
+                    }
+                  </td>
+                  <td>
+                    @if (vm.row.noSpot > 0) {
+                      <span class="app-tag is-pill tone-red">{{vm.row.noSpot}}</span>
+                    } @else {
+                      <span class="num-zero">0</span>
+                    }
+                  </td>
+                  <td>
+                    @if (vm.trafficTotal > 0) {
+                      <div class="traffic-cell">
+                        <span class="traffic-nums">
+                          <span class="fwd">→ {{vm.row.forward}}</span>
+                          <span class="bwd">← {{vm.row.backward}}</span>
+                        </span>
+                        <span class="traffic-bar">
+                          <span class="seg-fwd" [style.width.%]="vm.forwardPct"></span>
+                          <span class="seg-bwd" [style.width.%]="100 - vm.forwardPct"></span>
+                        </span>
+                      </div>
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </td>
+                  <td>
+                    @if (vm.row.oneWay) {
+                      <span class="app-status small tone-green">{{key+'on'|translate}}</span>
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </td>
+                  <td>
+                    <span class="sparkline">
+                      @for (p of vm.sparkline; track p.date) {
+                        <span
+                          class="spark-bar"
+                          [class.nonzero]="p.delaySeconds > 0"
+                          [style.height.%]="p.heightPct"
+                          [attr.title]="p.date + ' · ' + time(p.delaySeconds) + (hasDailyEvades ? ' · ' + p.evades : '')"></span>
+                      }
+                    </span>
+                  </td>
+                  <td class="wrap">
+                    @if (vm.adviceItems.length) {
+                      <div class="advice-list">
+                        @for (a of vm.adviceItems; track $index) {
+                          <span [class]="'app-tag tone-' + a.tone">{{a.text}}</span>
+                        }
+                      </div>
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </td>
                 </tr>
-              } @empty { @if (!loading) { <tr><td class="none" [attr.colspan]="columns.length">{{key+'empty'|translate}}</td></tr> } }
+
+                @if (expandedKey === vm.key) {
+                  <tr class="detail-row">
+                    <td [attr.colspan]="columns.length">
+                      <div class="detail-panel">
+                        <div>
+                          <h4>{{key+'detailDailyTitle'|translate}}</h4>
+                          @if (vm.sparkline.length) {
+                            <div class="daily-grid">
+                              @for (p of vm.sparkline; track p.date) {
+                                <div class="daily-chip" [class.active]="p.delaySeconds > 0 || p.evades > 0">
+                                  <span class="d-date">{{p.date}}</span>
+                                  <span class="d-delay">{{time(p.delaySeconds)}}</span>
+                                  @if (hasDailyEvades) {
+                                    <span class="d-evades">{{key+'evades'|translate}}: {{p.evades}}</span>
+                                  }
+                                </div>
+                              }
+                            </div>
+                          } @else {
+                            <span class="muted">{{key+'noDailyData'|translate}}</span>
+                          }
+                        </div>
+                        <div class="detail-side">
+                          <div>
+                            <h4>{{key+'detailTrafficTitle'|translate}}</h4>
+                            <div class="traffic-summary">
+                              <div class="t-row"><span>{{key+'forward'|translate}}</span><b>{{vm.row.forward}}</b></div>
+                              <div class="t-row"><span>{{key+'backward'|translate}}</span><b>{{vm.row.backward}}</b></div>
+                              <div class="t-row"><span>{{key+'oneWay'|translate}}</span><b>{{vm.row.oneWay ? (key+'on'|translate) : (key+'off'|translate)}}</b></div>
+                            </div>
+                          </div>
+                          <div>
+                            <h4>{{key+'detailAdviceTitle'|translate}}</h4>
+                            @if (vm.adviceItems.length) {
+                              <div class="advice-list">
+                                @for (a of vm.adviceItems; track $index) {
+                                  <span [class]="'app-tag tone-' + a.tone">{{a.text}}</span>
+                                }
+                              </div>
+                            } @else {
+                              <span class="muted">{{key+'kpiNoAdvice'|translate}}</span>
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              } @empty {
+                @if (!loading) {
+                  <tr>
+                    <td class="none" [attr.colspan]="columns.length">
+                      <div class="empty-state">
+                        <span>{{(hasActiveFilters && all.length ? key+'emptyFiltered' : key+'empty')|translate}}</span>
+                        @if (hasActiveFilters && all.length) {
+                          <button nz-button nzSize="small" type="button" (click)="resetFilters()">{{key+'clearFilters'|translate}}</button>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              }
             </tbody>
           </table>
         </div>
       }
-    </section>
-  </div>
+    }
+  </section>
 </section>

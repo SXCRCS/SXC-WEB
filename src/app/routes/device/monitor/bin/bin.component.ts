@@ -1,6 +1,6 @@
 import { Component, Input, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { NzModalRef } from 'ng-zorro-antd/modal';
-import { DialogService } from '@app/core/services/dialog.service';
+import { ToastService } from '@app/core/services/toast.service';
 import { HttpService } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
 
@@ -24,7 +24,7 @@ export class MonitorBinComponent implements OnInit {
     private _httpService: HttpService,
     private _i18nService: I18nService,
     private _modalRef: NzModalRef,
-    private _dialogs: DialogService,
+    private _toast: ToastService,
     private _cd: ChangeDetectorRef
   ) { }
 
@@ -71,7 +71,7 @@ export class MonitorBinComponent implements OnInit {
       if (typeof code !== 'string') throw new Error();
       this._barcode = code;
     } catch {
-      this._dialogs.actionAlert(this._i18nService.translate('shared.notification.barcodeReadFailed'));
+      this._toast.fail(this._i18nService.translate('shared.notification.barcodeReadFailed'));
     } finally {
       this._loading = false;
       this._cd.markForCheck();

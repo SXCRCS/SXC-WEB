@@ -38,7 +38,8 @@ app-admin {
       height: 30px;
       align-items: center;
       justify-content: center;
-      border-radius: 8px;
+      border-radius: var(--app-shape);
+      corner-shape: var(--app-corner);
       font-size: 17px;
       background: color-mix(in srgb, var(--app-primary) 18%, transparent);
       color: var(--app-primary);
@@ -69,9 +70,31 @@ app-admin {
 
   .sider-menu {
     flex: 1 1 auto;
+    position: relative;
+    isolation: isolate;
     padding: 6px 0 12px;
     overflow-x: hidden;
     overflow-y: auto;
+  }
+
+  // 选中底色：由 MenuIndicatorDirective 定位，菜单项自身不再着色
+  .menu-indicator {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    left: 8px;
+    right: 8px;
+    border-radius: var(--app-shape);
+    corner-shape: var(--app-corner);
+    transform-origin: 0 0;
+    background: var(--app-sider-item-active-bg);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--app-primary) 28%, transparent);
+    pointer-events: none;
+  }
+
+  // 选择器写长是为了压过 NG-ZORRO 深色菜单自带的选中底色
+  .sider-menu .sider-menu-list.ant-menu .ant-menu-item-selected {
+    background-color: transparent;
   }
 
   .menu-group-title {
@@ -88,6 +111,11 @@ app-admin {
   }
 
   &.is-collapsed {
+    .menu-indicator {
+      left: 6px;
+      right: 6px;
+    }
+
     .brand {
       padding: 0;
       justify-content: center;
@@ -123,6 +151,25 @@ app-admin {
     flex: 1 1 auto;
     align-items: center;
 
+    .page-icon {
+      position: relative;
+      z-index: 2; // 从侧栏飞过来时要在顶栏其他内容之上
+      display: inline-flex;
+      width: 28px;
+      height: 28px;
+      flex: none;
+      align-items: center;
+      justify-content: center;
+      margin-left: 6px;
+      font-size: 16px;
+      line-height: 1;
+      color: var(--ico-col);
+      background: color-mix(in srgb, var(--ico-col) 14%, var(--app-bg-header)); // 实底：飞过深色侧栏时也看得清
+      // 切角，与菜单里的圆角徽章区分出“当前页”
+      clip-path: polygon(0 0, 76% 0, 100% 24%, 100% 100%, 24% 100%, 0 76%);
+      pointer-events: none;
+    }
+
     .header-breadcrumb {
       min-width: 0;
       margin-left: 4px;
@@ -143,13 +190,6 @@ app-admin {
   .account-btn {
     height: 36px;
     padding: 0 10px;
-    border-radius: var(--app-radius);
-    color: var(--app-text-2);
-
-    &:hover {
-      color: var(--app-text);
-      background: var(--app-bg-hover);
-    }
   }
 
   .account-btn {
@@ -195,13 +235,14 @@ app-admin {
       flex: none;
       align-items: center;
       justify-content: center;
-      border-radius: 6px;
+      border-radius: var(--app-shape);
+      corner-shape: var(--app-corner);
       font-size: 14px;
       line-height: 1;
       opacity: 1;
       color: var(--ico-col, var(--app-sider-text));
       background: color-mix(in srgb, var(--ico-col, var(--app-primary)) 18%, transparent);
-      transition: background-color .15s ease, color .15s ease, transform .15s ease;
+      transition: background-color var(--app-dur-fast), color var(--app-dur-fast), transform var(--app-dur-base) var(--app-ease-out);
     }
 
     &:hover {
@@ -217,7 +258,6 @@ app-admin {
 
   .ant-menu-item-selected {
     color: var(--app-sider-text-active);
-    background-color: var(--app-sider-item-active-bg);
 
     .anticon.menu-ico-badge {
       background: rgba(255, 255, 255, .22);
@@ -246,23 +286,19 @@ app-admin {
       width: calc(100% - 16px);
       margin: 2px 8px;
       padding-inline: 10px !important;
-      border-radius: 8px;
+      border-radius: var(--app-shape);
+      corner-shape: var(--app-corner);
       font-size: 13px;
       font-weight: 500;
-      transition: background-color .15s ease, color .15s ease, transform .1s ease, box-shadow .15s ease;
+      transition: background-color var(--app-dur-fast), color var(--app-dur-fast);
 
       .anticon.menu-ico-badge {
         margin-inline-end: 10px;
-      }
-
-      &:active {
-        transform: scale(.985);
       }
     }
 
     .ant-menu-item-selected {
       font-weight: 600;
-      box-shadow: 0 2px 8px color-mix(in srgb, var(--app-primary) 28%, transparent);
 
       &::after {
         display: none;
@@ -282,7 +318,8 @@ app-admin {
       height: 36px;
       margin: 3px 6px !important;
       padding: 0 !important;
-      border-radius: 8px;
+      border-radius: var(--app-shape);
+      corner-shape: var(--app-corner);
 
       .ant-menu-title-content {
         display: inline-flex;
@@ -331,10 +368,10 @@ app-admin {
       color: #ffffff;
     }
   }
+}
 
-  &:not(.ant-menu-inline-collapsed) .ant-menu-item-selected {
-    box-shadow: inset 3px 0 0 var(--app-primary), 0 0 0 1px color-mix(in srgb, var(--app-primary) 22%, transparent);
-  }
+.theme-green .menu-indicator {
+  box-shadow: inset 3px 0 0 var(--app-primary), 0 0 0 1px color-mix(in srgb, var(--app-primary) 22%, transparent);
 }
 
 .header-breadcrumb .ant-breadcrumb {
@@ -356,7 +393,8 @@ app-admin {
   overflow: hidden;
   background: var(--app-bg-elevated);
   border: 1px solid var(--app-border-split);
-  border-radius: var(--app-radius-lg);
+  border-radius: var(--app-shape-lg);
+  corner-shape: var(--app-corner);
   box-shadow: var(--app-shadow);
 
   .message-panel-header {
@@ -504,7 +542,6 @@ app-admin {
       padding: 0;
       border: 2px solid;
       border-radius: 50%;
-      cursor: pointer;
 
       .theme-swatch-dot {
         width: 8px;

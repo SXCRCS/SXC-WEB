@@ -10,10 +10,12 @@
  * - 不包含 antd 的全局 reset（style/core/global.less：body 字体/底色、h1~h6/p/a/ul 边距与颜色、全局 box-sizing 等），
  *   避免迁移期影响 Material 页面；NZ 组件自身需要的 box-sizing 由 base.less 按 .ant-* 范围提供。
  *   阶段 6 去掉 Material 后，如需要可把 global.less 加回 ENTRY。
+ * - 圆角、过渡和浮层进出场由 nz-theme-tokens.js 接到 tokens.scss 的变量，这里的 5/6/14px 对应小/中/大三档圆角。
  * - 包含全部 NZ 组件样式（components.less），之后新增 NZ 模块不用重新编译。
  */
 const fs = require('fs');
 const path = require('path');
+const applyTokens = require('./nz-theme-tokens');
 
 const projectRoot = process.cwd();
 const nzRoot = path.join(projectRoot, 'node_modules', 'ng-zorro-antd');
@@ -40,6 +42,25 @@ const ENTRY = (base) => `
 [class^=ant-],[class*= ant-],[class^=ant-] *,[class*= ant-] *,[class^=ant-] *::before,[class*= ant-] *::before,[class^=ant-] *::after,[class*= ant-] *::after { box-sizing: border-box; }
 `;
 
+// 三套主题相同的部分
+const SHARED = {
+  'border-radius-base': '6px',
+  'btn-border-radius-sm': '5px',
+  'checkbox-border-radius': '4px',
+  'tag-border-radius': '5px',
+  'card-radius': '14px',
+  'modal-border-radius': '14px',
+  'modal-header-bg': 'transparent',
+  'height-sm': '26px',
+  'btn-font-weight': '500',
+  // 焦点统一用 theme/controls 里的光圈和外框
+  'outline-width': '0',
+  'btn-shadow': 'none',
+  'btn-primary-shadow': 'none',
+  'btn-text-shadow': 'none',
+  'font-family': `-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Roboto, 'Helvetica Neue', Arial, sans-serif`
+};
+
 // 与 tokens.scss 对应；less 变量后定义者生效，所以写在 ENTRY 之后
 const THEMES = {
   light: {
@@ -57,11 +78,7 @@ const THEMES = {
       'text-color-secondary': '#595959',
       'heading-color': '#1f1f1f',
       'border-color-base': '#d0d9e4',
-      'border-color-split': '#e6ecf4',
-      'border-radius-base': '6px',
-      'card-radius': '8px',
-      'checkbox-border-radius': '6px', // yzc 与 NG-ZORRO 11 时期一致（11 用 border-radius-base）
-      'font-family': `-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Roboto, 'Helvetica Neue', Arial, sans-serif`
+      'border-color-split': '#e6ecf4'
     }
   },
   dark: {
@@ -89,11 +106,7 @@ const THEMES = {
       'text-color-secondary': '#8b9bb0',
       'heading-color': '#e6edf3',
       'border-color-base': '#2b3a4b',
-      'border-color-split': '#1f2a36',
-      'border-radius-base': '6px',
-      'card-radius': '8px',
-      'checkbox-border-radius': '6px', // yzc 与 NG-ZORRO 11 时期一致（11 用 border-radius-base）
-      'font-family': `-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Roboto, 'Helvetica Neue', Arial, sans-serif`
+      'border-color-split': '#1f2a36'
     }
   },
   green: {
@@ -113,11 +126,7 @@ const THEMES = {
       'text-color-secondary': '#56635b',
       'heading-color': '#1f2a24',
       'border-color-base': '#d2e0d8',
-      'border-color-split': '#e6f0ea',
-      'border-radius-base': '6px',
-      'card-radius': '8px',
-      'checkbox-border-radius': '6px', // yzc 与 NG-ZORRO 11 时期一致（11 用 border-radius-base）
-      'font-family': `-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Roboto, 'Helvetica Neue', Arial, sans-serif`
+      'border-color-split': '#e6f0ea'
     }
   }
 };
@@ -125,7 +134,7 @@ const THEMES = {
 (async () => {
   fs.mkdirSync(outDir, { recursive: true });
   for (const [name, theme] of Object.entries(THEMES)) {
-    const vars = Object.entries(theme.vars).map(([k, v]) => `@${k}: ${v};`).join('\n');
+    const vars = Object.entries({ ...SHARED, ...theme.vars }).map(([k, v]) => `@${k}: ${v};`).join('\n');
     const source = ENTRY(theme.base) + '\n' + vars + '\n';
     const result = await less.render(source, {
       filename: path.join(nzRoot, `__theme-${name}.less`),
@@ -135,7 +144,7 @@ const THEMES = {
     });
     const header = `/* NG-ZORRO ${nzVersion} 主题：${name}，由 scripts/build-nz-themes.js 生成，请勿手改 */\n`;
     const file = path.join(outDir, `${name}.css`);
-    fs.writeFileSync(file, header + result.css, 'utf8');
+    fs.writeFileSync(file, header + applyTokens(result.css), 'utf8');
     console.log(`${name}.css  ${(fs.statSync(file).size / 1024).toFixed(1)} KB`);
   }
 })().catch(e => {

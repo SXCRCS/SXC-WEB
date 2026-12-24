@@ -1,8 +1,275 @@
-<crud-template #$crud [defination]="defination" [api]="'roles'" [row-operation-template]="$menu" [error]="error">
-  <!--权限配置-->
-  <ng-template #$menu let-row>
-    <button nz-button nzType="text" nzSize="small" nz-tooltip [nzTooltipTitle]="'routes.basic.role.menu' | translate" (click)="menu(row.id)">
-      <i nz-icon nzType="menu"></i>
-    </button>
-  </ng-template>
-</crud-template>
+<section class="ws-page" [attr.aria-label]="key+'title'|translate">
+  <header class="ws-topbar">
+    <div class="ws-topbar-l">
+      <h2 class="ws-title">{{key+'title'|translate}}</h2>
+      <div class="ws-kpi-group">
+        <span class="ws-kpi-pill tone-primary">
+          <span class="ws-kpi-dot"></span>
+          {{key+'kpiRoles'|translate}}
+          <strong><app-roll-number [value]="roles.length" /></strong>
+        </span>
+        <span class="ws-kpi-pill tone-blue">
+          <span class="ws-kpi-dot"></span>
+          {{key+'kpiUsers'|translate}}
+          <strong>@if (usersLoaded) { <app-roll-number [value]="allUsers.length" /> } @else { — }</strong>
+        </span>
+        <button
+          type="button"
+          class="app-tile ws-kpi-pill tone-green"
+          [disabled]="!activeRole"
+          [nz-tooltip]="activeRole ? activeRole.name : (key+'noRoleSelected'|translate)"
+          (click)="activeRole && goToUsers(activeRole.id)">
+          <span class="ws-kpi-dot"></span>
+          {{key+'kpiMembers'|translate}}
+          <strong>@if (activeRole && usersLoaded) { <app-roll-number [value]="activeMembers.length" /> } @else { — }</strong>
+        </button>
+        <span class="ws-kpi-pill" [class.tone-orange]="dirty" [class.tone-cyan]="!dirty" [nz-tooltip]="(dirty ? key+'unsavedTag' : key+'syncedTag')|translate">
+          <span class="ws-kpi-dot"></span>
+          {{key+'kpiPerms'|translate}}
+          <strong>{{selectedPermIds.size}}<span class="ws-kpi-sub"> / {{allPermIds.length}}</span></strong>
+        </span>
+      </div>
+    </div>
+    <div class="ws-topbar-r">
+      <button nz-button nzSize="small" type="button" (click)="goToUsers()">{{key+'manageUsers'|translate}}</button>
+      <app-action-button [label]="'shared.operation.reload'|translate" icon="reload" size="sm" [run]="() => loadAll()" />
+      <button nz-button nzType="primary" nzSize="small" type="button" (click)="openCreate()"><i nz-icon nzType="plus"></i><span>{{key+'create'|translate}}</span></button>
+    </div>
+  </header>
+
+  <div class="role-workbench">
+    <!-- 左栏：角色列表 -->
+    <section class="ws-card role-list-card" [attr.aria-busy]="loadingRoles">
+      <div class="pane-head">
+        <h3>{{key+'listTitle'|translate}}</h3>
+        <small>{{roles.length}}</small>
+      </div>
+
+      <div class="role-search">
+        <input
+          nz-input
+          nzSize="small"
+          type="text"
+          [attr.aria-label]="key+'searchPlaceholder'|translate"
+          [placeholder]="key+'searchPlaceholder'|translate"
+          [(ngModel)]="roleKeyword"
+          (ngModelChange)="applyRoleFilter()">
+      </div>
+
+      @if (selectedRoleIds.size > 0) {
+        <div class="batch-bar">
+          <label nz-checkbox class="check-label" [nzChecked]="allRolesSelected" [nzIndeterminate]="someRolesSelected" (nzCheckedChange)="toggleAllRoleChecks()">
+            {{key+'selectedCount'|translate:{count: selectedRoleIds.size} }}
+          </label>
+          <app-action-button
+            tone="danger" size="sm" icon="delete" [hold]="true"
+            [label]="'action.ask.deleteRows' | translate: { count: selectedRoleIds.size }"
+            [hint]="'action.ask.deleted' | translate"
+            [run]="() => deleteSelectedRoles()" />
+        </div>
+      } @else if (filteredRoles.length) {
+        <div class="list-subhead">
+          <label nz-checkbox class="check-label" [nzChecked]="allRolesSelected" [nzIndeterminate]="someRolesSelected" (nzCheckedChange)="toggleAllRoleChecks()">
+            {{key+'selectAll'|translate}}
+          </label>
+        </div>
+      }
+
+      @if (rolesError) {
+        <div class="ws-alert-error">{{rolesError|translate}} <button nz-button nzSize="small" type="button" (click)="loadRoles()">{{'shared.operation.reload'|translate}}</button></div>
+      } @else if (loadingRoles && !roles.length) {
+        <div class="pane-empty">{{key+'loading'|translate}}</div>
+      } @else {
+        <div class="role-items">
+          @for (r of filteredRoles; track r.id) {
+            <div
+              class="role-item"
+              [class.active]="activeRole?.id === r.id"
+              role="button"
+              tabindex="0"
+              (click)="selectRole(r)"
+              (keydown.enter)="selectRole(r)">
+              <span (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
+                <label nz-checkbox [nzChecked]="selectedRoleIds.has(r.id)" (nzCheckedChange)="toggleRoleCheck(r.id)"></label>
+              </span>
+              <div class="role-meta">
+                <div class="role-name-row">
+                  <strong>{{r.name}}</strong>
+                  @if (usersLoaded) {
+                    <span class="app-tag">{{key+'memberCount'|translate:{count: memberCount(r.id)} }}</span>
+                  }
+                </div>
+                <small [attr.title]="r.remark || ''">{{r.remark || (key+'noRemark'|translate)}}</small>
+              </div>
+              <div class="role-item-actions" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
+                <button nz-button nzType="text" nzSize="small" type="button" [attr.title]="'shared.operation.edit'|translate" [attr.aria-label]="'shared.operation.edit'|translate" (click)="openEdit(r)">
+                  <i nz-icon nzType="form"></i>
+                </button>
+                <app-action-button
+                  tone="danger" size="sm" icon="delete" [hold]="true"
+                  [label]="'shared.operation.delete' | translate"
+                  [hint]="'action.ask.deleted' | translate"
+                  [run]="() => deleteRoles([r.id])" />
+              </div>
+            </div>
+          } @empty {
+            <div class="pane-empty">{{'shared.data.empty'|translate}}</div>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- 右栏：权限树与成员工作台 -->
+    <section class="ws-card perm-card" [attr.aria-busy]="permLoading">
+      @if (!activeRole) {
+        <div class="pane-empty">{{key+'noRoleSelected'|translate}}</div>
+      } @else {
+        <div class="perm-head">
+          <div class="perm-title">
+            <div class="perm-title-row">
+              <h3>{{activeRole.name}}</h3>
+              @if (dirty) {
+                <span class="app-tag tone-orange">{{key+'unsavedTag'|translate}}</span>
+              }
+            </div>
+            <small>{{activeRole.remark || (key+'noRemark'|translate)}}</small>
+          </div>
+          <button nz-button nzSize="small" type="button" (click)="goToUsers(activeRole.id)">
+            <span>{{key+'viewMembers'|translate}}</span><i nz-icon nzType="right"></i>
+          </button>
+        </div>
+
+        @if (usersLoaded) {
+          <div class="member-strip">
+            <span class="strip-label">{{key+'membersLabel'|translate}} ({{activeMembers.length}})</span>
+            @for (m of activeMembersPreview; track m.id) {
+              <button type="button" class="app-tile member-chip" (click)="goToUsers(activeRole.id)">
+                <span class="mini-av">{{initial(m.name)}}</span>
+                <span>{{m.name}}</span>
+              </button>
+            } @empty {
+              <span class="muted">{{key+'noMembers'|translate}}</span>
+            }
+            @if (activeMembers.length > 8) {
+              <button type="button" class="app-tile member-chip more" (click)="goToUsers(activeRole.id)">+{{activeMembers.length - 8}}</button>
+            }
+          </div>
+        }
+
+        <div class="perm-toolbar">
+          <input
+            nz-input
+            nzSize="small"
+            type="text"
+            class="perm-search"
+            [attr.aria-label]="key+'filterPerm'|translate"
+            [placeholder]="key+'filterPerm'|translate"
+            [(ngModel)]="permKeyword"
+            (ngModelChange)="rebuildFlatPermRows()">
+          <div class="perm-btns">
+            <button nz-button nzSize="small" type="button" (click)="selectAllMenus()">{{key+'selectAllMenus'|translate}}</button>
+            <button nz-button nzType="text" nzSize="small" type="button" (click)="clearAllPerms()">{{key+'clearAll'|translate}}</button>
+            <button nz-button nzSize="small" type="button" (click)="setAllExpanded(true)">{{key+'expandAll'|translate}}</button>
+            <button nz-button nzSize="small" type="button" (click)="setAllExpanded(false)">{{key+'collapseAll'|translate}}</button>
+            @if (dirty) {
+              <button nz-button nzType="text" nzSize="small" type="button" (click)="revertPerms()">{{key+'revert'|translate}}</button>
+            }
+            <app-action-button
+              tone="primary" size="sm" icon="save"
+              [key]="activeRole.id"
+              [label]="key+'savePerm'|translate"
+              [busyLabel]="key+'saving'|translate"
+              [disabled]="!dirty || permLoading"
+              [run]="() => savePermissions()" />
+          </div>
+        </div>
+
+        @if (permLoading) {
+          <div class="pane-empty">{{key+'loadingPerm'|translate}}</div>
+        } @else if (permError) {
+          <div class="ws-alert-error">{{permError|translate}} <button nz-button nzSize="small" type="button" (click)="loadPermissions(activeRole.id)">{{'shared.operation.reload'|translate}}</button></div>
+        } @else if (!flatPermRows.length) {
+          <div class="pane-empty">{{'shared.data.empty'|translate}}</div>
+        } @else {
+          <div class="perm-tree">
+            @for (row of flatPermRows; track row.node.id) {
+              <div class="tree-node" [style.padding-inline-start.px]="12 + row.node.depth * 20">
+                <div class="tree-row">
+                  @if (row.node.menuChildren.length) {
+                    <button type="button" class="app-plain caret-btn" [attr.aria-label]="row.node.name | translate" [attr.aria-expanded]="row.node.expanded" (click)="toggleExpandNode(row.node)">
+                      <i nz-icon nzType="right" class="caret" [class.open]="row.node.expanded"></i>
+                    </button>
+                  } @else {
+                    <span class="caret-spacer"></span>
+                  }
+                  <label nz-checkbox class="perm-check"
+                    [nzChecked]="row.checked"
+                    [nzIndeterminate]="row.indeterminate"
+                    [nzDisabled]="row.node.disabled"
+                    (nzCheckedChange)="toggleNode(row.node)">
+                    <span class="node-name">{{row.node.name | translate}}</span>
+                  </label>
+                  <div class="media-badges">
+                    @if (row.node.media.monitor) {
+                      <span class="app-tag" [attr.title]="key+'mediaDesktop'|translate">{{key+'mediaDesktopShort'|translate}}</span>
+                    }
+                    @if (row.node.media.tablet) {
+                      <span class="app-tag" [attr.title]="key+'mediaTablet'|translate">{{key+'mediaTabletShort'|translate}}</span>
+                    }
+                    @if (row.node.media.mobile) {
+                      <span class="app-tag" [attr.title]="key+'mediaMobile'|translate">{{key+'mediaMobileShort'|translate}}</span>
+                    }
+                  </div>
+                </div>
+                @if (row.node.uiChildren.length) {
+                  <div class="ui-children">
+                    @for (ui of row.node.uiChildren; track ui.id) {
+                      <label nz-checkbox class="ui-chip" [class.disabled]="ui.disabled" [class.checked]="selectedPermIds.has(ui.id)"
+                        [nzChecked]="selectedPermIds.has(ui.id)"
+                        [nzDisabled]="ui.disabled"
+                        (nzCheckedChange)="toggleNode(ui)">
+                        {{ui.name | translate}}
+                      </label>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      }
+    </section>
+  </div>
+
+  <!-- 新建/编辑角色弹窗 -->
+  <nz-modal
+    [nzVisible]="modalOpen"
+    [nzTitle]="((editingRole ? key+'editTitle' : key+'create')|translate)"
+    [nzFooter]="$foot"
+    [nzWidth]="460"
+    [nzCentered]="true"
+    [nzMaskClosable]="!formSaving"
+    [nzClosable]="!formSaving"
+    [nzKeyboard]="!formSaving"
+    (nzOnCancel)="closeModal()">
+    <ng-container *nzModalContent>
+      <div class="modal-body">
+        <div class="field">
+          <label for="role-name">{{key+'name'|translate}} *</label>
+          <input nz-input id="role-name" type="text" [(ngModel)]="formName" [placeholder]="key+'namePlaceholder'|translate" (keyup.enter)="submitRole()">
+        </div>
+        <div class="field">
+          <label for="role-remark">{{key+'remark'|translate}}</label>
+          <input nz-input id="role-remark" type="text" [(ngModel)]="formRemark" [placeholder]="key+'remarkPlaceholder'|translate" (keyup.enter)="submitRole()">
+        </div>
+        @if (formError) {
+          <div class="form-error">{{formError}}</div>
+        }
+      </div>
+    </ng-container>
+    <ng-template #$foot>
+      <button nz-button type="button" [disabled]="formSaving" (click)="closeModal()">{{'shared.dialog.cancel'|translate}}</button>
+      <app-action-button tone="primary" [label]="'shared.dialog.ok'|translate" [run]="() => submitRole()" />
+    </ng-template>
+  </nz-modal>
+</section>

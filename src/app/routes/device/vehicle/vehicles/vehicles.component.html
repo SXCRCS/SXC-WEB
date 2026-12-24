@@ -1,38 +1,453 @@
-<crud-template #$crud [selectable]="false" [addable]="false" [editable]="false" [deletable]="false"
-  [defination]="defination" [api]="api" [row-operation-template]="$forbiddenToggle">
+<div class="ws-page" [attr.aria-label]="key + 'title' | translate">
+  <!-- 单行紧凑顶栏（对齐 V4 工作台，内联汇总胶囊替代大块 KPI 卡片） -->
+  <header class="ws-topbar">
+    <div class="ws-topbar-l">
+      <h2 class="ws-title">{{ key + 'title' | translate }}</h2>
+      <span class="app-tag is-pill" [class.tone-green]="fleetRealtime.connected()">
+        <span class="ws-kpi-dot"></span>
+        {{ (fleetRealtime.connected() ? key + 'realtimeOn' : key + 'realtimeOff') | translate }}
+      </span>
 
-  <!-- yzc - 接收任务：0 非自动分配 / 1 自动分配 -->
-  <ng-template #$auto let-row>
-    <nz-tag [nzColor]="row.auto == 1 ? 'success' : 'default'">{{ 'routes.device.vehicle.vehicles.autoVal.' + enumKey(row.auto) | translate }}</nz-tag>
-  </ng-template>
+      <div class="ws-kpi-group">
+        <span class="ws-kpi-pill">
+          <span class="ws-kpi-dot dot-neutral"></span>
+          {{ key + 'kpiTotal' | translate }}
+          <strong><app-roll-number [value]="kpis().total" /></strong>
+        </span>
+        <span class="ws-kpi-pill tone-green">
+          <span class="ws-kpi-dot"></span>
+          {{ key + 'status.running' | translate }}
+          <strong><app-roll-number [value]="kpis().running" /></strong>
+        </span>
+        <span class="ws-kpi-pill tone-blue">
+          <span class="ws-kpi-dot"></span>
+          {{ key + 'status.idle' | translate }}
+          <strong><app-roll-number [value]="kpis().idle" /></strong>
+        </span>
+        @if (kpis().charging > 0) {
+          <span class="ws-kpi-pill tone-purple">
+            <span class="ws-kpi-dot"></span>
+            {{ key + 'status.charging' | translate }}
+            <strong><app-roll-number [value]="kpis().charging" /></strong>
+          </span>
+        }
+        @if (kpis().error > 0) {
+          <span class="ws-kpi-pill tone-red">
+            <span class="ws-kpi-dot"></span>
+            {{ key + 'status.error' | translate }}
+            <strong><app-roll-number [value]="kpis().error" /></strong>
+          </span>
+        }
+        @if (kpis().offline > 0) {
+          <span class="ws-kpi-pill tone-gray">
+            <span class="ws-kpi-dot"></span>
+            {{ key + 'status.offline' | translate }}
+            <strong><app-roll-number [value]="kpis().offline" /></strong>
+          </span>
+        }
+        @if (kpis().disabled > 0) {
+          <span class="ws-kpi-pill tone-orange">
+            <span class="ws-kpi-dot"></span>
+            {{ key + 'status.disabled' | translate }}
+            <strong><app-roll-number [value]="kpis().disabled" /></strong>
+          </span>
+        }
+      </div>
+    </div>
 
-  <!-- yzc - 自动：0 手动 / 1 自动 -->
-  <ng-template #$handStatus let-row>
-    <nz-tag [nzColor]="row.handStatus == 1 ? 'success' : 'default'">{{ 'routes.device.vehicle.vehicles.handStatusVal.' + enumKey(row.handStatus) | translate }}</nz-tag>
-  </ng-template>
+    <div class="ws-topbar-r">
+      <span class="ws-sub ws-mono">{{ lastSyncText() }}</span>
+      <button
+        nz-button
+        nzSize="small"
+        type="button"
+        [attr.aria-pressed]="autoRefresh()"
+        (click)="toggleAutoRefresh()">
+        <i nz-icon [nzType]="autoRefresh() ? 'pause-circle' : 'play-circle'"></i>
+        <span>{{ (autoRefresh() ? key + 'autoRefreshOn' : key + 'autoRefreshOff') | translate }}</span>
+      </button>
+      <app-action-button
+        [label]="'shared.operation.reload' | translate"
+        icon="reload"
+        size="sm"
+        [run]="reloadAction" />
+    </div>
+  </header>
 
-  <!-- yzc - 电量小进度条 -->
-  <ng-template #$battey let-row>
-    <nz-progress [nzPercent]="row.battey || 0" [nzStrokeWidth]="8" [nzSize]="'small'" [nzShowInfo]="true"></nz-progress>
-  </ng-template>
+  @if (viewError() || kernelError()) {
+    <nz-alert
+      nzType="warning"
+      nzShowIcon
+      [nzMessage]="(viewError() && kernelError() ? key + 'loadErrorBoth' : viewError() ? key + 'loadErrorView' : key + 'loadErrorKernel') | translate">
+    </nz-alert>
+  }
 
-  <!-- yzc - 充电标识：0 未充电 / 1 充电中 -->
-  <ng-template #$batteing let-row>
-    <nz-tag [nzColor]="row.batteing == 1 ? 'processing' : 'default'">{{ 'routes.device.vehicle.vehicles.batteingVal.' + enumKey(row.batteing) | translate }}</nz-tag>
-  </ng-template>
+  <!-- 单行紧凑筛选条：状态分段 + 楼层分段 + 统一多词搜索 -->
+  <section class="ws-filter-bar">
+    <div class="ws-filter-row">
+      <div class="ws-filter-main">
+        <app-segment
+          [value]="statusFilter()"
+          (valueChange)="pickStatus($event)"
+          [label]="key + 'rmsStatus' | translate"
+          [clearable]="statusFilter() !== 'all'">
+          <button appSegmentItem="all">
+            <span>{{ key + 'allStatus' | translate }}</span>
+            <app-roll-number [value]="kpis().total" />
+          </button>
+          @for (chip of statusChips; track chip.key) {
+            @let cnt = statusCount(chip.key);
+            <button [appSegmentItem]="chip.key">
+              <span [class]="'ws-kpi-dot dot-' + chip.dot"></span>
+              <span>{{ key + 'status.' + chip.key | translate }}</span>
+              @if (cnt > 0) {
+                <app-roll-number [value]="cnt" />
+              }
+            </button>
+          }
+        </app-segment>
 
-  <!-- yzc - 禁用：0 禁用 / 1 启用 -->
-  <ng-template #$connected let-row>
-    <nz-tag [nzColor]="row.connected == 1 ? 'success' : 'default'">{{ 'routes.device.vehicle.vehicles.connectedVal.' + enumKey(row.connected) | translate }}</nz-tag>
-  </ng-template>
+        @if (availableLayers().length > 0) {
+          <app-segment
+            [value]="layerFilter()"
+            (valueChange)="pickLayer($event)"
+            [label]="key + 'currentLayer' | translate"
+            [clearable]="layerFilter() !== ''">
+            <button appSegmentItem="">{{ key + 'allLayers' | translate }}</button>
+            @for (tier of availableLayers(); track tier) {
+              <button [appSegmentItem]="'' + tier">{{ tier }}F</button>
+            }
+          </app-segment>
+        }
+      </div>
 
-  <!-- yzc - 状态：0 离线 / 1 在线待机 / 2 运行中 / 30 故障 -->
-  <ng-template #$rmsStatus let-row>
-    <nz-tag [nzColor]="row.rmsStatus == 1 ? 'success' : row.rmsStatus == 2 ? 'processing' : row.rmsStatus == 30 ? 'error' : 'default'">{{ 'routes.device.vehicle.vehicles.rmsStatusVal.' + enumKey(row.rmsStatus) | translate }}</nz-tag>
-  </ng-template>
+      <div class="ws-filter-actions">
+        <nz-input-wrapper class="search-input">
+          <i nz-icon nzType="search" nzTheme="outline" nzInputPrefix></i>
+          <input
+            nz-input
+            [ngModel]="keyword()"
+            (ngModelChange)="onKeywordChange($event)"
+            [placeholder]="key + 'keywordPlaceholder' | translate" />
+        </nz-input-wrapper>
+        @if (hasActiveFilters()) {
+          <button nz-button nzType="text" nzSize="small" type="button" (click)="resetFilters()">
+            {{ key + 'reset' | translate }}
+          </button>
+        }
+      </div>
+    </div>
+  </section>
 
-  <!-- yzc - 最右侧滑动开关：启用/禁用，PUT forbidden/{车号} -->
-  <ng-template #$forbiddenToggle let-row>
-    <nz-switch #sw="nzSwitch" [ngModel]="isVehicleEnabled(row)" (ngModelChange)="toggleForbidden($event, row, sw)"></nz-switch>
-  </ng-template>
-</crud-template>
+  <!-- 表格主体（占满剩余视口高度，内部滚动） -->
+  <section class="ws-table-pane">
+    @if (initialLoading()) {
+      <div class="skeleton-wrap">
+        <nz-skeleton [nzActive]="true" [nzParagraph]="{ rows: 8 }"></nz-skeleton>
+      </div>
+    } @else {
+      <div class="ws-table-scroll">
+        <nz-table
+          class="app-card-table vehicles-table"
+          [nzData]="pagedRows()"
+          [nzLoading]="refreshing()"
+          [nzFrontPagination]="false"
+          [nzShowPagination]="false"
+          [nzNoResult]="key + 'empty' | translate">
+          <thead>
+            <tr>
+              <th class="col-car">
+                <button type="button" class="app-plain ws-sort" [class.active]="sortField() === 'rmsId'" (click)="toggleSort('rmsId')">
+                  <span>{{ key + 'rmsId' | translate }}</span>
+                  <span class="ws-sort-arrow">{{ sortArrow('rmsId') }}</span>
+                </button>
+              </th>
+              <th class="col-status">
+                <button type="button" class="app-plain ws-sort" [class.active]="sortField() === 'status'" (click)="toggleSort('status')">
+                  <span>{{ key + 'rmsStatus' | translate }}</span>
+                  <span class="ws-sort-arrow">{{ sortArrow('status') }}</span>
+                </button>
+              </th>
+              <th class="col-pos">
+                <button type="button" class="app-plain ws-sort" [class.active]="sortField() === 'layer'" (click)="toggleSort('layer')">
+                  <span>{{ key + 'colLocation' | translate }}</span>
+                  <span class="ws-sort-arrow">{{ sortArrow('layer') }}</span>
+                </button>
+              </th>
+              <th class="col-bat">
+                <button type="button" class="app-plain ws-sort" [class.active]="sortField() === 'battery'" (click)="toggleSort('battery')">
+                  <span>{{ key + 'battey' | translate }}</span>
+                  <span class="ws-sort-arrow">{{ sortArrow('battery') }}</span>
+                </button>
+              </th>
+              <th class="col-mode">{{ key + 'colModeLoad' | translate }}</th>
+              <th class="col-task">{{ key + 'taskNo' | translate }}</th>
+              <th class="col-ops">{{ key + 'colActions' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody [appFlowRows]="expandedId()">
+            @for (row of pagedRows(); track row.rmsId) {
+              @let expanded = expandedId() === row.rmsId;
+              @let fb = liftFeedback(row.rmsId);
+              <tr
+                [class]="'data-row row-tone-' + row.tone"
+                [class.row-selected]="expanded"
+                [attr.aria-expanded]="expanded"
+                (click)="toggleExpand(row.rmsId)">
+                <td class="col-car">
+                  <div class="car-cell">
+                    <i nz-icon nzType="caret-right" class="expand-arrow" [class.is-open]="expanded"></i>
+                    <strong class="car-id">{{ row.rmsId }}</strong>
+                    @if (row.hasHardwareFault) {
+                      <i nz-icon nzType="warning" class="fault-icon" nz-tooltip [nzTooltipTitle]="row.errorText || (key + 'diagFaultTitle' | translate)"></i>
+                    }
+                  </div>
+                </td>
+                <td class="col-status">
+                  <span [class]="'app-status tone-' + row.tone">
+                    @if (row.isRunningPulse) {
+                      <span class="app-status-dot pulse"></span>
+                    }
+                    <span>{{ key + 'status.' + row.statusKey | translate }}</span>
+                  </span>
+                </td>
+                <td class="col-pos">
+                  <div class="pos-cell">
+                    @if (row.layer !== null) {
+                      <span class="app-tag tone-blue">{{ row.layer }}F</span>
+                    } @else {
+                      <span class="app-tag">--</span>
+                    }
+                    <span class="ws-mono cell-code">{{ row.currentCell || '--' }}</span>
+                  </div>
+                </td>
+                <td class="col-bat">
+                  <div class="bat-cell">
+                    <div class="bat-track" [attr.data-tone]="row.batteryTone">
+                      <div class="bat-fill" [style.transform]="'scaleX(' + ((row.battery ?? 0) / 100) + ')'"></div>
+                    </div>
+                    <span class="bat-pct" [attr.data-tone]="row.batteryTone">
+                      {{ row.battery !== null ? (row.battery + '%') : '--' }}
+                    </span>
+                    @if (row.charging) {
+                      <i nz-icon nzType="thunderbolt" class="charge-icon" nz-tooltip [nzTooltipTitle]="key + 'batteingVal.1' | translate"></i>
+                    }
+                  </div>
+                </td>
+                <td class="col-mode">
+                  <div class="mode-badges">
+                    @if (row.handStatus !== null) {
+                      <span class="app-tag" [class.tone-green]="row.handStatus === 1">
+                        {{ (row.handStatus === 1 ? key + 'modeAutoShort' : key + 'modeManualShort') | translate }}
+                      </span>
+                    }
+                    @if (row.autoAssign !== null) {
+                      <span class="app-tag" [class.tone-blue]="row.autoAssign === 1">
+                        {{ (row.autoAssign === 1 ? key + 'assignAutoShort' : key + 'assignManualShort') | translate }}
+                      </span>
+                    }
+                    @if (fb.deck !== '未知' || fb.above !== '未知') {
+                      <span class="app-tag" [class.tone-red]="fb.deck === '异常'" [class.tone-cyan]="fb.label === '已载货'">
+                        {{ fb.label }}
+                      </span>
+                    } @else if (row.loaded) {
+                      <span class="app-tag tone-cyan">{{ key + 'loadedShort' | translate }}</span>
+                    }
+                  </div>
+                </td>
+                <td class="col-task">
+                  @if (row.taskNo) {
+                    @if (canOpenDispatch()) {
+                      <button
+                        type="button"
+                        class="app-plain task-link ws-mono"
+                        (click)="$event.stopPropagation(); openInDispatch(row)"
+                        nz-tooltip
+                        [nzTooltipTitle]="key + 'goDispatch' | translate">
+                        {{ row.taskNo }}
+                      </button>
+                    } @else {
+                      <span class="ws-mono">{{ row.taskNo }}</span>
+                    }
+                  } @else {
+                    <span class="ws-sub">--</span>
+                  }
+                </td>
+                <td class="col-ops" (click)="$event.stopPropagation()">
+                  <div class="ops-cell">
+                    <nz-switch
+                      [nzControl]="true"
+                      [ngModel]="row.enabled"
+                      [nzLoading]="isSwitching(row.rmsId)"
+                      (click)="toggleForbidden(row)">
+                    </nz-switch>
+                    <button
+                      nz-button
+                      nzType="text"
+                      nzSize="small"
+                      type="button"
+                      nz-tooltip
+                      [nzTooltipTitle]="key + 'goMonitor' | translate"
+                      [attr.aria-label]="key + 'goMonitor' | translate"
+                      (click)="openInMonitor(row)">
+                      <i nz-icon nzType="environment"></i>
+                    </button>
+                    @if (canOpenDispatch()) {
+                      <button
+                        nz-button
+                        nzType="text"
+                        nzSize="small"
+                        type="button"
+                        nz-tooltip
+                        [nzTooltipTitle]="key + 'goDispatch' | translate"
+                        [attr.aria-label]="key + 'goDispatch' | translate"
+                        (click)="openInDispatch(row)">
+                        <i nz-icon nzType="control"></i>
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+
+              @if (expanded) {
+                <tr class="row-detail">
+                  <td colspan="7">
+                    <div class="row-detail-panel vehicle-diag">
+                      <div class="diag-head">
+                        <div class="diag-title">
+                          <strong>{{ key + 'diagTitle' | translate: { id: row.rmsId } }}</strong>
+                          <span class="app-tag is-pill" [class.tone-blue]="row.deviceProtocol === 'galaxis'">
+                            {{ (row.deviceProtocol === 'galaxis' ? key + 'protoGalaxis' : row.deviceProtocol === 'legacy' ? key + 'protoLegacy' : key + 'protoUnknown') | translate }}
+                          </span>
+                        </div>
+                        <div class="diag-links">
+                          <button nz-button nzSize="small" type="button" (click)="openInMonitor(row)">
+                            <i nz-icon nzType="environment"></i>
+                            <span>{{ key + 'goMonitor' | translate }}</span>
+                          </button>
+                          @if (canOpenDispatch()) {
+                            <button nz-button nzSize="small" type="button" (click)="openInDispatch(row)">
+                              <i nz-icon nzType="control"></i>
+                              <span>{{ key + 'goDispatch' | translate }}</span>
+                            </button>
+                          }
+                        </div>
+                      </div>
+
+                      <div class="diag-grid">
+                        <!-- 卡片 1：网络与通信 -->
+                        <div class="diag-card">
+                          <div class="diag-card-head">
+                            <i nz-icon [nzType]="fleetRealtime.connected() ? 'wifi' : 'disconnect'"></i>
+                            <span>{{ key + 'diagNetwork' | translate }}</span>
+                          </div>
+                          <dl class="diag-kv">
+                            <div><dt>{{ key + 'rmsIp' | translate }}</dt><dd class="ws-mono">{{ row.rmsIp || '--' }}</dd></div>
+                            <div><dt>{{ key + 'port' | translate }}</dt><dd class="ws-mono">{{ row.port || '--' }}</dd></div>
+                            <div><dt>{{ key + 'diagChannel' | translate }}</dt><dd>{{ (fleetRealtime.connected() ? key + 'realtimeOn' : key + 'realtimeOff') | translate }}</dd></div>
+                            <div><dt>{{ key + 'diagSeqNo' | translate }}</dt><dd class="ws-mono">{{ row.seqNo !== null ? row.seqNo : '--' }}</dd></div>
+                            <div><dt>{{ key + 'diagInstruction' | translate }}</dt><dd class="ws-mono">{{ row.instruction || '--' }}</dd></div>
+                          </dl>
+                        </div>
+
+                        <!-- 卡片 2：位置与台账属性 -->
+                        <div class="diag-card">
+                          <div class="diag-card-head">
+                            <i nz-icon nzType="environment"></i>
+                            <span>{{ key + 'diagLocation' | translate }}</span>
+                          </div>
+                          <dl class="diag-kv">
+                            <div><dt>{{ key + 'currentLayer' | translate }}</dt><dd>{{ row.layer !== null ? (row.layer + 'F') : '--' }}</dd></div>
+                            <div><dt>{{ key + 'currentCell' | translate }}</dt><dd class="ws-mono">{{ row.currentCell || '--' }}</dd></div>
+                            <div><dt>{{ key + 'realCell' | translate }}</dt><dd class="ws-mono">{{ row.realCell || '--' }}</dd></div>
+                            <div><dt>{{ key + 'auto' | translate }}</dt><dd>{{ key + 'autoVal.' + enumKey(row.autoAssign) | translate }}</dd></div>
+                            <div><dt>{{ key + 'handStatus' | translate }}</dt><dd>{{ key + 'handStatusVal.' + enumKey(row.handStatus) | translate }}</dd></div>
+                            <div>
+                              <dt>{{ key + 'diagEnabledSource' | translate }}</dt>
+                              <dd>
+                                {{ key + 'source.' + row.enabledSource | translate }}
+                                @if (row.kernelState) {
+                                  <span class="diag-sub">({{ row.kernelState }})</span>
+                                }
+                              </dd>
+                            </div>
+                            <div>
+                              <dt>{{ key + 'diagLegacyConnected' | translate }}</dt>
+                              <dd>{{ key + 'connectedVal.' + enumKey(row.legacyConnected) | translate }}</dd>
+                            </div>
+                          </dl>
+                        </div>
+
+                        <!-- 卡片 3：托板传感与硬件报警 -->
+                        <div class="diag-card">
+                          <div class="diag-card-head">
+                            <i nz-icon [nzType]="row.hasHardwareFault || fb.deck === '异常' ? 'warning' : 'check-circle'"></i>
+                            <span>{{ key + 'diagSensor' | translate }}</span>
+                          </div>
+                          <dl class="diag-kv">
+                            <div>
+                              <dt>{{ key + 'diagDeck' | translate }}</dt>
+                              <dd [class.text-error]="fb.deck === '异常'">{{ fb.deck }}</dd>
+                            </div>
+                            <div><dt>{{ key + 'diagAbove' | translate }}</dt><dd>{{ fb.above }}</dd></div>
+                            <div>
+                              <dt>{{ key + 'diagFeedback' | translate }}</dt>
+                              <dd [class.text-error]="fb.deck === '异常'">{{ fb.label }}</dd>
+                            </div>
+                            <div><dt>{{ key + 'diagLoaded' | translate }}</dt><dd>{{ (row.loaded ? key + 'yes' : key + 'no') | translate }}</dd></div>
+                            <div><dt>{{ key + 'batteing' | translate }}</dt><dd>{{ key + 'batteingVal.' + (row.charging ? '1' : '0') | translate }}</dd></div>
+                            @if (row.kernelRouteId) {
+                              <div><dt>{{ key + 'diagRoute' | translate }}</dt><dd class="ws-mono">{{ row.kernelRouteId }} ({{ row.confirmedStep ?? 0 }}/{{ row.grantedStep ?? 0 }})</dd></div>
+                            }
+                          </dl>
+
+                          <div class="diag-fault-box" [class.has-fault]="row.errorText || row.errorList.length">
+                            @if (row.errorText || row.errorList.length) {
+                              <div class="fault-title">
+                                <i nz-icon nzType="warning"></i>
+                                <span>{{ key + 'diagFaultTitle' | translate }}</span>
+                              </div>
+                              @if (row.errorText) {
+                                <div class="fault-item">{{ row.errorText }}</div>
+                              }
+                              @for (err of row.errorList; track err) {
+                                <div class="fault-item">{{ err }}</div>
+                              }
+                            } @else {
+                              <div class="fault-ok">
+                                <i nz-icon nzType="check-circle"></i>
+                                <span>{{ key + 'diagNoFault' | translate }}</span>
+                              </div>
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </nz-table>
+      </div>
+
+      @if (filteredRows().length > 0) {
+        <div class="ws-pager-bar">
+          <span>
+            {{ key + 'matchCount' | translate: { count: filteredRows().length, total: allRows().length } }}
+          </span>
+          <nz-pagination
+            nzSize="small"
+            [nzPageIndex]="pageIndex()"
+            [nzPageSize]="pageSize()"
+            [nzTotal]="filteredRows().length"
+            [nzShowSizeChanger]="true"
+            [nzPageSizeOptions]="pageSizes"
+            (nzPageIndexChange)="onPageChange($event)"
+            (nzPageSizeChange)="onPageSizeChange($event)">
+          </nz-pagination>
+        </div>
+      }
+    }
+  </section>
+</div>

@@ -7,8 +7,8 @@ export const levels: Record<Level, string> = {
   manual:'人工核实', alarm:'当前报警', blocked:'受阻', observe:'确认步未变', risk:'前方风险', wait:'等待', unknown:'待核'
 };
 export type Jump = { kind:'flow'; source:Source; id:string; currentOnly?:boolean } |
-  { kind:'control'; id:string } | { kind:'instruction'; id:string } | { kind:'rmstask'; id:string } |
-  { kind:'alarm'; id?:string } | { kind:'map'; id:string } | { kind:'queue' };
+  { kind:'control'; id:string } | { kind:'instruction'; id:string; segment?:number } | { kind:'rmstask'; id:string } |
+  { kind:'alarm'; id?:string } | { kind:'map'; id:string; tier?:number } | { kind:'queue' };
 export interface FleetPoint { id:string; cell:string; state:string; fresh:boolean; }
 export interface Fleet { points:FleetPoint[]; connected:boolean; picking:boolean; area:number; }
 export interface AlarmBatch { source:'current'; truncated:boolean; items:{id:string | number; device:string; type?:string; code?:string|number}[]; }

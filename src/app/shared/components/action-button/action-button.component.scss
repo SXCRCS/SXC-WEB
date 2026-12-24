@@ -1,0 +1,107 @@
+:host,
+.wrap {
+  display: inline-flex;
+}
+
+button {
+  position: relative;
+  display: inline-grid;
+  grid-template-areas: 'face';
+  place-items: center;
+  overflow: hidden;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+// 各状态文字叠在同一格，按钮宽度取最宽的一种，切换时不跳动
+.face {
+  grid-area: face;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  visibility: hidden;
+}
+
+[data-state='idle'] > [data-face='idle'],
+[data-state='busy'] > [data-face='busy'],
+[data-state='done'] > [data-face='done'],
+[data-state='failed'] > [data-face='failed'] {
+  visibility: visible;
+}
+
+.line {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: 0 0;
+}
+
+button[data-state='busy'],
+button[data-state='busy']:hover {
+  color: var(--app-primary-text);
+  background: var(--app-primary-bg);
+  border-color: var(--app-primary-border);
+  cursor: progress;
+
+  .line {
+    animation: action-sweep 1.1s var(--app-ease-move) infinite;
+  }
+}
+
+button[data-state='done'],
+button[data-state='done']:hover {
+  color: var(--app-success-text);
+  background: var(--app-success-bg);
+  border-color: var(--app-success);
+}
+
+button[data-state='failed'],
+button[data-state='failed']:hover {
+  color: var(--app-error-text);
+  background: var(--app-error-bg);
+  border-color: var(--app-error);
+}
+
+button.is-locked {
+  border-color: var(--app-border);
+  border-style: dashed;
+}
+
+.fill {
+  position: absolute;
+  inset: -1px;
+  overflow: hidden;
+  color: #fff;
+  background: var(--app-error-solid);
+  transform: translateX(-101%);
+  pointer-events: none;
+
+  > span {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    transform: translateX(101%);
+  }
+}
+
+@keyframes action-sweep {
+  from {
+    transform: translateX(-32%) scaleX(.32);
+  }
+
+  to {
+    transform: translateX(100%) scaleX(.32);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button[data-state='busy'] .line {
+    transform: none;
+    animation: none;
+  }
+}

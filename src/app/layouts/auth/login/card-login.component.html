@@ -1,4 +1,4 @@
-<div class="card-login" [class.is-loading]="loading" [loading]="loading">
+<div class="card-login" [class.is-loading]="loading">
   <div class="card-login-stage">
     <div class="pulse-ring ring-1"></div>
     <div class="pulse-ring ring-2"></div>
@@ -22,6 +22,6 @@
     <span></span>
     <span></span>
   </div>
-  <input #cardInput class="card-login-input" autocomplete="off" [focus]="true"
+  <input #cardInput data-native class="card-login-input" autocomplete="off" [focus]="true"
     (keydown.enter)="onCardSwipe($any($event))" (blur)="refocus()">
 </div>

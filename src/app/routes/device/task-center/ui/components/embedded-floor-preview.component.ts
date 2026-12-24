@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild } from '@angular/core';
+import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzIconModule } from 'ng-zorro-antd/icon';
 import { FloorMap, FloorVehicle } from '../../../monitor/floor-map';
 import { FloorComponent } from '../../../monitor/floor.component';
 
@@ -6,20 +8,21 @@ import { FloorComponent } from '../../../monitor/floor.component';
 @Component({
   selector: 'app-embedded-floor-preview',
   standalone: true,
-  imports: [FloorComponent],
+  imports: [FloorComponent, NzButtonModule, NzIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { 'data-page-motion': 'off' }, // 楼层图节点多，所在区块不做切页进场动画
   template: `
     <section class="floor-embed map-stage">
       <header class="floor-embed-head">
         <div class="floor-badge">
-          <span class="mono">{{ activeTier }}F 实景@if (selectedVehicleId) { · {{ selectedVehicleId }} 车 }</span>
-          <span class="perf-pill" [class.switched]="floorSwitchCount > 0">
+          <span class="ws-mono">{{ activeTier }}F 实景@if (selectedVehicleId) { · {{ selectedVehicleId }} 车 }</span>
+          <span class="app-tag is-pill" [class.tone-blue]="floorSwitchCount > 0">
             同层复用 {{ sameFloorHits }} · 换层 {{ floorSwitchCount }}
           </span>
         </div>
         <div class="head-actions">
-          <button type="button" class="mini-btn" (click)="toggleExpand.emit()">{{ expanded ? '收起视图' : '展开视图' }}</button>
-          <button type="button" class="mini-btn" (click)="openMonitor.emit()">完整监控 ↗</button>
+          <button nz-button nzSize="small" type="button" (click)="toggleExpand.emit()">{{ expanded ? '收起视图' : '展开视图' }}</button>
+          <button nz-button nzType="text" nzSize="small" type="button" (click)="openMonitor.emit()">完整监控<i nz-icon nzType="arrow-right"></i></button>
         </div>
       </header>
 
@@ -61,43 +64,14 @@ import { FloorComponent } from '../../../monitor/floor.component';
       gap: 8px;
     }
     .floor-badge { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; font-weight: 700; font-size: 12px; white-space: nowrap; color: var(--app-text); }
-    .mono { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace; font-variant-numeric: tabular-nums; }
-    .perf-pill {
-      font-size: 11px;
-      padding: 1px 8px;
-      border-radius: 999px;
-      font-weight: 600;
-      background: var(--app-success-bg);
-      color: var(--app-success);
-      border: 1px solid color-mix(in srgb, var(--app-success) 32%, transparent);
-      white-space: nowrap;
-      transition: all .2s;
-    }
-    .perf-pill.switched { background: var(--app-primary-bg); color: var(--app-primary); border-color: var(--app-primary-border); }
     .head-actions { flex: none; display: flex; align-items: center; gap: 6px; }
-    .mini-btn {
-      height: 24px;
-      padding: 0 8px;
-      border-radius: 6px;
-      border: 1px solid var(--app-border);
-      background: var(--app-bg-card);
-      color: var(--app-text);
-      box-shadow: var(--app-shadow);
-      font-size: 11.5px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: transform .12s cubic-bezier(.22, 1, .36, 1), border-color .18s, color .18s;
-    }
-    .mini-btn:hover { border-color: var(--app-primary); color: var(--app-primary); }
-    .mini-btn:active { transform: scale(.96); }
     .floor-canvas-box {
       height: 222px;
       position: relative;
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      transition: height .22s cubic-bezier(.22, 1, .36, 1), opacity .18s;
+      transition: opacity var(--app-dur-base);
     }
     .floor-canvas-box.collapsed { height: 0; opacity: 0; }
     .preview-empty { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--app-text-3); }

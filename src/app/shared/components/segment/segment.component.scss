@@ -1,0 +1,92 @@
+:host {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  padding: 2px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  background: color-mix(in srgb, var(--app-text-3) 12%, var(--app-bg-card));
+  border-radius: var(--app-shape);
+  corner-shape: var(--app-corner);
+}
+
+.thumb {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  height: calc(100% - 4px);
+  background: var(--app-segment-thumb);
+  border-radius: calc(var(--app-shape) - 2px);
+  corner-shape: var(--app-corner);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .14);
+  transform-origin: 0 0;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+:host ::ng-deep > button {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: calc(var(--app-ctl-h) - 4px);
+  padding: 0 14px;
+  color: var(--app-text-2);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: color var(--app-dur-fast);
+
+  &:hover:not(:disabled) {
+    color: var(--app-primary-text);
+  }
+
+  &.is-on {
+    color: var(--app-primary-text);
+    font-weight: 600;
+  }
+
+  &:disabled {
+    color: var(--app-text-disabled);
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+:host(.sm) ::ng-deep > button {
+  height: calc(var(--app-ctl-h-sm) - 4px);
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+:host(.tabs) {
+  display: flex;
+  padding: 0;
+  background: none;
+  border-bottom: 1px solid var(--app-border-split);
+  border-radius: 0;
+
+  .thumb {
+    top: auto;
+    bottom: 0;
+    height: var(--app-line-on);
+    background: var(--app-primary);
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+:host(.tabs) ::ng-deep > button {
+  height: 34px;
+  font-size: 13px;
+}

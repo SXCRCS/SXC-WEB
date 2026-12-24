@@ -5,6 +5,7 @@ import { Observable, throwError } from 'rxjs';
 import { map, tap, timeout } from 'rxjs/operators';
 import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '@app/core/services/dialog.service';
+import { ToastService } from '@app/core/services/toast.service';
 
 @Injectable()
 export class ErrorInterceptor implements HttpInterceptor {
@@ -13,7 +14,8 @@ export class ErrorInterceptor implements HttpInterceptor {
     // 直接注入某些依赖会引发循环依赖的错误，因此使用 Injector。例如：const router = this.injector.get(Router)
     private _injector: Injector,
     private _translateService: TranslateService,
-    private _dialogService: DialogService
+    private _dialogService: DialogService,
+    private _toastService: ToastService
   ) { }
 
   private _status: { [key: number]: boolean } = {};
@@ -68,11 +70,11 @@ export class ErrorInterceptor implements HttpInterceptor {
               if (barcodeRead) {
                 const detail = typeof e.error?.message === 'string' ? e.error.message.trim().slice(0, 320) : '';
                 const reason = ((e.status >= 400 && e.status < 500) || e.error?.done === false) ? detail : '';
-                this._dialogService.actionAlert(reason || this._translateService.instant('shared.notification.barcodeReadFailed'));
+                this._toastService.fail(reason || this._translateService.instant('shared.notification.barcodeReadFailed'));
                 return;
               }
               if (deviceWrite) {
-                this._dialogService.actionAlert(this.actionReason(e));
+                this._toastService.fail(this.actionReason(e));
                 return;
               }
             }

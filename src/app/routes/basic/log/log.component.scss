@@ -1,60 +1,135 @@
-.col-request {
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline dotted;
-  }
+:host {
+  display: block;
+  height: 100%;
+  min-height: 0;
+  container-type: inline-size;
 }
 
-.col-operator {
-  display: flex;
-  align-items: center;
+.f-op { width: 120px; }
+.f-ip { width: 120px; }
+.f-msg { width: 165px; }
 
-  >:first-child {
-    width: 24px;
-    height: 24px;
-    border-radius: 12px;
+.log-table {
+  .time-col {
+    color: var(--app-text-2);
   }
 
-  >:last-child {
-    margin-left: 12px;
+  td.wrap {
+    min-width: 170px;
+    max-width: 340px;
+    line-height: 1.45;
   }
-}
 
-.request-dialog {
-  display: flex;
-  flex-direction: column;
+  tbody tr.has-data {
+    cursor: pointer;
+  }
 
-  &__header {
-    display: flex;
+  tbody tr.expanded td {
+    background: var(--app-primary-bg);
+  }
+
+  tbody tr.expanded td:first-child {
+    box-shadow: inset 3px 0 0 var(--app-primary);
+  }
+
+  .actor-chip {
+    border-radius: var(--app-shape-sm);
+    display: inline-flex;
     align-items: center;
-    justify-content: space-between;
-    padding-bottom: 12px;
-    color: var(--app-text);
-    font-size: 16px;
-    font-weight: 600;
-  }
+    gap: 5px;
+    height: 24px;
+    padding: 0 8px 0 3px;
+    font-size: 12px;
 
-  &__body {
-    max-height: 60vh;
-    overflow: auto;
+    img {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
 
-    pre {
-      margin: 0;
-      padding: 12px;
-      border: 1px solid var(--app-border);
-      border-radius: var(--app-radius);
-      background: var(--app-bg);
-      color: var(--app-text);
-      font-size: 13px;
-      white-space: pre-wrap;
-      word-break: break-all;
+    .mini-av {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      display: inline-grid;
+      place-items: center;
+      background: var(--app-primary-bg);
+      color: var(--ws-ink);
+      font-size: 10px;
+      font-weight: 700;
     }
   }
 
-  &__actions {
+  .req-cell {
     display: flex;
-    justify-content: flex-end;
-    padding-top: 12px;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
   }
+
+  .req-path {
+    max-width: 340px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--app-text);
+  }
+
+  .ip-chip {
+    padding: 0 6px;
+    color: var(--app-text-2);
+  }
+
+  .muted { color: var(--app-text-3); }
+
+  .payload-row td {
+    padding: 0;
+    background: var(--app-bg-table-header);
+    box-shadow: inset 3px 0 0 var(--app-primary);
+  }
+
+  .payload-panel {
+    padding: 10px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .payload-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+
+    .payload-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+
+      strong { font-size: 12px; color: var(--app-text); }
+      span { font-size: 11px; color: var(--app-text-3); }
+    }
+  }
+
+  .payload-code {
+    margin: 0;
+    padding: 10px 12px;
+    max-height: 300px;
+    overflow: auto;
+    border-radius: var(--app-shape);
+    corner-shape: var(--app-corner);
+    border: 1px solid var(--app-border-split);
+    background: var(--app-bg-card);
+    color: var(--app-text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre;
+  }
+}
+
+@container (max-width: 680px) {
+  .date-range { width: 100%; }
 }

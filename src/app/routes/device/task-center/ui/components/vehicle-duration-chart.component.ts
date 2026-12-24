@@ -1,5 +1,10 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
+import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzIconModule } from 'ng-zorro-antd/icon';
+import { ActionButtonComponent, ActionResult } from '@app/shared/components/action-button/action-button.component';
+import { SegmentComponent, SegmentItemDirective } from '@app/shared/components/segment/segment.component';
+import { DateFieldComponent } from '@app/shared/components/date/date-field.component';
 import { formatDuration } from '../../models/duration.util';
 import type { CommandDurationPeriod, VehicleDurationChartModel, VehicleDurationSeries } from '../../models/command-history-stats.model';
 import { resolveCommandPeriodRange } from '../../models/command-history-stats.model';
@@ -8,7 +13,7 @@ import { resolveCommandPeriodRange } from '../../models/command-history-stats.mo
 @Component({
   selector: 'app-vehicle-duration-chart',
   standalone: true,
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, NzButtonModule, NzIconModule, ActionButtonComponent, SegmentComponent, SegmentItemDirective, DateFieldComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="chart-card" [attr.aria-busy]="loading">
@@ -22,21 +27,19 @@ import { resolveCommandPeriodRange } from '../../models/command-history-stats.mo
           }
         </div>
         <div class="head-controls">
-          <div class="seg" role="group" [attr.aria-label]="key + 'chartTitle' | translate">
+          <app-segment [value]="period" (valueChange)="periodChange.emit($event)" [label]="key + 'chartTitle' | translate">
             @for (p of periods; track p) {
-              <button type="button" [attr.aria-pressed]="period === p" (click)="periodChange.emit(p)">
-                {{ key + 'chartPeriod.' + p | translate }}
-              </button>
+              <button [appSegmentItem]="p">{{ key + 'chartPeriod.' + p | translate }}</button>
             }
-          </div>
+          </app-segment>
           <div class="date-nav">
-            <button type="button" class="nav-arrow" (click)="anchorChange.emit(rangeInfo.prevAnchor)">‹</button>
-            <input type="date" [value]="anchor" [max]="today" (change)="anchorChange.emit($any($event.target).value)">
-            <button type="button" class="nav-arrow" [disabled]="!rangeInfo.hasNext" (click)="anchorChange.emit(rangeInfo.nextAnchor)">›</button>
-            <button type="button" (click)="anchorChange.emit(today)">{{ key + 'today' | translate }}</button>
+            <button nz-button nzSize="small" type="button" [attr.aria-label]="'alarmAnalysis.prev' | translate" (click)="anchorChange.emit(rangeInfo.prevAnchor)"><i nz-icon nzType="left"></i></button>
+            <app-date-field [value]="anchor" [max]="today" [label]="key + 'chartTitle' | translate" (valueChange)="anchorChange.emit($event)" />
+            <button nz-button nzSize="small" type="button" [attr.aria-label]="'alarmAnalysis.next' | translate" [disabled]="!rangeInfo.hasNext" (click)="anchorChange.emit(rangeInfo.nextAnchor)"><i nz-icon nzType="right"></i></button>
+            <button nz-button nzSize="small" type="button" (click)="anchorChange.emit(today)">{{ key + 'today' | translate }}</button>
           </div>
-          <button type="button" class="ctl-btn" [disabled]="loading" (click)="refresh.emit()">{{ key + 'refresh' | translate }}</button>
-          <button type="button" class="ctl-btn" (click)="collapsed = !collapsed">{{ key + (collapsed ? 'expandChart' : 'collapseChart') | translate }}</button>
+          <app-action-button [label]="(key + 'refresh') | translate" icon="reload" size="sm" [run]="refresh" />
+          <button nz-button nzSize="small" type="button" (click)="collapsed = !collapsed">{{ key + (collapsed ? 'expandChart' : 'collapseChart') | translate }}</button>
         </div>
       </div>
 
@@ -59,14 +62,12 @@ import { resolveCommandPeriodRange } from '../../models/command-history-stats.mo
               @let hidden = isHidden(s.rmsId);
               <button
                 type="button"
-                class="veh-chip"
+                class="app-tile veh-chip"
                 [class.hidden]="hidden"
-                [class.focused]="hoveredRmsId === s.rmsId"
-                [class.picked]="selectedVehicle === s.label"
+                [class.is-on]="selectedVehicle === s.label"
                 (pointerenter)="hoveredRmsId = s.rmsId"
                 (pointerleave)="hoveredRmsId = null"
-                (click)="toggleVehicle(s.rmsId)"
-                [attr.title]="key + 'legendHint' | translate">
+                (click)="toggleVehicle(s.rmsId)">
                 <span class="dot" [style.background]="s.color"></span>
                 <b>{{ key + 'vehicleTag' | translate: { no: s.label } }}</b>
                 <span class="dur">{{ duration(s.totalSeconds) }}</span>
@@ -77,7 +78,7 @@ import { resolveCommandPeriodRange } from '../../models/command-history-stats.mo
               </button>
             }
             @if (hiddenIds.size > 0) {
-              <button type="button" class="show-all" (click)="showAll()">{{ key + 'showAllLines' | translate }}</button>
+              <button nz-button nzType="text" nzSize="small" type="button" (click)="showAll()">{{ key + 'showAllLines' | translate }}</button>
             }
           </div>
 
@@ -89,7 +90,7 @@ import { resolveCommandPeriodRange } from '../../models/command-history-stats.mo
                   <strong>{{ cr.label }}</strong>
                   @for (row of cr.rows; track row.rmsId) {
                     <span class="rd-item">
-                      <i [style.background]="row.color"></i>
+                      <span class="rd-dot" [style.background]="row.color"></span>
                       {{ row.label }}: <b>{{ duration(row.seconds) }}</b>
                     </span>
                   }
@@ -128,7 +129,7 @@ import { resolveCommandPeriodRange } from '../../models/command-history-stats.mo
               @for (s of visibleSeries; track s.rmsId) {
                 @let pt = s.points[cursorIndex];
                 @if (pt && !model.bucketFutures[cursorIndex] && pt.seconds > 0) {
-                  <i class="active-dot" [style.left.%]="pt.x" [style.top.%]="pt.y" [style.background]="s.color"></i>
+                  <span class="active-dot" [style.left.%]="pt.x" [style.top.%]="pt.y" [style.background]="s.color"></span>
                 }
               }
 
@@ -154,12 +155,13 @@ import { resolveCommandPeriodRange } from '../../models/command-history-stats.mo
     .chart-card {
       background: var(--app-bg-card);
       border: 1px solid var(--app-border-split);
-      border-radius: var(--app-radius-lg, 8px);
+      border-radius: var(--app-shape-lg);
+      corner-shape: var(--app-corner);
       box-shadow: var(--app-shadow);
-      padding: 14px 18px;
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
     .chart-head {
       display: flex;
@@ -173,68 +175,19 @@ import { resolveCommandPeriodRange } from '../../models/command-history-stats.mo
       align-items: baseline;
       gap: 10px;
       flex-wrap: wrap;
-      h3 { margin: 0; font-size: 15px; font-weight: 650; color: var(--app-text); }
-      small { font-size: 12px; color: var(--app-text-2); }
+      h3 { margin: 0; font-size: 13px; font-weight: 650; color: var(--app-text); }
+      small { font-size: 11.5px; color: var(--app-text-2); }
     }
     .head-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .seg {
-      display: inline-flex;
-      padding: 2px;
-      border-radius: 8px;
-      background: var(--app-bg);
-      border: 1px solid var(--app-border-split);
-      button {
-        border: 0;
-        background: transparent;
-        color: var(--app-text-2);
-        height: 26px;
-        padding: 0 11px;
-        border-radius: 6px;
-        font-size: 12px;
-        font-weight: 550;
-        cursor: pointer;
-        &[aria-pressed=true] {
-          background: var(--app-bg-card);
-          color: var(--app-primary);
-          box-shadow: var(--app-shadow);
-          font-weight: 650;
-        }
-      }
-    }
     .date-nav {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      button, input {
-        height: 28px;
-        border-radius: 6px;
-        border: 1px solid var(--app-border);
-        background: var(--app-bg-card);
-        color: var(--app-text);
-        font-size: 12px;
-      }
-      button { padding: 0 8px; cursor: pointer; }
-      button:disabled { color: var(--app-text-disabled); cursor: default; }
-      .nav-arrow { width: 28px; padding: 0; font-size: 16px; line-height: 1; }
-      input[type=date] { width: 126px; padding: 0 6px; }
-    }
-    :host-context(.theme-dark) input[type=date] { color-scheme: dark; }
-    .ctl-btn {
-      height: 28px;
-      padding: 0 10px;
-      border-radius: 6px;
-      border: 1px solid var(--app-border);
-      background: var(--app-bg-card);
-      color: var(--app-text-2);
-      font-size: 12px;
-      font-weight: 550;
-      cursor: pointer;
-      &:not(:disabled):hover { border-color: var(--app-primary); color: var(--app-primary); }
-      &:disabled { color: var(--app-text-disabled); cursor: default; }
     }
     .note {
       padding: 5px 10px;
-      border-radius: 6px;
+      border-radius: var(--app-shape);
+      corner-shape: var(--app-corner);
       font-size: 12px;
       &.warn { background: var(--app-warning-bg); color: var(--app-orange-text, var(--app-orange)); }
       &.info { background: var(--app-primary-bg); color: var(--app-link); }
@@ -251,15 +204,7 @@ import { resolveCommandPeriodRange } from '../../models/command-history-stats.mo
       gap: 6px;
       height: 28px;
       padding: 0 6px 0 9px;
-      border-radius: 999px;
-      border: 1px solid var(--app-border-split);
-      background: var(--app-bg-table-header);
-      color: var(--app-text);
       font-size: 12px;
-      cursor: pointer;
-      transition: opacity .14s, border-color .14s, background .14s;
-      &:hover, &.focused { border-color: var(--app-primary); background: var(--app-bg-hover); }
-      &.picked { border-color: var(--app-primary); background: var(--app-primary-bg); }
       &.hidden { opacity: .4; text-decoration: line-through; }
       .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
       b { font-weight: 600; }
@@ -274,16 +219,6 @@ import { resolveCommandPeriodRange } from '../../models/command-history-stats.mo
         color: var(--app-text-3);
         &:hover { background: var(--app-primary-bg); color: var(--app-primary); }
       }
-    }
-    .show-all {
-      height: 26px;
-      padding: 0 9px;
-      border: 1px dashed var(--app-border);
-      border-radius: 999px;
-      background: transparent;
-      color: var(--app-link);
-      font-size: 11px;
-      cursor: pointer;
     }
     .plot-area { display: flex; flex-direction: column; gap: 6px; }
     .plot-header {
@@ -300,7 +235,8 @@ import { resolveCommandPeriodRange } from '../../models/command-history-stats.mo
         flex-wrap: wrap;
         gap: 6px 12px;
         padding: 3px 10px;
-        border-radius: 6px;
+        border-radius: var(--app-shape);
+        corner-shape: var(--app-corner);
         background: var(--app-primary-bg);
         color: var(--app-text);
         font-size: 12px;
@@ -310,14 +246,14 @@ import { resolveCommandPeriodRange } from '../../models/command-history-stats.mo
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        i { width: 7px; height: 7px; border-radius: 50%; }
+        .rd-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
       }
       .rd-empty { color: var(--app-text-3); }
     }
     .svg-plot {
       position: relative;
-      margin: 4px 16px 24px 44px;
-      height: 170px;
+      margin: 4px 16px 20px 44px;
+      height: 140px;
       cursor: crosshair;
       touch-action: pan-y;
       &:focus-visible { outline: 2px solid var(--app-primary); outline-offset: 2px; border-radius: 4px; }
@@ -367,9 +303,9 @@ import { resolveCommandPeriodRange } from '../../models/command-history-stats.mo
     .empty-box {
       display: grid;
       place-items: center;
-      min-height: 130px;
+      min-height: 80px;
       color: var(--app-text-3);
-      font-size: 13px;
+      font-size: 12.5px;
     }
   `]
 })
@@ -381,10 +317,10 @@ export class VehicleDurationChartComponent {
   @Input() loading = false;
   @Input() error = '';
   @Input() selectedVehicle = '';
+  @Input({ required: true }) refresh: () => Promise<ActionResult>;
 
   @Output() periodChange = new EventEmitter<CommandDurationPeriod>();
   @Output() anchorChange = new EventEmitter<string>();
-  @Output() refresh = new EventEmitter<void>();
   @Output() pickVehicle = new EventEmitter<string>();
 
   readonly key = 'shuttleCommandHistory.';

@@ -5,7 +5,8 @@
     "ng": "ng",
     "start": "SET NODE_OPTIONS=--max-old-space-size=4096 && ng serve --open",
     "build": "SET NODE_OPTIONS=--max-old-space-size=4096 && ng build",
-    "check:arch": "node scripts/check-task-arch.mjs"
+    "check:arch": "node scripts/check-task-arch.mjs",
+    "check:ui": "node scripts/check-ui-controls.mjs"
   },
   "private": true,
   "dependencies": {

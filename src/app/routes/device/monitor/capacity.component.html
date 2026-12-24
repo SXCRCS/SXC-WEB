@@ -1,10 +1,10 @@
 <div class="hud-anchor" [class.is-open]="expanded" [class.offline]="summary.status === 'offline'">
   <button
     type="button"
-    class="hud-pill"
+    class="app-tile hud-pill"
+    [class.is-on]="expanded"
     [attr.aria-expanded]="expanded"
     [attr.aria-label]="(key+'title') | translate"
-    [attr.title]="(key+'about') | translate"
     (click)="toggle()">
     <svg class="pill-icon" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M2 21V7l10-5 10 5v14H2zm4 0v-6h12v6m-6 0v-6m-3 0V9h6v6"/>
@@ -25,7 +25,7 @@
               <b class="pill-val">--</b>
             } @else {
               <b class="pill-val">{{ row.percent | number:'1.0-1' }}%</b>
-              <span class="pill-bar" aria-hidden="true"><i [style.width.%]="row.percent"></i></span>
+              <span class="pill-bar" aria-hidden="true"><i [style.transform]="'scaleX(' + row.percent / 100 + ')'"></i></span>
             }
           </span>
         }
@@ -39,27 +39,23 @@
   @if (expanded) {
     <section class="capacity hud-popover" [attr.aria-label]="(key+'title') | translate"
              [attr.aria-busy]="summary.refreshing" [class.offline]="summary.status === 'offline'">
-      <header class="caption" [attr.title]="(key+'about') | translate">
+      <header class="caption">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M2 21V7l10-5 10 5v14H2zm4 0v-6h12v6m-6 0v-6m-3 0V9h6v6"/>
         </svg>
         <strong>{{ (key+'title') | translate }}</strong>
         @if (!tier && summary.floors.length > 1) {
-          <select class="capacity-tier" [attr.aria-label]="((key+'title') | translate)+' · '+((key+'floor') | translate)"
-                  (change)="preview(+$any($event.target).value)">
+          <nz-select class="capacity-tier" nzSize="small" [attr.aria-label]="((key+'title') | translate)+' · '+((key+'floor') | translate)"
+                     [ngModel]="previewTier" (ngModelChange)="preview($event)">
             @for (row of summary.floors; track row.tier) {
-              <option [value]="row.tier" [selected]="row.tier === previewTier">
-                {{ row.tier }}{{ (key+'floor') | translate }} / {{ summary.floors.length }}{{ (key+'floor') | translate }}
-              </option>
+              <nz-option [nzValue]="row.tier" [nzLabel]="row.tier + (key+'floor' | translate) + ' / ' + summary.floors.length + (key+'floor' | translate)" />
             }
-          </select>
+          </nz-select>
         }
-        <button type="button" class="icon-btn" [disabled]="summary.refreshing || summary.status === 'loading'"
+        <button nz-button nzType="text" nzSize="small" type="button" class="icon-btn" [disabled]="summary.refreshing || summary.status === 'loading'"
                 [attr.aria-label]="(key+'refresh') | translate" [attr.title]="(key+'refresh') | translate"
                 (click)="refresh.emit()">
-          <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M17 8a7.25 7.25 0 1 0-.8 6M17 3v5h-5"/>
-          </svg>
+          <i nz-icon nzType="reload"></i>
         </button>
       </header>
       <div class="numbers" [class.overview]="!tier" role="status" aria-atomic="true">
@@ -80,7 +76,7 @@
                 <div class="glass" role="meter" [attr.aria-label]="name+' · '+((key+'title') | translate)"
                      aria-valuemin="0" [attr.aria-valuemax]="row.total" [attr.aria-valuenow]="row.occupied"
                      [attr.aria-valuetext]="((key+'used') | translate)+' '+row.occupied+' / '+row.total+' · '+((key+'vacant') | translate)+' '+(row.total-row.occupied)">
-                  <div class="water" [class.has-water]="row.percent > 0" [style.height.%]="row.percent" aria-hidden="true">
+                  <div class="water" [class.has-water]="row.percent > 0" [style.--level]="row.percent + '%'" aria-hidden="true">
                     @if (row.percent > 0 && row.percent < 100) {
                       <svg class="wave rear" viewBox="0 0 240 16" preserveAspectRatio="none">
                         <path d="M0 8Q30 -4 60 8T120 8T180 8T240 8V16H0Z" />

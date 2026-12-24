@@ -25,7 +25,8 @@ const routes: Routes = [
   { path: 'evasion', component: EvasionHotspotComponent },
   {
     path: 'monitor',
-    component: MonitorComponent
+    component: MonitorComponent,
+    data: { pageMotion: false, keepAlive: true } // 2D/3D 画面重：直接切换不加过渡，离开后保留场景，回来不重建
   },
   {
     path: 'instruction',

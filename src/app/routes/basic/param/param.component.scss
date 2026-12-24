@@ -55,7 +55,8 @@ $side-width: 255px;
       >.list-view {
         padding: 8px 16px;
         border: 1px solid var(--app-border);
-        border-radius: var(--app-radius-lg);
+        border-radius: var(--app-shape-lg);
+        corner-shape: var(--app-corner);
 
         >.list-view-item {
           display: flex;
@@ -68,7 +69,7 @@ $side-width: 255px;
             margin-top: 8px
           }
 
-          nz-input-group {
+          nz-input-wrapper {
             &.size-sm {
               width: 20%;
               min-width: 128px;

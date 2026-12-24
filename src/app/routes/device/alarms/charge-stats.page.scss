@@ -1,0 +1,12 @@
+// 筛选条与卡片沿用报警分析页样式，统一紧凑密度。
+.scroll { overflow: auto; border-top: 1px solid var(--app-border-split); }
+.records { max-height: 420px; }
+.heading { padding-top: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--app-border-split); }
+th:first-child, td:first-child { padding-inline-start: var(--pad); }
+th { position: sticky; top: 0; background: var(--app-bg-table-header); color: var(--app-text-2); font-size: 12px; font-weight: 600; }
+tbody tr:hover { background: var(--app-bg-hover); }
+tbody tr:last-child td { border-bottom: 0; }
+em { margin-inline-start: 6px; padding: 1px 6px; border-radius: 999px; background: var(--app-success-bg); color: var(--app-success-text, var(--app-text)); font-style: normal; font-size: 11px; }
+.none { padding: 24px; text-align: center; color: var(--app-text-3); }

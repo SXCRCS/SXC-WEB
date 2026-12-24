@@ -1,59 +1,47 @@
-<div class="orders-shell">
-  <header class="page-topbar">
-    <div class="title-block">
-      <h2>业务单据总览 (L1 + 留痕)</h2>
-      <span class="sub-tag">IO_CONTROL 上游契约真源 · 全链条留痕穿透</span>
+<div class="ws-page">
+  <header class="ws-topbar">
+    <div class="ws-topbar-l">
+      <h2 class="ws-title">{{ 'businessOrders.title' | translate }}</h2>
     </div>
-
-    <div class="kpi-strip">
-      <div class="kpi-chip tone-blue"><span>进行中</span><strong>{{ store.kpis().activeCount }}</strong></div>
-      <div class="kpi-chip"><span>待接收</span><strong>{{ store.kpis().pendingCount }}</strong></div>
-      <div class="kpi-chip tone-green"><span>已完成</span><strong>{{ store.kpis().doneCount }}</strong></div>
-      <div class="kpi-chip tone-red"><span>异常</span><strong>{{ store.kpis().errorCount }}</strong></div>
-    </div>
-
-    <div class="top-actions">
-      <app-smart-action-btn label="新建控制单" icon="plus" tone="primary" (clicked)="openCreateDialog()" />
-      <app-smart-action-btn
-        label="刷新"
-        icon="reload"
-        tone="subtle"
-        [state]="store.refreshing() ? 'loading' : 'idle'"
-        (clicked)="store.refresh(false)" />
-      <span class="sync-stamp">{{ store.lastSyncedAt() }}</span>
+    <div class="ws-topbar-r">
+      <span class="ws-sub ws-mono">{{ store.lastSyncedAt() }}</span>
+      <app-action-button label="刷新" doneLabel="已刷新" icon="reload" size="sm" [run]="store.reload" />
+      <button nz-button nzType="primary" nzSize="small" type="button" (click)="openCreateDialog()"><i nz-icon nzType="plus"></i>新建控制单</button>
+      @if (store.mockWmsEnabled) {
+        <button nz-button nzSize="small" type="button" (click)="openMockWmsDialog()"><i nz-icon nzType="experiment"></i>{{ 'wmsSimulation.entry' | translate }}</button>
+      }
     </div>
   </header>
 
-  <section class="filterbar">
-    <nz-select
-      class="f-select"
-      nzSize="small"
-      [ngModel]="store.statusFilter()"
-      (ngModelChange)="store.setFilters({ status: $event ?? '' })">
-      @for (opt of statusOptions; track opt.value) {
-        <nz-option [nzValue]="opt.value" [nzLabel]="opt.label" />
-      }
-    </nz-select>
+  <section class="ws-filter-bar">
+    <div class="ws-filter-row">
+      <nz-select
+        class="f-select"
+        [ngModel]="store.statusFilter()"
+        (ngModelChange)="store.setFilters({ status: $event ?? '' })">
+        @for (opt of statusOptions; track opt.value) {
+          <nz-option [nzValue]="opt.value" [nzLabel]="opt.label" />
+        }
+      </nz-select>
 
-    <nz-select
-      class="f-select"
-      nzSize="small"
-      [ngModel]="store.typeFilter()"
-      (ngModelChange)="store.setFilters({ type: $event ?? '' })">
-      @for (opt of typeOptions; track opt.value) {
-        <nz-option [nzValue]="opt.value" [nzLabel]="opt.label" />
-      }
-    </nz-select>
+      <nz-select
+        class="f-select"
+        [ngModel]="store.typeFilter()"
+        (ngModelChange)="store.setFilters({ type: $event ?? '' })">
+        @for (opt of typeOptions; track opt.value) {
+          <nz-option [nzValue]="opt.value" [nzLabel]="opt.label" />
+        }
+      </nz-select>
 
-    <nz-input-wrapper class="f-search">
-      <i nz-icon nzType="search" nzInputPrefix></i>
-      <input
-        nz-input
-        nzSize="small"
-        placeholder="搜索管理任务号 / 托盘条码"
-        [ngModel]="store.keyword()"
-        (ngModelChange)="store.setFilters({ keyword: $event })" />
-    </nz-input-wrapper>
+      <nz-input-wrapper class="f-search">
+        <i nz-icon nzType="search" nzInputPrefix></i>
+        <input
+          nz-input
+          placeholder="搜索管理任务号 / 托盘条码"
+          [ngModel]="store.keyword()"
+          (ngModelChange)="store.setFilters({ keyword: $event })" />
+      </nz-input-wrapper>
+    </div>
   </section>
 
   @if (store.loadError()) {
@@ -63,12 +51,13 @@
     <nz-alert nzType="warning" [nzMessage]="('routes.device.kernelFlow.traceLoadFailed' | translate) + store.traceError()" nzShowIcon />
   }
 
-  <div class="orders-split">
-    <div class="orders-table-pane">
+  <section class="ws-table-pane">
+    <div class="ws-table-scroll">
       <nz-table
         class="app-card-table"
         [nzData]="store.orders()"
         [nzLoading]="store.loading()"
+        [nzNoResult]="emptyTpl"
         [nzShowPagination]="false"
         [nzFrontPagination]="false"
         nzSize="middle">
@@ -79,102 +68,84 @@
             <th>状态</th>
             <th>托盘条码</th>
             <th>起点 → 终点</th>
-            <th>留痕与穿透</th>
+            <th>{{ 'businessOrders.progress' | translate }}</th>
             <th>下发时间</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody [appFlowRows]="store.selectedControlId()">
           @for (row of store.orders(); track row.controlId) {
-            <tr [class]="rowClass(row)" (click)="store.selectOrder(row)">
+            <tr [class]="rowClass(row)" [attr.aria-expanded]="store.selectedControlId() === row.controlId" (click)="store.toggleOrder(row)">
               <td><strong>#{{ row.controlId }}</strong></td>
               <td><span [class]="'app-status tone-' + row.typeTone">{{ row.typeLabel }}</span></td>
               <td><span [class]="'app-status tone-' + row.statusTone">{{ row.statusLabel }}</span></td>
-              <td class="mono">{{ row.barcode || '--' }}</td>
-              <td class="mono">{{ row.startCode || '--' }} → {{ row.endCode || '--' }}</td>
-              <td (click)="$event.stopPropagation()">
-                <div class="penetration-links">
-                  @if (row.flow?.linkState; as ls) {
-                    <span class="trace-pill">{{ originLabels[ls] }}</span>
-                  }
-                  <button type="button" class="link-btn" (click)="store.jumpToShuttle(row)">四向车</button>
-                  <button type="button" class="link-btn" (click)="store.jumpToEquipment(row.controlId)">设备段</button>
-                </div>
+              <td class="ws-mono">{{ row.barcode || '--' }}</td>
+              <td class="ws-mono">{{ row.startCode || '--' }} → {{ row.endCode || '--' }}</td>
+              <td>
+                @if (progress(row); as p) {
+                  <div class="progress">
+                    <strong class="ws-mono">{{ p.done }}/{{ p.total }}</strong>
+                    @if (p.active; as task) {
+                      <span>{{ task.kind === 'Vehicle' ? ('businessOrders.kinds.Vehicle' | translate) : (typeKey(task.type ?? '') | translate) }}</span>
+                      <span [class]="'app-status small tone-' + taskTones[task.state]">{{ stateLabels[task.state] }}</span>
+                    }
+                  </div>
+                } @else {
+                  <span class="ws-sub">{{ 'businessOrders.notSplit' | translate }}</span>
+                }
               </td>
-              <td class="mono">{{ clockStr(row.beginTime) }}</td>
+              <td class="ws-mono">{{ clockStr(row.beginTime) }}</td>
             </tr>
-          } @empty {
-            <tr><td colspan="7"><nz-empty nzNotFoundContent="暂无业务控制单" /></td></tr>
+            @if (store.selectedControlId() === row.controlId) {
+              <tr class="row-detail">
+                <td colspan="7">
+                  <div class="row-detail-panel order-detail">
+                    <div class="order-route">
+                      <app-route-mini-map
+                        [floor]="track.floor()"
+                        [route]="track.route()"
+                        [from]="row.flow?.source ?? row.startCode"
+                        [to]="row.flow?.destination ?? row.endCode"
+                        [current]="row.flow?.currentCell"
+                        [vehicle]="row.flow?.assignedVehicle" />
+                      <dl class="order-meta">
+                        <div><dt>物料名称</dt><dd>{{ row.materialName || '--' }}</dd></div>
+                        <div><dt>任务批次</dt><dd>{{ row.controlBatch || '--' }}</dd></div>
+                        <div><dt>备注</dt><dd>{{ row.remark || '--' }}</dd></div>
+                      </dl>
+                    </div>
+                    @if (row.flow?.tasks?.length) {
+                      <app-order-tasks [flow]="row.flow!" [errorText]="row.errorText" [canView]="store.canViewTask" (view)="store.viewTask(row, $event)" />
+                    } @else {
+                      <app-trace-steps [flow]="row.flow" [errorText]="row.errorText" />
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
           }
         </tbody>
       </nz-table>
-
-      <div class="pager-bar">
-        <nz-pagination
-          nzSize="small"
-          [nzPageIndex]="store.pageIndex()"
-          [nzPageSize]="store.pageSize()"
-          [nzTotal]="store.total()"
-          [nzShowSizeChanger]="true"
-          [nzPageSizeOptions]="pageSizeOptions"
-          (nzPageIndexChange)="store.setFilters({ pageIndex: $event })"
-          (nzPageSizeChange)="store.setFilters({ pageSize: $event, pageIndex: 1 })" />
-      </div>
+      <ng-template #emptyTpl>
+        <div class="empty">
+          <span>{{ 'businessOrders.empty' | translate }}</span>
+          @if (store.historyAllowed) {
+            <button nz-button nzType="link" type="button" (click)="store.openHistory()">{{ 'businessOrders.toHistory' | translate }}</button>
+          }
+        </div>
+      </ng-template>
     </div>
 
-    @if (store.selectedOrder(); as ord) {
-      <aside class="trace-drawer">
-        <header class="drawer-head">
-          <div>
-            <strong>控制单 #{{ ord.controlId }} · {{ ord.typeLabel }}</strong>
-            <div class="sub">{{ ord.barcode || '无条码' }} · {{ ord.startCode || '--' }} → {{ ord.endCode || '--' }}</div>
-          </div>
-          <span [class]="'app-status tone-' + ord.statusTone">{{ ord.statusLabel }}</span>
-        </header>
-
-        <div class="drawer-body">
-          @if (ord.errorText) {
-            <div class="err-box">{{ ord.errorText }}</div>
-          }
-
-          <div class="meta-card">
-            <div><span>物料名称：</span><strong>{{ ord.materialName || '--' }}</strong></div>
-            <div><span>任务批次：</span><strong>{{ ord.controlBatch || '--' }}</strong></div>
-            <div><span>备注：</span><strong>{{ ord.remark || '--' }}</strong></div>
-          </div>
-
-          <div class="chain-actions">
-            <app-smart-action-btn label="查看四向车调度" icon="branches" size="sm" tone="primary" (clicked)="store.jumpToShuttle(ord)" />
-            <app-smart-action-btn label="查看关联设备段" icon="cluster" size="sm" (clicked)="store.jumpToEquipment(ord.controlId)" />
-          </div>
-
-          <div class="trace-section">
-            <div class="sec-title">业务留痕链路（扫码 → 拆段 → 车/设备 → 回执）</div>
-            @if (traceSteps(ord).length) {
-              <ol class="step-list">
-                @for (step of traceSteps(ord); track step.id) {
-                  <li [class]="'step-item state-' + step.state.toLowerCase()">
-                    <span class="dot"></span>
-                    <div class="step-content">
-                      <div class="st-top">
-                        <strong>{{ step.title }}</strong>
-                        <span>{{ stepLabels[step.state] }}</span>
-                      </div>
-                      <div class="st-meta">
-                        @if (stepTime(step); as tm) { <span>{{ tm }}</span> }
-                        @if (stepDur(step); as dur) { <span>· {{ dur }}</span> }
-                        @if (step.evidence) { <span>· {{ step.evidence }}</span> }
-                      </div>
-                      @if (step.reason) { <div class="st-reason">{{ step.reason }}</div> }
-                    </div>
-                  </li>
-                }
-              </ol>
-            } @else {
-              <nz-empty nzNotFoundContent="暂未匹配到留痕轨迹" />
-            }
-          </div>
-        </div>
-      </aside>
-    }
-  </div>
+    <footer class="ws-pager-bar">
+      <span>{{ 'controlHistory.count' | translate: { count: store.total() } }}</span>
+      <nz-pagination
+        nzSize="small"
+        [nzPageIndex]="store.pageIndex()"
+        [nzPageSize]="store.pageSize()"
+        [nzTotal]="store.total()"
+        [nzShowSizeChanger]="true"
+        [nzPageSizeOptions]="pageSizeOptions"
+        (nzPageIndexChange)="store.setFilters({ pageIndex: $event })"
+        (nzPageSizeChange)="store.setFilters({ pageSize: $event, pageIndex: 1 })" />
+    </footer>
+  </section>
 </div>

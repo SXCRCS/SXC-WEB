@@ -1,10 +1,214 @@
-<crud-template #$crud [defination]="defination" [api]="'users'" [row-operation-template]="$password" [error]="error">
-  <!--角色列-->
-  <ng-template #$role let-row>{{ row.role | field : 'name' | join }}</ng-template>
-  <!--重置密码-->
-  <ng-template #$password let-row>
-    <button nz-button nzType="text" nzSize="small" nz-tooltip [nzTooltipTitle]="'routes.basic.user.password' | translate" (click)="password(row.id)">
-      <i nz-icon nzType="unlock"></i>
-    </button>
-  </ng-template>
-</crud-template>
+<section class="ws-page" [attr.aria-label]="key+'title'|translate">
+  <header class="ws-topbar">
+    <div class="ws-topbar-l">
+      <h2 class="ws-title">{{key+'title'|translate}}</h2>
+      <div class="ws-kpi-group">
+        <span class="ws-kpi-pill tone-primary">
+          <span class="ws-kpi-dot"></span>
+          {{key+'kpiTotal'|translate}}
+          <strong><app-roll-number [value]="total" /></strong>
+        </span>
+        <span class="ws-kpi-pill tone-blue">
+          <span class="ws-kpi-dot"></span>
+          {{key+'kpiRoles'|translate}}
+          <strong><app-roll-number [value]="roles.length" /></strong>
+        </span>
+        <span class="ws-kpi-pill tone-green">
+          <span class="ws-kpi-dot"></span>
+          {{key+'kpiAssigned'|translate}}
+          <strong>{{assignedOnPage}}<span class="ws-kpi-sub"> / {{rows.length}}</span></strong>
+        </span>
+        @if (selectedIds.size > 0) {
+          <span class="ws-kpi-pill tone-orange">
+            <span class="ws-kpi-dot"></span>
+            {{key+'kpiSelected'|translate}}
+            <strong><app-roll-number [value]="selectedIds.size" /></strong>
+          </span>
+        }
+      </div>
+    </div>
+    <div class="ws-topbar-r">
+      <button nz-button nzSize="small" type="button" (click)="goToRoles()">{{key+'rolePermissions'|translate}}</button>
+      <app-action-button [label]="'shared.operation.reload'|translate" icon="reload" size="sm" [run]="() => loadAll()" />
+      <app-action-button [label]="key+'export'|translate" icon="download" size="sm" [disabled]="!total" [run]="() => exportUsers()" />
+      <button nz-button nzType="primary" nzSize="small" type="button" (click)="openCreate()"><i nz-icon nzType="plus"></i><span>{{key+'create'|translate}}</span></button>
+    </div>
+  </header>
+
+  <section class="ws-filter-bar">
+    <div class="ws-filter-row">
+      <div class="role-seg-wrap">
+        <app-segment size="sm" class="role-filter" [value]="filterRoleId" (valueChange)="pickRole($event ?? '')" [label]="key+'role'|translate" [clearable]="filterRoleId !== ''">
+          <button appSegmentItem="">{{key+'allRoles'|translate}}</button>
+          @for (r of roles; track r.id) {
+            <button [appSegmentItem]="''+r.id">{{r.name}}</button>
+          }
+        </app-segment>
+      </div>
+      <div class="ws-filter-actions">
+        <input nz-input nzSize="small" class="f-input" type="text" [(ngModel)]="filterName" [placeholder]="key+'namePlaceholder'|translate" [attr.aria-label]="key+'name'|translate" (keyup.enter)="search()">
+        <input nz-input nzSize="small" class="f-input" type="text" [(ngModel)]="filterAccount" [placeholder]="key+'accountPlaceholder'|translate" [attr.aria-label]="key+'account'|translate" (keyup.enter)="search()">
+        <button nz-button nzType="primary" nzSize="small" type="button" [disabled]="loading" (click)="search()">{{key+'search'|translate}}</button>
+        <button nz-button nzType="text" nzSize="small" type="button" (click)="resetFilters()">{{key+'reset'|translate}}</button>
+      </div>
+    </div>
+
+    @if (activeChips.length) {
+      <div class="ws-active-chips">
+        <span>{{key+'activeFilters'|translate}}</span>
+        @for (chip of activeChips; track chip.id) {
+          <span class="ws-chip">{{chip.label}} <button type="button" class="app-plain chip-close" [attr.aria-label]="(key+'clearFilters'|translate) + ' ' + chip.label" (click)="clearChip(chip.id)"><i nz-icon nzType="close"></i></button></span>
+        }
+        <button nz-button nzType="text" nzSize="small" type="button" (click)="resetFilters()">{{key+'clearFilters'|translate}}</button>
+      </div>
+    }
+  </section>
+
+  <section class="ws-table-pane" [attr.aria-busy]="loading">
+    @if (error) {
+      <div role="alert" class="ws-alert-error">{{error|translate}} <button nz-button nzSize="small" type="button" (click)="loadUsers(page)">{{'shared.operation.reload'|translate}}</button></div>
+    } @else {
+      <div class="ws-pane-bar" [class.is-batch]="selectedIds.size > 0">
+        @if (selectedIds.size > 0) {
+          <strong>{{key+'selectedCount'|translate:{count: selectedIds.size} }}</strong>
+          <app-action-button
+            tone="danger" size="sm" icon="delete" [hold]="true"
+            [label]="'action.ask.deleteRows' | translate: { count: selectedIds.size }"
+            [hint]="'action.ask.deleted' | translate"
+            [run]="() => deleteSelected()" />
+          <button nz-button nzType="text" nzSize="small" type="button" (click)="clearSelection()">{{key+'clearSelection'|translate}}</button>
+        } @else {
+          <strong>{{key+'listTitle'|translate}}</strong>
+          <span>{{loading ? (key+'loading'|translate) : (key+'count'|translate:{count: total})}}</span>
+        }
+      </div>
+
+      <div class="ws-table-scroll">
+        <table class="ws-table user-table">
+          <thead>
+            <tr>
+              <th class="col-check">
+                <label nz-checkbox [nzChecked]="allSelected" [nzIndeterminate]="someSelected" (nzCheckedChange)="toggleAll()"></label>
+              </th>
+              <th>
+                <button type="button" class="app-plain ws-sort" [class.active]="sortField==='name'" (click)="toggleSort('name')">
+                  <span>{{key+'name'|translate}}</span>
+                  <span class="ws-sort-arrow">{{sortArrow('name')}}</span>
+                </button>
+              </th>
+              <th>
+                <button type="button" class="app-plain ws-sort" [class.active]="sortField==='account'" (click)="toggleSort('account')">
+                  <span>{{key+'account'|translate}}</span>
+                  <span class="ws-sort-arrow">{{sortArrow('account')}}</span>
+                </button>
+              </th>
+              <th>{{key+'role'|translate}}</th>
+              <th class="col-ops">{{key+'operations'|translate}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (u of rows; track u.id) {
+              <tr [class.row-picked]="selectedIds.has(u.id)">
+                <td class="col-check">
+                  <label nz-checkbox [nzChecked]="selectedIds.has(u.id)" (nzCheckedChange)="toggleRow(u.id)"></label>
+                </td>
+                <td>
+                  <span class="user-person">
+                    <span class="avatar">{{initial(u.name)}}</span>
+                    <strong>{{u.name}}</strong>
+                  </span>
+                </td>
+                <td class="ws-mono">{{u.account}}</td>
+                <td>
+                  @if (u.role?.length) {
+                    <div class="role-pills">
+                      @for (r of u.role; track r.id) {
+                        <button type="button" [class]="'app-plain ' + toneClass(r.id)" (click)="pickRole(r.id)">{{r.name}}</button>
+                      }
+                    </div>
+                  } @else {
+                    <span class="unassigned">{{key+'unassigned'|translate}}</span>
+                  }
+                </td>
+                <td class="col-ops">
+                  <div class="op-actions">
+                    <button nz-button nzSize="small" type="button" (click)="openEdit(u)">{{'shared.operation.edit'|translate}}</button>
+                    <app-action-button size="sm" icon="key" [label]="key+'password'|translate" [run]="() => resetPassword(u)" />
+                    <app-action-button
+                      tone="danger" size="sm" icon="delete" [hold]="true"
+                      [label]="'shared.operation.delete' | translate"
+                      [hint]="'action.ask.deleted' | translate"
+                      [run]="() => deleteUsers([u.id])" />
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              @if (!loading) {
+                <tr><td class="none" colspan="5">{{'shared.data.empty'|translate}}</td></tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (total > 0) {
+        <div class="ws-pager-bar">
+          <span>{{key+'pageSummary'|translate:{total: total, page: page, pages: pages} }}</span>
+          <nz-pagination nzSize="small" nzShowSizeChanger
+            [nzPageIndex]="page" (nzPageIndexChange)="loadUsers($event)"
+            [nzPageSize]="pageSize" (nzPageSizeChange)="onPageSizeChange($event)"
+            [nzPageSizeOptions]="pageSizes" [nzTotal]="total" [nzDisabled]="loading" [nzHideOnSinglePage]="false" />
+        </div>
+      }
+    }
+  </section>
+
+  <!-- 新建/编辑用户弹窗 -->
+  <nz-modal
+    [nzVisible]="modalOpen"
+    [nzTitle]="((editingUser ? key+'editTitle' : key+'create')|translate)"
+    [nzFooter]="$foot"
+    [nzWidth]="560"
+    [nzCentered]="true"
+    [nzMaskClosable]="!formSaving"
+    [nzClosable]="!formSaving"
+    [nzKeyboard]="!formSaving"
+    (nzOnCancel)="closeModal()">
+    <ng-container *nzModalContent>
+      <div class="modal-body">
+        <div class="form-row-2">
+          <div class="field">
+            <label for="um-name">{{key+'name'|translate}} *</label>
+            <input nz-input id="um-name" type="text" [(ngModel)]="formName" [placeholder]="key+'namePlaceholder'|translate">
+          </div>
+          <div class="field">
+            <label for="um-account">{{key+'account'|translate}} *</label>
+            <input nz-input id="um-account" type="text" [(ngModel)]="formAccount" [placeholder]="key+'accountPlaceholder'|translate">
+          </div>
+        </div>
+        <div class="field">
+          <label>{{key+'assignRoles'|translate}}</label>
+          <div class="role-card-grid">
+            @for (r of roles; track r.id) {
+              <label nz-checkbox class="role-select-card" [class.checked]="formRoleIds.has(r.id)" [nzChecked]="formRoleIds.has(r.id)" (nzCheckedChange)="toggleFormRole(r.id)">
+                <span class="rc-body">
+                  <strong>{{r.name}}</strong>
+                  <small>{{r.remark || (key+'noRemark'|translate)}}</small>
+                </span>
+              </label>
+            } @empty {
+              <span class="muted">{{key+'noRolesAvailable'|translate}}</span>
+            }
+          </div>
+        </div>
+        @if (formError) {
+          <div class="form-error">{{formError}}</div>
+        }
+      </div>
+    </ng-container>
+    <ng-template #$foot>
+      <button nz-button type="button" [disabled]="formSaving" (click)="closeModal()">{{'shared.dialog.cancel'|translate}}</button>
+      <app-action-button tone="primary" [label]="'shared.dialog.ok'|translate" [run]="() => submitUser()" />
+    </ng-template>
+  </nz-modal>
+</section>

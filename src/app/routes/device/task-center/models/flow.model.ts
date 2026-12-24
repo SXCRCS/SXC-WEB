@@ -11,6 +11,25 @@ export interface FlowStep {
   evidence: string;
   localTime?: string | null;
   archived?: boolean;
+  /** 所属子任务；为空表示整单的步骤（扫码、下发、回执） */
+  taskId?: number | null;
+}
+
+/** 业务单拆出来的一个子任务，按执行顺序排列 */
+export interface FlowTask {
+  id: number;
+  kind: 'Device' | 'Vehicle';
+  /** 设备指令类型，如 ConveyorSend */
+  type: string | null;
+  state: FlowStep['state'];
+  start: string | null;
+  end: string | null;
+  jobId: string | null;
+  vehicle: number | null;
+  /** 设备段的异常或受阻原因 */
+  error: string | null;
+  beganAtLocal: string | null;
+  finishedAtLocal: string | null;
 }
 
 export interface Flow {
@@ -45,6 +64,8 @@ export interface Flow {
   lastStep: number | null;
   updatedAtUtc: string | null;
   steps: FlowStep[];
+  /** 只有业务单留痕带子任务 */
+  tasks?: FlowTask[];
   blocker: { rmsId?: number; blockerIds: number[]; kind: string; reason: string; cellCode: string | null } | null;
   eta: { seconds: number | null; reason: string; target: string | null };
   events: { atUtc: string; type: string; message: string }[];
@@ -143,6 +164,15 @@ export const eventTypeLabel = (type: string) => Object.hasOwn(eventTypes, type) 
 export const kindLabel = (f: Flow) => f.scope === 'Business' && f.kind === 'Relocation' ? '移库' : f.scope === 'Business' && f.kind === 'Other' ? '其他业务' : Object.hasOwn(kinds, f.kind) ? kinds[f.kind] : f.kind;
 export const statusLabel = (f: Flow) => Object.hasOwn(statuses, f.status) ? statuses[f.status] : f.status;
 
+/** 整单走到哪个子任务：先看异常，再看执行中、等待中，最后是还没开始的；都做完了返回 undefined */
+export function activeTask(tasks: readonly FlowTask[]): FlowTask | undefined {
+  for (const state of ['Error', 'Current', 'Waiting', 'Unknown', 'Pending'] as const) {
+    const hit = tasks.find(t => t.state === state);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
 function preciseAction(f: Flow): FlowStep | undefined {
   if (f.scope !== 'Business' || f.linkState !== 'Verified' || !text(f.jobId) || !text(f.claimVersion) || !text(f.requestId)) return;
   const segment = [1, 2].find(n => f.requestId.endsWith(':' + f.jobId + ':S' + n + ':C' + f.claimVersion));
@@ -212,7 +242,7 @@ export function displaySteps(f: Flow): FlowStep[] {
       beganAtUtc: null,
       finishedAtUtc: null,
       localTime: durationText(f) ? `耗时 ${durationText(f)}` : '过程已归档',
-      reason: '该历史业务单完结时未留存分段快照；新执行的任务将完整保留输送、提升机与四向车各段起止时间。',
+      reason: '未留存分段记录',
       evidence: '已完成单据 · 旧单分段已归档'
     },
     {
@@ -255,7 +285,10 @@ function formatSeconds(totalSeconds: number): string {
   return (h ? `${h} 小时 ` : '') + (m ? `${m} 分 ` : '') + (rem ? `${rem} 秒` : '');
 }
 
-export function stepStartTime(step: FlowStep, full = false): string | null {
+/** 带起止时间的步骤或子任务；子任务只有本地时间 */
+type Timed = Pick<FlowStep, 'beganAtLocal' | 'finishedAtLocal'> & Partial<Pick<FlowStep, 'beganAtUtc' | 'finishedAtUtc'>>;
+
+export function stepStartTime(step: Timed, full = false): string | null {
   if (text(step.beganAtLocal)) return localStamp(step.beganAtLocal, full);
   if (validTime(step.beganAtUtc)) return stamp(step.beganAtUtc, full);
   return null;
@@ -268,7 +301,7 @@ export function stepEndTime(step: FlowStep, full = false): string | null {
 }
 
 /** 节点耗时（秒）；起止时间缺失或异常时返回 null。 */
-export function stepSeconds(step: FlowStep): number | null {
+export function stepSeconds(step: Timed): number | null {
   const span = (from: string | null | undefined, to: string | null | undefined) => {
     const start = Date.parse(from as string);
     const end = Date.parse(to as string);
@@ -282,7 +315,7 @@ export function stepSeconds(step: FlowStep): number | null {
   return validTime(step.beganAtUtc) && validTime(step.finishedAtUtc) ? span(step.beganAtUtc, step.finishedAtUtc) : null;
 }
 
-export function stepDuration(step: FlowStep): string | null {
+export function stepDuration(step: Timed): string | null {
   const seconds = stepSeconds(step);
   return seconds == null ? null : formatSeconds(seconds);
 }

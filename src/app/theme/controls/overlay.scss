@@ -1,0 +1,91 @@
+// 浮层统一：细边框 + 同一种投影。进出场动画在编译主题时已统一
+.ant-select-dropdown,
+.ant-picker-panel-container,
+.ant-dropdown-menu,
+.ant-popover-inner,
+.ant-modal-content,
+.ant-notification-notice {
+  background: var(--app-bg-elevated);
+  border: 1px solid var(--app-border);
+  box-shadow: var(--app-shadow-float);
+}
+
+.ant-popover-arrow,
+.ant-tooltip-arrow {
+  display: none;
+}
+
+.ant-tooltip {
+  max-width: 280px;
+}
+
+.ant-tooltip-inner {
+  min-height: 0;
+  padding: 6px 10px;
+  color: var(--app-text);
+  font-size: 12px;
+  background: var(--app-bg-elevated);
+  border: 1px solid var(--app-border);
+  box-shadow: var(--app-shadow-float);
+}
+
+.ant-modal-content {
+  overflow: hidden;
+}
+
+.ant-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ant-pagination-item-active {
+  background: var(--app-primary-bg);
+}
+
+// 提示：成功、消息、提醒自动收起，失败留到手动关闭（见 ToastService）
+.ant-notification-notice {
+  width: auto;
+  min-width: 260px;
+  max-width: min(460px, calc(100vw - 32px));
+  padding: 10px 14px;
+  border-radius: var(--app-shape);
+  corner-shape: var(--app-corner);
+
+  .ant-notification-notice-message {
+    margin-bottom: 0;
+    padding-inline-end: 28px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .ant-notification-notice-with-icon .ant-notification-notice-message {
+    margin-inline-start: 28px;
+  }
+
+  .ant-notification-notice-icon {
+    font-size: 18px;
+    line-height: 1;
+    transform: translateY(1px);
+  }
+
+  .ant-notification-notice-description:empty {
+    display: none;
+  }
+
+  .ant-notification-notice-with-icon .ant-notification-notice-description {
+    margin-inline-start: 28px;
+    color: var(--app-text-2);
+    font-size: 13px;
+  }
+
+  .ant-notification-notice-close {
+    top: 11px;
+    inset-inline-end: 12px;
+  }
+
+  &.toast-success { border-color: var(--app-success); }
+  &.toast-info { border-color: var(--app-primary); }
+  &.toast-warning { border-color: var(--app-warning); }
+  &.toast-error { border-color: var(--app-error); }
+}

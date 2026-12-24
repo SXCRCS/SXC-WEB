@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
 import { webApis } from '@app/core/services/http.service';
+import type { KernelRouteData } from '../../monitor/floor-map';
 import type { FlowSnapshot } from '../models/flow.model';
 import type { HistoryBatch } from '../models/history-export';
 import type { KernelDeviceTaskItem, KernelSiteRuntime, KernelUserOpItem, KernelVehicleSummary } from '../models/task-center.models';
@@ -43,6 +44,13 @@ export class KernelTaskApi {
       this.http.get<unknown>(`${this.base}/vehicles`).pipe(timeout(10_000))
     );
     return normalizeVehicles(raw);
+  }
+
+  /** 某台车正在执行的路线；车空闲时没有步骤 */
+  fetchRoute(vehicle: number): Promise<KernelRouteData | null> {
+    return firstValueFrom(
+      this.http.get<KernelRouteData | null>(`${this.base}/route`, { params: { rmsId: vehicle } }).pipe(timeout(10_000))
+    );
   }
 
   async fetchSiteRuntime(): Promise<KernelSiteRuntime | null> {

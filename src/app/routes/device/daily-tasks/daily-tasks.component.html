@@ -1,7 +1,8 @@
 <div class="hud-anchor" [class.is-open]="expanded">
   <button
     type="button"
-    class="hud-pill"
+    class="app-tile hud-pill"
+    [class.is-on]="expanded"
     [attr.aria-expanded]="expanded"
     [attr.aria-label]="en ? 'Daily completed tasks' : '每日完成任务'"
     (click)="toggle()">
@@ -46,22 +47,20 @@
           </small>
         }
         <div class="calendar">
-          <button type="button" [disabled]="busy || !today || selected === '1753-01-01'" (click)="shift(-1)"
-            [attr.aria-label]="en ? 'Previous day' : '前一天'">‹</button>
-          <input type="date" min="1753-01-01" [max]="today" [value]="selected || today" [disabled]="busy || !today"
-            [attr.aria-label]="en ? 'Site date' : '站点日期'" (change)="choose($any($event.target).value)">
-          <button type="button" [disabled]="busy || !selected" (click)="shift(1)"
-            [attr.aria-label]="en ? 'Next day' : '后一天'">›</button>
+          <button nz-button nzType="text" nzSize="small" type="button" [disabled]="busy || !today || selected === '1753-01-01'" (click)="shift(-1)"
+            [attr.aria-label]="en ? 'Previous day' : '前一天'"><i nz-icon nzType="left"></i></button>
+          <app-date-field min="1753-01-01" [max]="today" [value]="selected || today" [disabled]="busy || !today"
+            [label]="en ? 'Site date' : '站点日期'" (valueChange)="choose($event)" />
+          <button nz-button nzType="text" nzSize="small" type="button" [disabled]="busy || !selected" (click)="shift(1)"
+            [attr.aria-label]="en ? 'Next day' : '后一天'"><i nz-icon nzType="right"></i></button>
         </div>
-        <button type="button" class="today" (click)="choose('')" [disabled]="busy"
-                [attr.aria-label]="selected ? (en ? 'Today' : '回到今天') : (en ? 'Refresh' : '刷新')">
-          @if (selected) { {{ en ? 'Today' : '回到今天' }} }
-          @else {
-            <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17 8a7.25 7.25 0 1 0-.8 6M17 3v5h-5"/>
-            </svg>
-          }
-        </button>
+        @if (selected) {
+          <button nz-button nzType="text" nzSize="small" type="button" class="today" (click)="choose('')" [disabled]="busy">
+            {{ en ? 'Today' : '回到今天' }}
+          </button>
+        } @else {
+          <app-action-button class="today" tone="subtle" size="sm" icon="reload" [label]="en ? 'Refresh' : '刷新'" [run]="manualRefresh" />
+        }
       </header>
       @if (summary; as data) {
         @let c = data.counts;
@@ -94,7 +93,7 @@
         </div>
       } @else if (failed) {
         <div role="alert">{{ en ? 'Unavailable' : '统计暂不可用' }}
-          <button type="button" (click)="refresh()">{{ en ? 'Retry' : '重试' }}</button>
+          <button nz-button nzSize="small" type="button" (click)="refresh()">{{ en ? 'Retry' : '重试' }}</button>
         </div>
       } @else {
         <p role="status">{{ en ? 'Loading…' : '正在查询…' }}</p>

@@ -1,0 +1,73 @@
+// 开关：移动只动 transform；等待结果时（nzLoading）滑块闪动，不提前变成目标颜色
+.ant-switch {
+  width: 40px;
+  min-width: 40px;
+  height: 22px;
+  background: color-mix(in srgb, var(--app-text-3) 45%, var(--app-bg-card));
+  transition: background-color var(--app-dur-base);
+
+  &:hover:not(.ant-switch-disabled) {
+    background: color-mix(in srgb, var(--app-text-3) 60%, var(--app-bg-card));
+  }
+
+  .ant-switch-handle,
+  &.ant-switch-checked .ant-switch-handle {
+    top: 2px;
+    left: 2px;
+    transition: transform var(--app-dur-base) var(--app-ease-out);
+  }
+
+  .ant-switch-handle::before {
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .22);
+  }
+
+  // 主题里按下时会把滑块拉宽，这里由位移表达
+  &:not(.ant-switch-disabled):active .ant-switch-handle::before {
+    inset-inline: 0;
+  }
+
+  &.ant-switch-checked {
+    background: var(--app-primary);
+
+    &:hover:not(.ant-switch-disabled) {
+      background: var(--app-primary-hover);
+    }
+
+    .ant-switch-handle {
+      transform: translateX(18px);
+    }
+  }
+
+  &.ant-switch-loading .ant-switch-handle {
+    .anticon {
+      display: none;
+    }
+
+    &::before {
+      animation: app-waiting .7s ease-in-out infinite alternate;
+    }
+  }
+}
+
+.ant-switch-small {
+  width: 32px;
+  min-width: 32px;
+  height: 18px;
+
+  &.ant-switch-checked .ant-switch-handle {
+    transform: translateX(14px);
+  }
+}
+
+@keyframes app-waiting {
+  to {
+    opacity: .35;
+  }
+}
+
+// 主题自带的选中扩散圈；开关里的水波节点是写死的，不受全局关闭水波的配置影响
+.ant-radio-checked::after,
+.ant-checkbox-checked::after,
+.ant-switch .ant-click-animating-node {
+  display: none;
+}

@@ -3,7 +3,9 @@ import { FormsModule } from '@angular/forms';
 import { DialogService } from '@app/core/services/dialog.service';
 import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { NzEmptyModule } from 'ng-zorro-antd/empty';
+import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
+import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzPaginationModule } from 'ng-zorro-antd/pagination';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
@@ -15,8 +17,10 @@ import {
   CreateEquipmentTaskDialogComponent,
   CreateEquipmentTaskDialogData
 } from '../ui/components/create-equipment-task-dialog.component';
-import { InlineConfirmBtnComponent } from '../ui/controls/inline-confirm-btn.component';
-import { SmartActionBtnComponent } from '../ui/controls/smart-action-btn.component';
+import { FlowRowsDirective } from '@app/shared/directives/flow-rows.directive';
+import { ActionButtonComponent } from '@app/shared/components/action-button/action-button.component';
+import { SegmentComponent, SegmentItemDirective } from '@app/shared/components/segment/segment.component';
+import { RollNumberComponent } from '@app/shared/components/roll-number/roll-number.component';
 
 interface StatusChipItem {
   key: string;
@@ -35,12 +39,17 @@ const LEGEND_HINT_BY_LABEL = new Map(EQUIPMENT_STATE_LEGEND.map(item => [item.la
     FormsModule,
     NzAlertModule,
     NzEmptyModule,
+    NzButtonModule,
     NzIconModule,
+    NzInputModule,
     NzPaginationModule,
     NzSpinModule,
     NzTooltipModule,
-    SmartActionBtnComponent,
-    InlineConfirmBtnComponent
+    FlowRowsDirective,
+    ActionButtonComponent,
+    SegmentComponent,
+    SegmentItemDirective,
+    RollNumberComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './equipment-tasks.page.html',
@@ -53,7 +62,7 @@ export class EquipmentTasksPage {
   readonly legend = EQUIPMENT_STATE_LEGEND;
 
   readonly statusChips: readonly StatusChipItem[] = [
-    { key: '', label: '全部', tone: 'all', hint: '显示当前页全部状态的固定设备指令' },
+    { key: '', label: '全部', tone: 'all', hint: '' },
     { key: 'Error', label: '异常', tone: 'red', hint: LEGEND_HINT_BY_LABEL.get('异常') ?? '' },
     { key: 'Blocked', label: '就绪受阻', tone: 'orange', hint: LEGEND_HINT_BY_LABEL.get('就绪受阻') ?? '' },
     { key: 'Running', label: '运行中', tone: 'blue', hint: LEGEND_HINT_BY_LABEL.get('运行中') ?? '' },

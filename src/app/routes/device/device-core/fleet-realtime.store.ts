@@ -68,6 +68,11 @@ export class FleetRealtimeStore {
   readonly equipmentVersion = signal(0);
   readonly lastUpdatedAt = signal(0);
 
+  /** 读取单台 Galaxis 穿梭板的实时托板/货架反馈（仅认 SignalR 新鲜周期帧，3 秒超时自动退回未知）。 */
+  readLiftFeedback(id: string) {
+    return this.liftFeedback.read(String(id));
+  }
+
   acquire(): () => void {
     this.refCount++;
     if (this.stopTimer) {
@@ -286,7 +291,6 @@ export class FleetRealtimeStore {
         const placed = this.placeRgv({
           ...prior?.raw,
           BatteryStatus: vehicle.battey,
-          ChargeStatus: vehicle.batteing,
           currentCell: vehicle.currentCell,
           realCell: vehicle.realCell
         });

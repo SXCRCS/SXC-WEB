@@ -1,23 +1,33 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, HostListener, Input, ViewChild, computed, inject, signal } from '@angular/core';
 import { NavigationStart, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
+import { FormsModule } from '@angular/forms';
 import { Observable, Subscription, map, timeout } from 'rxjs';
 import { webApis } from '@app/core/services/http.service';
 import { FLOW_WINDOW, FlowApi } from '../task-center/api/flow.api';
 import { FlowSnapshot } from '../task-center/models/flow.model';
 import { AlarmBatch, Evidence, Fleet, Jump, Level, Observations, currentAlarmBatch, equipmentRows, flowRows, levels, policy, selectRows } from './attention.model';
 import { AttentionLink } from './attention-link';
+import { NzDrawerModule } from 'ng-zorro-antd/drawer';
+import { NzInputModule } from 'ng-zorro-antd/input';
+import { NzSelectModule } from 'ng-zorro-antd/select';
+import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
+import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzIconModule } from 'ng-zorro-antd/icon';
+import { ActionButtonComponent, ActionResult } from '@app/shared/components/action-button/action-button.component';
+import { SegmentComponent, SegmentItemDirective } from '@app/shared/components/segment/segment.component';
+import { RollNumberComponent } from '@app/shared/components/roll-number/roll-number.component';
+import { NzPaginationModule } from 'ng-zorro-antd/pagination';
 
 @Component({
-  selector:'app-attention', standalone:true, changeDetection:ChangeDetectionStrategy.OnPush,
+  selector:'app-attention', standalone:true, imports:[NzButtonModule,NzDrawerModule,NzIconModule,NzPaginationModule,ActionButtonComponent,SegmentComponent,SegmentItemDirective,RollNumberComponent,FormsModule,NzInputModule,NzSelectModule,NzSkeletonModule], changeDetection:ChangeDetectionStrategy.OnPush,
   templateUrl:'./attention.component.html', styleUrls:['./attention.component.scss']
 })
 export class AttentionComponent {
   @Input({ required:true }) fleet!:()=>Fleet;
   @Input({ required:true }) locate!:(id:string)=>boolean;
-  @ViewChild('panel') panel:ElementRef<HTMLDialogElement>;
   @ViewChild('rows') list:ElementRef<HTMLElement>;
-  @ViewChild('trigger') trigger:ElementRef<HTMLButtonElement>;
+  @ViewChild('trigger',{read:ElementRef}) trigger:ElementRef<HTMLButtonElement>;
   private readonly api=inject(FlowApi);
   private readonly http=inject(HttpClient);
   private readonly links=inject(AttentionLink);
@@ -28,7 +38,10 @@ export class AttentionComponent {
   private serial=0;
   private area=-1;
   private read?:Subscription;
+  // 手动刷新的按钮结果；重复 resolve 无效果，轮询触发的读取不影响按钮
+  private settle?:(result:ActionResult)=>void;
   private readingSince=0;
+  readonly opened=signal(false);
   readonly items=signal<Evidence[]>([]);
   readonly points=signal(new Map<string,Fleet['points'][number]>());
   readonly categories=Object.keys(levels) as Level[];
@@ -60,32 +73,33 @@ export class AttentionComponent {
 
   constructor(){
     const nav=inject(Router).events.subscribe(e=>{
-      if(e instanceof NavigationStart && this.panel?.nativeElement.open)this.close(false);
+      if(e instanceof NavigationStart && this.opened())this.close(false);
     });
     inject(DestroyRef).onDestroy(()=>{ nav.unsubscribe();this.cancel(); });
   }
 
   open() {
-    if(this.panel.nativeElement.open)return;
+    if(this.opened())return;
     this.items.set([]);this.points.set(new Map());this.notice.set('');this.status.set('');this.sourceNote.set('');
     this.stale.set(false);this.category.set('');this.floor.set('');this.query.set('');this.page.set(0);
     this.area=this.fleet().area;
-    this.panel.nativeElement.showModal();
+    this.opened.set(true);
     this.refresh();
   }
 
   private forget(){this.stats.business.clear();this.stats.legacy.clear();}
   private cancel(){
+    this.settle?.('cancelled');
     this.serial++;this.read?.unsubscribe();this.loading.set(false);
     clearTimeout(this.awaitNext);clearTimeout(this.expire);this.watching.set(false);this.forget();
   }
   close(restore=true){
-    this.cancel();this.panel.nativeElement.close();
+    this.cancel();this.opened.set(false);
     this.items.set([]);this.points.set(new Map());
     if(restore)this.trigger.nativeElement.focus({preventScroll:true});
   }
   @HostListener('document:visibilitychange')
-  suspend(){if(document.hidden && this.panel.nativeElement.open)this.pause('页面已隐藏，需重新读取');}
+  suspend(){if(document.hidden && this.opened())this.pause('页面已隐藏，需重新读取');}
   private pause(message:string){
     this.cancel();this.stale.set(true);this.notice.set(message);
     this.items.update(items=>items.filter(x=>x.level!=='observe'));
@@ -105,8 +119,15 @@ export class AttentionComponent {
   find(value:string){this.query.set(value);this.changePage();}
   layer(value:string){this.floor.set(value);this.changePage();}
 
+  readonly reload=()=>new Promise<ActionResult>(done=>{
+    if(this.loading()){done('cancelled');return;}
+    this.settle=done;
+    this.refresh();
+    if(!this.loading())done('cancelled');
+  });
+
   refresh(){
-    if(this.loading()||!this.panel.nativeElement.open||document.hidden)return;
+    if(this.loading()||!this.opened()||document.hidden)return;
     if(!this.host.nativeElement.isConnected||this.area!==this.fleet().area) {
       this.close();return;
     }
@@ -125,6 +146,7 @@ export class AttentionComponent {
     let current:AlarmBatch|null=null,failed=false,denied=false;
     const finish=()=>{
       if(seq!==this.serial)return;
+      this.settle?.(failed?'failed':'done');
       const latest=this.fleet();
       if(!this.host.nativeElement.isConnected||this.area!==latest.area){this.close();return;}
       this.loading.set(false);
@@ -186,7 +208,7 @@ export class AttentionComponent {
             if(seq!==this.serial)return;
             failed=true;
             if([401,403,419,428].includes(err?.status)){denied=true;finish();return;}
-            // 已打开原生 dialog，反馈留在顶层弹窗内；观察失败不循环叠加弹窗。
+            // 反馈留在抽屉内；观察失败不循环叠加弹窗。
             const reason=err?.name==='TimeoutError' || [408,504].includes(err?.status) ? '请求超时' :
               typeof err?.error?.message==='string' ? err.error.message.trim().slice(0,80) : '';
             messages.push(label+'读取失败，未计入'+(reason?'：'+reason:''));advance();

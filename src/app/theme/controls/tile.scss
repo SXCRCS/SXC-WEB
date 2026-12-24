@@ -1,0 +1,48 @@
+// 整块可点的卡片或行：<button class="app-tile">，选中加 is-on。布局由页面自己写
+.app-tile {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  background: var(--app-bg-card);
+  border: 1px solid var(--app-border-split);
+  border-radius: var(--app-shape);
+  corner-shape: var(--app-corner);
+  cursor: pointer;
+  transition: background-color var(--app-dur-fast), border-color var(--app-dur-fast), color var(--app-dur-fast);
+
+  &:hover:not(:disabled) {
+    border-color: var(--app-primary);
+  }
+
+  &.is-on {
+    background: var(--app-primary-bg);
+    border-color: var(--app-primary);
+  }
+
+  &:disabled {
+    color: var(--app-text-disabled);
+    cursor: not-allowed;
+  }
+}
+
+// 没有底色的可点文字、图标、表头，只给手型和悬停变色
+.app-plain {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: color var(--app-dur-fast);
+
+  &:hover:not(:disabled) {
+    color: var(--app-primary-text);
+  }
+
+  &:disabled {
+    color: var(--app-text-disabled);
+    cursor: not-allowed;
+  }
+}

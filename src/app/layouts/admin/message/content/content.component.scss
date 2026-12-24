@@ -30,14 +30,6 @@
   background: var(--app-bg-header);
   border-bottom: 1px solid var(--app-border-split);
 
-  .toolbar-icon {
-    color: var(--app-text-2);
-
-    &:hover {
-      color: var(--app-primary);
-    }
-  }
-
   .subject {
     flex: 1 1 auto;
     margin: 0 8px;

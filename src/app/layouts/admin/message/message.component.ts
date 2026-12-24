@@ -1,11 +1,11 @@
 import { AfterViewInit, Component, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { EventService } from '@app/core/services/event.service';
-import { DialogService } from '@app/core/services/dialog.service';
 import { HttpService } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { RouterService } from '@app/core/services/router.service';
 import { ToastService } from '@app/core/services/toast.service';
+import { ActionResult } from '@app/shared/components/action-button/action-button.component';
 import { MessageListComponent } from './list/list.component';
 import { MessageContentComponent } from './content/content.component';
 
@@ -32,7 +32,6 @@ export class MessageComponent implements AfterViewInit {
   constructor(
     private _activatedRoute: ActivatedRoute,
     private _eventService: EventService,
-    private _dialogService: DialogService,
     private _httpService: HttpService,
     private _i18nService: I18nService,
     private _routerService: RouterService,
@@ -75,30 +74,28 @@ export class MessageComponent implements AfterViewInit {
     }) !== undefined;
     if (res) {
       if (notify !== false) {
-        this._toastService.show(this._i18nService.translate('shared.notification.success'));
+        this._toastService.success(this._i18nService.translate('shared.notification.success'));
       }
       this._list.refresh();
       this._eventService.emit('openMessage');
     }
   }
 
-  public delete = async (id: number[]) => {
-    if (await this._dialogService.confirm(this._i18nService.translate('shared.notification.confirm'))) {
-      const res: boolean = await this._httpService.post('users/current/messages/batch', {
-        method: 'delete',
-        data: id.map(item => {
-          return { id: item };
-        })
-      }) !== undefined;
-      if (res) {
-        this._toastService.show(this._i18nService.translate('shared.notification.success'));
-        if (id) {
-          this._routerService.navigate('/message');
-        }
-        else {
-          this._list.refresh();
-        }
-      }
+  public delete = async (id: number[]): Promise<ActionResult> => {
+    if (await this._httpService.post('users/current/messages/batch', {
+      method: 'delete',
+      data: id.map(item => ({ id: item }))
+    }) === undefined) {
+      return 'failed';
     }
+    this._toastService.success(this._i18nService.translate('shared.notification.success'));
+    if (this._id) {
+      this._listed = false; // 回到列表时重新读取
+      this._routerService.navigate('/message');
+    }
+    else {
+      this._list.refresh();
+    }
+    return 'done';
   }
 }

@@ -2,10 +2,11 @@
 import { Component, Input, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { NzModalRef } from 'ng-zorro-antd/modal';
 import { HttpService } from '@app/core/services/http.service';
-import { DialogService } from '@app/core/services/dialog.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { ToastService } from '@app/core/services/toast.service';
+import { ActionResult } from '@app/shared/components/action-button/action-button.component';
 import { executeManualLift, ManualLiftAction } from '../manual-lift';
+import { resultOf } from '../../task-center/models/task-center.models';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -33,7 +34,6 @@ export class VehicleControllerComponent {
     private _httpService: HttpService,
     private _i18nService: I18nService,
     private _toastService: ToastService,
-    private _dialogService: DialogService,
     private _cdr: ChangeDetectorRef,
     private _modalRef: NzModalRef
   ) { }
@@ -100,11 +100,6 @@ export class VehicleControllerComponent {
     return this._direction;
   }
 
-  // yzc - 是否可以发送（已选择目标坐标）
-  public get canSend(): boolean {
-    return this._targetCoord !== null;
-  }
-
   // yzc - 当前任务步骤
   public get status(): string {
     return this._status;
@@ -167,7 +162,7 @@ export class VehicleControllerComponent {
       barcode: this.data.deviceId
     }).catch(() => undefined);
     if (res !== undefined) {
-      this._toastService.show(this._i18nService.translate('vehicleController.sendSuccess'));
+      this._toastService.success(this._i18nService.translate('vehicleController.sendSuccess'));
       // yzc - 发送成功后清空目标，等待下一次操作
       this._targetCoord = null;
       this._direction = '';
@@ -175,16 +170,9 @@ export class VehicleControllerComponent {
   }
 
   // 原地单步取货（顶升）/ 放货（放下）
-  public sendLift = async (action: ManualLiftAction): Promise<void> => {
+  public sendLift = async (action: ManualLiftAction): Promise<ActionResult> => {
     if (this.liftAction) {
-      return;
-    }
-    const confirmKey = action === 'PickUp' ? 'vehicleController.pickUpConfirm' : 'vehicleController.dropOffConfirm';
-    const confirmed = await this._dialogService.confirm(
-      this._i18nService.translate(confirmKey, { id: this.deviceId })
-    );
-    if (!confirmed) {
-      return;
+      return 'cancelled';
     }
     this.liftAction = action;
     this.liftError = '';
@@ -198,12 +186,13 @@ export class VehicleControllerComponent {
         action,
         reason
       );
-      if (res.ok) {
-        this._toastService.show(res.message);
-      } else if (!res.silent && res.message) {
+      if (res.outcome === 'ok') {
+        this._toastService.success(res.message);
+      } else if (!res.silent) {
         this.liftError = res.message;
-        this._dialogService.actionAlert(res.message);
+        this._toastService.fail(res.message);
       }
+      return resultOf(res);
     } finally {
       this.liftAction = null;
       this._cdr.markForCheck();

@@ -1,8 +1,0 @@
-<ng-container [ngSwitch]="type">
-  <label *ngSwitchCase="'header'" nz-checkbox
-    [nzChecked]="checked && model.selected.length == data.length"
-    [nzIndeterminate]="checked && model.selected.length != data.length"
-    [nzDisabled]="!data.length"
-    (nzCheckedChange)="select($event)"></label>
-  <label *ngSwitchCase="'row'" nz-checkbox [nzChecked]="checked" (nzCheckedChange)="select($event)"></label>
-</ng-container>

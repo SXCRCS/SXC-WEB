@@ -1,5 +1,4 @@
-// 四向车调度台：对齐 outputs/task-ui-prototype/v4-balanced-workstation.html
-// 单行顶栏 + 单行筛选卡 + 左 52% 卡片列表 / 右 48%（实景窗 + 唯一操作焦点 + 3 子页签）
+// 四向车调度台：单行顶栏 + 单行筛选卡 + 左 52% 卡片列表 / 右 48%（实景窗 + 作业操作 + 单栏详情）
 
 :host {
   display: block;
@@ -7,216 +6,8 @@
   min-height: 0;
 }
 
-.mono {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  font-variant-numeric: tabular-nums;
-}
-
-.sub {
-  margin-top: 2px;
-  font-size: 11.5px;
-  color: var(--app-text-3);
-}
-
-.ws-shell {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  height: 100%;
-  padding: 12px 14px 14px;
-  background: var(--app-bg);
-  overflow: hidden auto;
-  font-size: 13px;
-  color: var(--app-text);
-}
-
-// ===== 顶栏 =====
-.ws-header {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.header-l,
-.header-r {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.page-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  white-space: nowrap;
-  color: var(--app-text);
-}
-
-.kernel-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  background: var(--app-primary-bg);
-  color: var(--app-primary);
-  border: 1px solid var(--app-primary-border);
-
-  i {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--app-success);
-  }
-
-  &.paused {
-    background: var(--app-warning-bg);
-    color: var(--app-orange);
-    border-color: color-mix(in srgb, var(--app-orange) 38%, transparent);
-
-    i { background: var(--app-orange); }
-  }
-}
-
-// ===== 单行筛选卡 =====
-.filter-strip {
-  flex: none;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: var(--app-bg-card);
-  border: 1px solid var(--app-border-split);
-  box-shadow: var(--app-shadow);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-// 筛选项保持单行：窄屏时左侧横向滚动，搜索框固定在右侧
-.f-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar { display: none; }
-
-  > * { flex: none; }
-}
-
-.f-right {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.seg-pill {
-  display: inline-flex;
-  padding: 2px;
-  border-radius: 8px;
-  background: var(--app-bg);
-  border: 1px solid var(--app-border);
-
-  button {
-    padding: 4px 11px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--app-text-2);
-    white-space: nowrap;
-    cursor: pointer;
-    transition: color .18s, background-color .18s, box-shadow .18s;
-
-    &.active {
-      background: var(--app-bg-card);
-      color: var(--app-primary);
-      box-shadow: var(--app-shadow);
-    }
-  }
-}
-
-.chip-filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 27px;
-  padding: 0 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--app-text-2);
-  background: var(--app-bg);
-  border: 1px solid transparent;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: all .15s;
-
-  &:hover { border-color: var(--app-border); color: var(--app-text); }
-  &:active { transform: scale(.96); }
-
-  &.active {
-    background: var(--app-primary-bg);
-    color: var(--app-primary);
-    border-color: var(--app-primary-border);
-  }
-}
-
-.chip-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-
-.chip-cnt {
-  font-size: 11px;
-  opacity: .78;
-}
-
-.pane-toggle {
-  height: 31px;
-  padding: 0 12px;
-  border-radius: 7px;
-  border: 1px solid var(--app-border);
-  background: var(--app-bg-card);
-  color: var(--app-text-2);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-
-  &:hover {
-    color: var(--app-primary);
-    border-color: var(--app-primary);
-  }
-}
-
-.input {
+.keyword {
   width: clamp(140px, 16vw, 205px);
-  height: 31px;
-  padding: 0 10px;
-  border-radius: 7px;
-  border: 1px solid var(--app-border);
-  background: var(--app-bg-card);
-  color: var(--app-text);
-  font-size: 12.5px;
-  outline: none;
-  transition: border-color .15s, box-shadow .15s;
-
-  &:focus {
-    border-color: var(--app-primary);
-    box-shadow: 0 0 0 3px var(--app-primary-bg);
-  }
 }
 
 .poll-failed-src {
@@ -227,97 +18,14 @@
 // ===== 主布局 =====
 // 矮屏放不下时整页纵向滚动，不把详情区压没
 .split-grid {
-  flex: 1 0 420px;
+  flex: 1 0 680px;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1.06fr) minmax(340px, .94fr);
+  grid-template-columns: minmax(0, 52fr) minmax(380px, 48fr);
   gap: 12px;
 
   &.detail-collapsed {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.left-pane {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-  border-radius: 14px;
-}
-
-.table-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding-right: 2px;
-}
-
-// 卡片行表格：每行独立圆角卡片，左侧 5px 状态色条
-.ws-card-table {
-  width: 100%;
-  min-width: 560px;
-  border-collapse: separate;
-  border-spacing: 0 7px;
-
-  thead th {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    padding: 4px 10px;
-    background: var(--app-bg);
-    text-align: left;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--app-text-2);
-    white-space: nowrap;
-  }
-
-  tbody tr { cursor: pointer; }
-
-  tbody td {
-    padding: 10px;
-    vertical-align: middle;
-    background: var(--app-bg-card);
-    border-top: 1px solid var(--app-border-split);
-    border-bottom: 1px solid var(--app-border-split);
-    transition: background .14s, border-color .14s;
-  }
-
-  tbody td:first-child {
-    padding-left: 13px;
-    border-left: 1px solid var(--app-border-split);
-    border-radius: 12px 0 0 12px;
-    box-shadow: inset 5px 0 0 var(--row-accent, transparent);
-  }
-
-  tbody td:last-child {
-    border-right: 1px solid var(--app-border-split);
-    border-radius: 0 12px 12px 0;
-  }
-
-  tbody tr:hover td { background: var(--app-bg-hover); }
-
-  tbody tr.selected td {
-    border-color: var(--app-primary-border);
-    background: color-mix(in srgb, var(--app-primary-bg) 52%, var(--app-bg-card));
-  }
-
-  tr.row-tone-red { --row-accent: var(--app-error); }
-  tr.row-tone-orange { --row-accent: var(--app-orange); }
-  tr.row-tone-blue { --row-accent: var(--app-primary); }
-  tr.row-tone-purple { --row-accent: var(--app-purple); }
-  tr.row-tone-cyan { --row-accent: var(--app-cyan); }
-  tr.row-tone-green { --row-accent: var(--app-success); }
-  tr.row-tone-gray { --row-accent: var(--app-border); }
-
-  tr.empty-row td {
-    padding: 30px;
-    text-align: center;
-    color: var(--app-text-3);
-    cursor: default;
-    border-radius: 12px;
-    border: 1px solid var(--app-border-split);
-    box-shadow: none;
   }
 }
 
@@ -327,14 +35,9 @@
 }
 
 .inline-link {
+  height: auto;
   padding: 0;
-  border: 0;
-  background: none;
-  color: var(--app-primary);
   font-size: inherit;
-  cursor: pointer;
-
-  &:hover { text-decoration: underline; }
 }
 
 .mini-prog {
@@ -354,42 +57,39 @@
 .mini-fill {
   height: 100%;
   border-radius: 99px;
-  transition: width .25s ease;
+  transform-origin: 0 50%;
+  transition: transform var(--app-dur-base) var(--app-ease-out);
 }
 
 .prog-num { font-size: 11px; white-space: nowrap; }
 
-.route-text { white-space: nowrap; }
+.route-text span { display: inline-block; white-space: nowrap; }
+.route-text span + span { margin-left: .5em; }
 
-.step-text { margin-top: 4px; white-space: nowrap; }
-.wait-text { margin-top: 2px; color: var(--app-orange, #fa8c16); }
+// 右栏展开时列表变窄：收紧列距，不出横向滚动
+.split-grid:not(.detail-collapsed) .ws-card-table {
+  th, tr.data-row > td { padding-inline: 6px; }
+  th:first-child, tr.data-row > td:first-child { padding-left: 14px; }
+  .ws-sub { white-space: normal; }
+  .mini-track { width: 42px; }
 
-// 状态胶囊在卡片行中用紧凑尺寸；只有进行中的点才呼吸
-.app-status {
-  padding: 2px 10px 2px 8px;
-  font-size: 12px;
-
-  &.small {
-    padding: 1px 8px;
-    font-size: 11px;
+  @media (max-width: 1280px) {
+    th, tr.data-row > td { padding-inline: 4px; }
+    .mini-track { display: none; }
   }
 }
 
-.app-status-dot {
-  width: 7px;
-  height: 7px;
-
-  &:not(.pulse)::after { display: none; }
-}
+.step-text { margin-top: 4px; white-space: nowrap; }
+.wait-text { margin-top: 2px; color: var(--app-orange, #fa8c16); }
 
 // ===== 按车队看 =====
 .fleet-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
   gap: 9px;
-  padding: 2px;
+  padding: 12px;
 
-  > .empty-row {
+  > .fleet-empty {
     grid-column: 1 / -1;
     padding: 30px;
     text-align: center;
@@ -402,23 +102,12 @@
   flex-direction: column;
   gap: 7px;
   padding: 11px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--app-border-split);
-  background: var(--app-bg-card);
-  box-shadow: inset 4px 0 0 var(--v-accent, transparent), var(--app-shadow);
   text-align: left;
-  color: var(--app-text);
-  cursor: pointer;
-  transition: transform .14s, border-color .14s, background .14s;
+  // 左侧色条表示车辆状态
+  box-shadow: inset 4px 0 0 var(--v-accent, transparent);
 
-  &:hover {
-    border-color: var(--app-primary-border);
-    transform: translateY(-1px);
-  }
-
-  &.selected {
-    border-color: var(--app-primary);
-    background: color-mix(in srgb, var(--app-primary-bg) 50%, var(--app-bg-card));
+  &.is-on {
+    box-shadow: inset 4px 0 0 var(--v-accent, transparent), inset 0 calc(-1 * var(--app-line-on)) var(--app-primary);
   }
 
   strong { font-size: 14px; }
@@ -435,14 +124,21 @@
   color: var(--app-text-2);
 }
 
-// ===== 右栏 =====
-.right-pane {
+.inline-foot {
   display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border-radius: 14px;
-  background: var(--app-bg-card);
-  border: 1px solid var(--app-border-split);
-  box-shadow: var(--app-shadow);
-  overflow: hidden;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+// 手机宽度：列表在上、详情在下
+@media (max-width: 767px) {
+  .split-grid {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 300px 480px;
+
+    &.detail-collapsed { grid-template-rows: 420px; }
+  }
 }

@@ -1,184 +1,175 @@
-<section class="ledger" [attr.aria-label]="key+'title' | translate">
-  <header>
-    <span class="bell">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M5 10a7 7 0 0 1 14 0c0 5 2 6 2 7H3c0-1 2-2 2-7ZM9.5 20a3 3 0 0 0 5 0M12 2v1"/>
-      </svg>
-    </span>
-    <div class="title">
-      <h1>{{key+'title' | translate}}</h1>
-      @if(view!=='records'){ <small>{{(view==='charge'?'chargeStats.subtitle':'alarmAnalysis.subtitle')|translate}}</small> } @else {
-      <small>{{key+(source === 'kernel' ? 'kernelNote' : source === 'current' ? 'snapshotNote' : 'deviceNote') | translate}}</small>
+<section class="ws-page" [class.ws-page--scroll]="view !== 'records'" [attr.aria-label]="key+'title' | translate">
+  <header class="ws-topbar">
+    <div class="ws-topbar-l">
+      <h2 class="ws-title">
+        {{key+'title' | translate}}
+      </h2>
+      <app-segment size="sm" class="alarm-switch" [value]="view" (valueChange)="view=$event" [label]="key+'title'|translate">
+        @for (v of views; track v) {
+          <button [appSegmentItem]="v" [disabled]="v!=='records' && loading">{{'alarmAnalysis.'+v|translate}}</button>
+        }
+      </app-segment>
+    </div>
+    <div class="ws-topbar-r">
+      @if (links.allowed('queue')) {
+        <button nz-button nzType="text" nzSize="small" type="button" (click)="links.go({kind:'queue'})">待关注 ↗</button>
+      }
+      @if (view === 'records') {
+        <app-action-button [label]="'shared.export.button' | translate" icon="download" size="sm" [disabled]="!shown.length" [run]="() => export()" />
+        <app-action-button class="refresh" [label]="key+'refresh' | translate" [busyLabel]="key+'loading' | translate" icon="reload" size="sm" [disabled]="loading" [run]="() => refresh()" />
       }
     </div>
-    <div class="alarm-switch" role="group" [attr.aria-label]="key+'title'|translate">
-      @for(v of views; track v){
-        <button type="button" [attr.aria-pressed]="view===v" [disabled]="v!=='records' && loading" (click)="view=v">{{'alarmAnalysis.'+v|translate}}</button>
-      }
-    </div>
-    @if(links.allowed('queue')){ <button type="button" (click)="links.go({kind:'queue'})">待关注 ↗</button> }
-    @if(view==='records'){
-    <button type="button" [disabled]="!shown.length" (click)="export()">{{'shared.export.button' | translate}}</button>
-    <button class="refresh" type="button" (click)="refresh()" [disabled]="loading">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M20 9a8.5 8.5 0 1 0 0 6M20 4v5h-5"/>
-      </svg>
-      {{key+(loading?'loading':'refresh') | translate}}
-    </button>
-    }
   </header>
-  @if(view==='analysis'){
+
+  @if (view === 'analysis') {
     <app-alarm-analysis />
-  } @else if(view==='charge'){
+  } @else if (view === 'charge') {
     <app-charge-stats />
   } @else {
-  <div class="panel">
-    <div class="toolbar">
-      <nav [attr.aria-label]="key+'title' | translate">
-        @for (s of sources; track s) {
-          <button type="button" [attr.aria-pressed]="s===source" (click)="choose(s)">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              @switch (s) {
-                @case ('kernel') { <path d="M6 6h12v12H6zM10 10h4v4h-4zM9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3M18 9h3m-3 6h3"/> }
-                @case ('current') { <path d="M2 12h5l3-8 4 16 3-8h5"/> }
-                @case ('history') { <path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/> }
-              }
-            </svg>
-            {{key+s | translate}}
-          </button>
-        }
-      </nav>
-      @if (updated) {
-        <small class="updated">{{key+'updated' | translate}} {{updated}}</small>
-      }
-    </div>
-    <div class="controls">
-      <label class="search">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 5 5"/>
-        </svg>
-        <input type="search" [attr.aria-label]="key+'find' | translate" [placeholder]="key+'find' | translate" [(ngModel)]="term" (ngModelChange)="filter()">
-      </label>
-      @if (source === 'kernel') {
-        <select [(ngModel)]="level" (ngModelChange)="filter()" [attr.aria-label]="key+'level' | translate">
-          <option value="">{{key+'anyLevel' | translate}}</option>
-          @for (l of levels; track l) { <option [value]="l">{{levelLabel(l)}}</option> }
-        </select>
-      }
-      <div class="dates">
-        <input type="date" [attr.aria-label]="key+'from' | translate" [(ngModel)]="from" (ngModelChange)="filter()">
-        <span>–</span>
-        <input type="date" [attr.aria-label]="key+'to' | translate" [(ngModel)]="to" (ngModelChange)="filter()">
-      </div>
-      <button type="button" (click)="reset()">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/>
-        </svg>
-        {{key+'reset' | translate}}
-      </button>
-    </div>
-    @if(focusNote){<p role="status" class="danger">{{focusNote}}</p>}
-    @if (reversed) { <p role="alert" class="danger">{{key+'reversed' | translate}}</p> }
-    @if (error) {
-      <p role="alert" class="danger">{{error}} @if (updated) { {{key+'stale' | translate}} }
-        <button type="button" (click)="refresh()">{{key+'retry' | translate}}</button>
-      </p>
-    }
-    @if (updated) {
-      <div class="summary" role="group" [attr.aria-label]="key+'status' | translate">
-        @for (s of statuses; track s) {
-          @if (source !== 'current' || s === 'all') {
-            <button type="button" [attr.aria-pressed]="s===status" (click)="status=s;filter()">
-              <i [class]="s"></i>{{key+s | translate}} <b>{{counts[s]}}</b>
+    <section class="ws-filter-bar">
+      <div class="ws-filter-row">
+        <app-segment size="sm" class="sources" kind="tabs" [value]="source" (valueChange)="choose($event)" [label]="key+'title' | translate">
+          @for (s of sources; track s) {
+            <button [appSegmentItem]="s">
+              {{key+s | translate}}
             </button>
           }
+        </app-segment>
+        @if (updated) {
+          <span class="ws-sub updated">{{key+'updated' | translate}} {{updated}}</span>
         }
-        <small>{{key+(truncated?'capped':'scope') | translate}}</small>
-      </div>
-    }
-    <div class="results" [attr.aria-busy]="loading">
-      @if (shown.length) {
-        <div class="columns">
-          <span>{{key+(source==='current'?'observedAt':'start') | translate}}</span>
-          <span>{{key+'device' | translate}}</span>
-          <span>{{key+'event' | translate}}</span>
-          <span>{{key+'point' | translate}}</span>
-          <span>{{key+'duration' | translate}}</span>
-          <span>{{key+'status' | translate}}</span>
-        </div>
-        @for (row of shown; track row.id) {
-          <button type="button" class="entry" [id]="'alarm-row-'+$index"
-            [attr.aria-expanded]="row===expanded" [attr.aria-controls]="row===expanded ? 'alarm-details' : null"
-            (click)="expanded = row===expanded ? null : row">
-            <span class="when">{{row.start || '—'}}</span>
-            <strong>{{row.device || (key+'system' | translate)}}</strong>
-            <span class="event">
-              @if (row.level) { <em [class]="row.level">{{levelLabel(row.level)}}</em> }
-              <span>{{row.label || row.code || '—'}}</span>
-              @if (source!=='kernel') { <code>{{row.code}}</code> }
-            </span>
-            <span class="metric point" [class.unknown]="!row.knownPoint">
-              <small>{{key+'point' | translate}}</small>
-              <span>{{row.point}}</span>
-            </span>
-            <span class="metric duration" [class.unknown]="!row.measured">
-              <small>{{key+'duration' | translate}}</small>
-              <span>{{row.duration}}</span>
-            </span>
-            <span class="status" [class.cleared]="row.status==='cleared'" [class.active]="source==='current'">
-              <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="10" cy="10" r="8"/>
-                @if (source==='current') { <path d="M10 6v5m0 3h.01"/> }
-                @else if (row.status==='cleared') { <path d="m6 10 3 3 5-6"/> }
-                @else { <path d="M10 5v5l3 2"/> }
-              </svg>
-              {{key+(source==='current'?'active':row.status) | translate}}
-            </span>
-            <svg class="arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
-          </button>
-          @if (row===expanded) {
-            <div class="detail" id="alarm-details" role="region" [attr.aria-labelledby]="'alarm-row-'+$index">
-              <p>{{row.label || row.code || '—'}}</p>
-              @if(source==='current' && row.device && row.type?.toLowerCase()==='rgv' && links.allowed('map')){
-                <button type="button" [disabled]="loading || !!error" (click)="links.go({kind:'map',id:row.device})">{{key+'locateNow' | translate}} ↗</button>
+        @if (updated) {
+          <div class="summary-seg">
+            <app-segment size="sm" [value]="status" (valueChange)="status=$event;filter()" [label]="key+'status' | translate">
+              @for (s of statuses; track s) {
+                @if (source !== 'current' || s === 'all') {
+                  <button [appSegmentItem]="s">
+                    <span [class]="'ws-kpi-dot dot-' + s"></span>{{key+s | translate}} <app-roll-number [value]="counts[s]" />
+                  </button>
+                }
               }
-              <dl class="times">
-                <div><dt>{{key+(source==='current'?'observedAt':'start') | translate}}</dt><dd>{{row.start || '—'}}</dd></div>
-                @if (source !== 'current') {
-                  <div><dt>{{key+'end' | translate}}</dt><dd>{{row.end || '—'}}</dd></div>
-                }
-              </dl>
-              <dl>
-                <div><dt>{{key+'code' | translate}}</dt><dd>{{row.code ?? '—'}}</dd></div>
-                <div><dt>{{key+'cellCode' | translate}}</dt><dd>{{row.cellCode || '—'}}</dd></div>
-                <div><dt>{{key+'axis' | translate}}</dt><dd>{{row.facing || '—'}}</dd></div>
-                <div><dt>{{key+'taskNo' | translate}}</dt><dd>{{row.taskNo || '—'}}</dd></div>
-                <div><dt>{{key+'barcode' | translate}}</dt><dd>{{row.barcode || '—'}}</dd></div>
-                <div><dt>{{key+'location' | translate}}</dt><dd>{{row.location || '—'}}</dd></div>
-                <div><dt>{{key+'taskInfo' | translate}}</dt><dd>{{row.taskInfo || '—'}}</dd></div>
-                @if (source==='kernel') {
-                  <div><dt>{{key+'site' | translate}}</dt><dd>{{row.siteId || '—'}}</dd></div>
-                  <div><dt>{{key+'kind' | translate}}</dt><dd>{{kindLabel(row)}}</dd></div>
-                  <div><dt>{{key+'layerCell' | translate}}</dt><dd>{{row.layer ?? '—'}} / {{row.cellIdx ?? '—'}}</dd></div>
-                  <div><dt>{{key+'route' | translate}}</dt><dd>{{row.routeId || '—'}}</dd></div>
-                }
-                <div><dt>{{key+'id' | translate}}</dt><dd>{{row.id}}</dd></div>
-              </dl>
-            </div>
-          }
+            </app-segment>
+          </div>
         }
-      } @else if (loading || updated && !reversed) {
-        <div class="empty" role="status">{{key+(loading?'loading':rows.length?'noMatches':'empty') | translate}}</div>
-      }
-    </div>
-    @if (shown.length) {
-      <footer>
-        <small>{{key+'matches' | translate}} <b>{{counts[status]}}</b></small>
-        <button type="button" [disabled]="page===1" (click)="show(page-1)">{{key+'prev' | translate}}</button>
-        <span>{{page}} / {{pages}}</span>
-        <button type="button" [disabled]="page===pages" (click)="show(page+1)">{{key+'next' | translate}}</button>
-      </footer>
+      </div>
+      <div class="ws-filter-row">
+        <nz-input-wrapper class="search">
+          <i nz-icon nzType="search" nzInputPrefix></i>
+          <input nz-input nzSize="small" type="text" [attr.aria-label]="key+'find' | translate" [placeholder]="key+'find' | translate" [(ngModel)]="term" (ngModelChange)="filter()">
+        </nz-input-wrapper>
+        @if (source === 'kernel') {
+          <nz-select nzSize="small" class="level" [(ngModel)]="level" (ngModelChange)="filter()" [attr.aria-label]="key+'level' | translate">
+            <nz-option nzValue="" [nzLabel]="key+'anyLevel' | translate" />
+            @for (l of levels; track l) { <nz-option [nzValue]="l" [nzLabel]="levelLabel(l)" /> }
+          </nz-select>
+        }
+        <app-date-range class="dates" size="sm" [clearable]="true" [from]="from" [to]="to" [invalid]="reversed"
+          [label]="(key+'from' | translate) + ' – ' + (key+'to' | translate)"
+          (rangeChange)="from=$event.from;to=$event.to;filter()" />
+        <div class="ws-filter-actions">
+          @if (updated) {
+            @if (truncated) { <span class="ws-sub">{{key+'capped' | translate}}</span> }
+          }
+          <button nz-button nzType="text" nzSize="small" type="button" (click)="reset()">
+            <i nz-icon nzType="undo"></i>
+            <span>{{key+'reset' | translate}}</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    @if (focusNote) { <p role="status" class="ws-alert-error note-line">{{focusNote}}</p> }
+    @if (reversed) { <p role="alert" class="ws-alert-error note-line">{{key+'reversed' | translate}}</p> }
+    @if (error) {
+      <p role="alert" class="ws-alert-error note-line">{{error}} @if (updated) { {{key+'stale' | translate}} }
+        <button nz-button nzSize="small" type="button" (click)="refresh()">{{key+'retry' | translate}}</button>
+      </p>
     }
-  </div>
+
+    <section class="ws-table-pane" [attr.aria-busy]="loading">
+      <div class="ws-table-scroll results">
+        @if (shown.length) {
+          <div class="columns">
+            <span>{{key+(source==='current'?'observedAt':'start') | translate}}</span>
+            <span>{{key+'device' | translate}}</span>
+            <span>{{key+'event' | translate}}</span>
+            <span>{{key+'point' | translate}}</span>
+            <span>{{key+'duration' | translate}}</span>
+            <span>{{key+'status' | translate}}</span>
+          </div>
+          @for (row of shown; track row.id) {
+            <button type="button" class="app-tile entry" [class.is-on]="row===expanded" [id]="'alarm-row-'+$index"
+              [attr.aria-expanded]="row===expanded" [attr.aria-controls]="row===expanded ? 'alarm-details' : null"
+              (click)="expanded = row===expanded ? null : row">
+              <span class="when">{{row.start || '—'}}</span>
+              <strong>{{row.device || (key+'system' | translate)}}</strong>
+              <span class="event">
+                @if (row.level) { <em [class]="row.level">{{levelLabel(row.level)}}</em> }
+                <span>{{row.label || row.code || '—'}}</span>
+                @if (source!=='kernel') { <code>{{row.code}}</code> }
+              </span>
+              <span class="metric point" [class.unknown]="!row.knownPoint">
+                <small>{{key+'point' | translate}}</small>
+                <span>{{row.point}}</span>
+              </span>
+              <span class="metric duration" [class.unknown]="!row.measured">
+                <small>{{key+'duration' | translate}}</small>
+                <span>{{row.duration}}</span>
+              </span>
+              <span class="status" [class.cleared]="row.status==='cleared'" [class.active]="source==='current'">
+                <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="10" cy="10" r="8"/>
+                  @if (source==='current') { <path d="M10 6v5m0 3h.01"/> }
+                  @else if (row.status==='cleared') { <path d="m6 10 3 3 5-6"/> }
+                  @else { <path d="M10 5v5l3 2"/> }
+                </svg>
+                {{key+(source==='current'?'active':row.status) | translate}}
+              </span>
+              <svg class="arrow" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+            </button>
+            @if (row===expanded) {
+              <div class="detail" id="alarm-details" role="region" [attr.aria-labelledby]="'alarm-row-'+$index">
+                <p>{{row.label || row.code || '—'}}</p>
+                @if (source==='current' && row.device && row.type?.toLowerCase()==='rgv' && links.allowed('map')) {
+                  <button nz-button nzSize="small" type="button" [disabled]="loading || !!error" (click)="links.go({kind:'map',id:row.device})">{{key+'locateNow' | translate}} ↗</button>
+                }
+                <dl class="times">
+                  <div><dt>{{key+(source==='current'?'observedAt':'start') | translate}}</dt><dd>{{row.start || '—'}}</dd></div>
+                  @if (source !== 'current') {
+                    <div><dt>{{key+'end' | translate}}</dt><dd>{{row.end || '—'}}</dd></div>
+                  }
+                </dl>
+                <dl>
+                  <div><dt>{{key+'code' | translate}}</dt><dd>{{row.code ?? '—'}}</dd></div>
+                  <div><dt>{{key+'cellCode' | translate}}</dt><dd>{{row.cellCode || '—'}}</dd></div>
+                  <div><dt>{{key+'axis' | translate}}</dt><dd>{{row.facing || '—'}}</dd></div>
+                  <div><dt>{{key+'taskNo' | translate}}</dt><dd>{{row.taskNo || '—'}}</dd></div>
+                  <div><dt>{{key+'barcode' | translate}}</dt><dd>{{row.barcode || '—'}}</dd></div>
+                  <div><dt>{{key+'location' | translate}}</dt><dd>{{row.location || '—'}}</dd></div>
+                  <div><dt>{{key+'taskInfo' | translate}}</dt><dd>{{row.taskInfo || '—'}}</dd></div>
+                  @if (source==='kernel') {
+                    <div><dt>{{key+'site' | translate}}</dt><dd>{{row.siteId || '—'}}</dd></div>
+                    <div><dt>{{key+'kind' | translate}}</dt><dd>{{kindLabel(row)}}</dd></div>
+                    <div><dt>{{key+'layerCell' | translate}}</dt><dd>{{row.layer ?? '—'}} / {{row.cellIdx ?? '—'}}</dd></div>
+                    <div><dt>{{key+'route' | translate}}</dt><dd>{{row.routeId || '—'}}</dd></div>
+                  }
+                  <div><dt>{{key+'id' | translate}}</dt><dd>{{row.id}}</dd></div>
+                </dl>
+              </div>
+            }
+          }
+        } @else if (loading && !rows.length) {
+          <div class="skeleton" role="status" [attr.aria-label]="key+'loading' | translate"><nz-skeleton [nzTitle]="false" [nzParagraph]="{ rows: 5 }" /></div>
+        } @else if (loading || updated && !reversed) {
+          <div class="empty" role="status">{{key+(loading?'loading':rows.length?'noMatches':'empty') | translate}}</div>
+        }
+      </div>
+      @if (shown.length) {
+        <div class="ws-pager-bar">
+          <span>{{key+'matches' | translate}} <b>{{counts[status]}}</b></span>
+          <nz-pagination nzSize="small" [nzPageIndex]="page" [nzPageSize]="pageSize" [nzTotal]="counts[status]" [nzHideOnSinglePage]="false" (nzPageIndexChange)="show($event)" />
+        </div>
+      }
+    </section>
   }
 </section>

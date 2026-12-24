@@ -6,6 +6,15 @@ import { ExportService } from '@app/core/services/export.service';
 import { webApis } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { localAlarmTime } from '../alarms/alarm-record-metrics';
+import { NzInputModule } from 'ng-zorro-antd/input';
+import { DateFieldComponent } from '@app/shared/components/date/date-field.component';
+import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzIconModule } from 'ng-zorro-antd/icon';
+import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
+import { ActionButtonComponent, ActionResult } from '@app/shared/components/action-button/action-button.component';
+import { RollNumberComponent } from '@app/shared/components/roll-number/roll-number.component';
+import { SegmentComponent, SegmentItemDirective } from '@app/shared/components/segment/segment.component';
+import { NzPaginationModule } from 'ng-zorro-antd/pagination';
 
 interface ApplyRow {
   applyId: number;
@@ -26,9 +35,9 @@ interface ApplyPage {
 @Component({
   selector: 'app-apply-history',
   standalone: true,
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, NzButtonModule, NzIconModule, NzInputModule, NzTooltipModule, DateFieldComponent, NzPaginationModule, ActionButtonComponent, RollNumberComponent, SegmentComponent, SegmentItemDirective],
   templateUrl: './apply-history.component.html',
-  styleUrls: ['../alarms/alarms.component.scss', '../alarms/alarm-analysis.component.scss', '../alarms/charge-stats.component.scss'],
+  styleUrls: ['./apply-history.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ApplyHistoryComponent implements OnInit, OnDestroy {
@@ -49,7 +58,6 @@ export class ApplyHistoryComponent implements OnInit, OnDestroy {
   total = 0;
   rows: ApplyRow[] = [];
   loading = false;
-  exporting = false;
   error = '';
 
   ngOnInit(): void { this.today(); }
@@ -57,8 +65,20 @@ export class ApplyHistoryComponent implements OnInit, OnDestroy {
 
   get pages(): number { return Math.max(1, Math.ceil(this.total / this.pageSize)); }
 
+  /** 日期正好是今天或留空时选中对应快捷项 */
+  get quickDate(): 'today' | 'all' | null {
+    if (!this.date) return 'all';
+    return this.date === localAlarmTime(new Date()).slice(0, 10) ? 'today' : null;
+  }
+
   today(): void {
     this.date = localAlarmTime(new Date()).slice(0, 10);
+    this.load();
+  }
+
+  pickQuickDate(value: 'today' | 'all'): void {
+    if (value === 'today') return this.today();
+    this.date = '';
     this.load();
   }
 
@@ -71,27 +91,37 @@ export class ApplyHistoryComponent implements OnInit, OnDestroy {
     return this.http.get<ApplyPage>(webApis['default'] + '/api/applyhis', { params });
   }
 
-  load(page = 1): void {
+  load(page = 1): Promise<ActionResult> {
     this.request?.unsubscribe();
     this.page = page;
     this.error = '';
     this.loading = true;
+    let result: ActionResult = 'cancelled';
+    let done: (r: ActionResult) => void;
+    const settled = new Promise<ActionResult>(resolve => done = resolve);
     this.request = this.read((page - 1) * this.pageSize, this.pageSize)
       .pipe(timeout(12000), finalize(() => {
         this.loading = false;
         this.change.markForCheck();
+        done(result);
       }))
       .subscribe({
         next: data => {
           if (!Array.isArray(data?.items)) {
             this.error = this.key + 'failed';
+            result = 'failed';
             return;
           }
+          result = 'done';
           this.rows = data.items;
           this.total = data.total;
         },
-        error: () => this.error = this.key + 'failed'
+        error: () => {
+          result = 'failed';
+          this.error = this.key + 'failed';
+        }
       });
+    return settled;
   }
 
   cells(x: ApplyRow): unknown[] {
@@ -99,18 +129,14 @@ export class ApplyHistoryComponent implements OnInit, OnDestroy {
   }
 
   /** 导出当前条件下的全部记录，不只是本页 */
-  async export(): Promise<void> {
-    this.exporting = true;
+  async export(): Promise<ActionResult> {
     try {
       const data = await firstValueFrom(this.read(0, this.exportLimit).pipe(timeout(60000)));
       const name = [this.i18n.translate(this.key + 'title'), this.date].filter(Boolean).join('_');
-      await this.exporter.save(name, this.columns.map(c => this.i18n.translate(this.key + c)),
+      return await this.exporter.saveReport(name, this.columns.map(c => this.i18n.translate(this.key + c)),
         data.items.map(x => this.cells(x)), data.total > data.items.length);
-    } catch {
-      this.error = this.key + 'failed';
-    } finally {
-      this.exporting = false;
-      this.change.markForCheck();
+    } catch (e) {
+      return this.exporter.fail(e);
     }
   }
 }

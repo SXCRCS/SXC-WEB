@@ -1,12 +1,16 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, Output, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
+import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzIconModule } from 'ng-zorro-antd/icon';
+import { NzSelectModule } from 'ng-zorro-antd/select';
 import { CapacityMeter, CapacitySummary } from './capacity';
 
 @Component({
   selector: 'app-monitor-capacity',
   standalone: true,
-  imports: [DecimalPipe, TranslatePipe],
+  imports: [DecimalPipe, FormsModule, TranslatePipe, NzButtonModule, NzIconModule, NzSelectModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './capacity.component.html',
   styleUrls: ['./capacity.component.scss']
@@ -29,7 +33,9 @@ export class CapacityComponent implements OnChanges {
 
   @HostListener('document:pointerdown', ['$event'])
   onOutsidePointer(e: PointerEvent): void {
-    if (this.expanded && !this.host.nativeElement.contains(e.target as Node)) {
+    // 下拉面板挂在浮层容器里，点选项不算点到外面
+    const target = e.target as Element;
+    if (this.expanded && !this.host.nativeElement.contains(target) && !target.closest?.('.ant-select-dropdown')) {
       this.expanded = false;
     }
   }

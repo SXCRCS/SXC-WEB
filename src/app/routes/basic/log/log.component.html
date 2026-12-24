@@ -1,32 +1,166 @@
-<crud-template [selectable]="false" [addable]="false" [editable]="false" [deletable]="false" [defination]="defination" [api]="api">
-  <!--时间列-->
-  <ng-template #$time let-row>{{ row.time | date:'yyyy-MM-dd  HH:mm:ss' }}</ng-template>
-  <!--请求列-->
-  <ng-template #$request let-row>
-    <a [ngClass]="row.data && 'col-request'" (click)="data(row.data)">{{ row.request }}</a>
-  </ng-template>
-  <!--用户列-->
-  <ng-template #$operator let-row>
-    <div *ngIf="row.operator" class="col-operator">
-      <img [src]="row.operator.avatar || avatar">
-      <span>{{ row.operator.name }}</span>
-    </div>
-  </ng-template>
-  <!--报文框-->
-  <ng-template #$data let-data let-modalRef="modalRef">
-    <div class="request-dialog">
-      <div class="request-dialog__header">
-        <span>{{ 'routes.basic.log.data' | translate }}</span>
-        <button nz-button nzType="text" nzSize="small" [nz-tooltip]="'routes.basic.log.copy' | translate" (click)="copy(data)">
-          <i nz-icon nzType="copy"></i>
-        </button>
-      </div>
-      <div class="request-dialog__body">
-        <pre>{{ data }}</pre>
-      </div>
-      <div class="request-dialog__actions">
-        <button nz-button nzType="primary" (click)="modalRef.close()">{{ 'shared.dialog.ok' | translate | uppercase }}</button>
+<section class="ws-page" [attr.aria-label]="key+'title'|translate">
+  <header class="ws-topbar">
+    <div class="ws-topbar-l">
+      <h2 class="ws-title">{{key+'title'|translate}}</h2>
+      <div class="ws-kpi-group">
+        <span class="ws-kpi-pill tone-primary" [nz-tooltip]="rangeLabel">
+          <span class="ws-kpi-dot"></span>
+          {{key+'kpiTotal'|translate}}
+          <strong><app-roll-number [value]="total" /></strong>
+        </span>
+        <span class="ws-kpi-pill tone-blue" [nz-tooltip]="key+'kpiPageScope'|translate">
+          <span class="ws-kpi-dot"></span>
+          {{key+'kpiPayload'|translate}}
+          <strong><app-roll-number [value]="payloadCountOnPage" /></strong>
+        </span>
+        <span class="ws-kpi-pill tone-green" [nz-tooltip]="key+'kpiPageScope'|translate">
+          <span class="ws-kpi-dot"></span>
+          {{key+'kpiOperators'|translate}}
+          <strong><app-roll-number [value]="operatorCountOnPage" /></strong>
+        </span>
+        <span class="ws-kpi-pill tone-gray" [nz-tooltip]="key+'kpiPageScope'|translate">
+          <span class="ws-kpi-dot"></span>
+          {{key+'kpiIps'|translate}}
+          <strong><app-roll-number [value]="ipCountOnPage" /></strong>
+        </span>
       </div>
     </div>
-  </ng-template>
-</crud-template>
+    <div class="ws-topbar-r">
+      <app-action-button [label]="'shared.operation.reload'|translate" icon="reload" size="sm" [run]="() => loadLogs(page)" />
+      <app-action-button tone="primary" [label]="key+'export'|translate" icon="download" size="sm" [disabled]="!total" [run]="() => exportLogs()" />
+    </div>
+  </header>
+
+  <section class="ws-filter-bar">
+    <div class="ws-filter-row">
+      <app-segment size="sm" [value]="activePreset" (valueChange)="applyPreset($event)" [label]="key+'dateRange'|translate">
+        @for (p of presets; track p) {
+          <button [appSegmentItem]="p">{{key+'preset.'+p|translate}}</button>
+        }
+      </app-segment>
+      <app-date-range class="date-range" size="sm" [clearable]="true" [from]="timeFrom" [to]="timeTo" [label]="key+'dateRange'|translate" (rangeChange)="setRange($event)" />
+      <input nz-input nzSize="small" class="f-op" type="text" [(ngModel)]="operator" [placeholder]="key+'operatorPlaceholder'|translate" [attr.aria-label]="key+'operator'|translate" (keyup.enter)="search()">
+      <input nz-input nzSize="small" class="f-ip" type="text" [(ngModel)]="ipAddress" [placeholder]="key+'ipPlaceholder'|translate" [attr.aria-label]="key+'ip'|translate" (keyup.enter)="search()">
+      <input nz-input nzSize="small" class="f-msg" type="text" [(ngModel)]="message" [placeholder]="key+'messagePlaceholder'|translate" [attr.aria-label]="key+'message'|translate" (keyup.enter)="search()">
+      <div class="ws-filter-actions">
+        <button nz-button nzType="primary" nzSize="small" type="button" [disabled]="loading" (click)="search()">{{key+'search'|translate}}</button>
+        <button nz-button nzType="text" nzSize="small" type="button" (click)="resetFilters()">{{key+'reset'|translate}}</button>
+      </div>
+    </div>
+
+    @if (activeChips.length) {
+      <div class="ws-active-chips">
+        <span>{{key+'activeFilters'|translate}}</span>
+        @for (chip of activeChips; track chip.id) {
+          <span class="ws-chip">{{chip.label}} <button type="button" class="app-plain chip-close" [attr.aria-label]="(key+'clearFilters'|translate) + ' ' + chip.label" (click)="clearChip(chip.id)"><i nz-icon nzType="close"></i></button></span>
+        }
+        <button nz-button nzType="text" nzSize="small" type="button" (click)="resetFilters()">{{key+'clearFilters'|translate}}</button>
+      </div>
+    }
+  </section>
+
+  <section class="ws-table-pane" [attr.aria-busy]="loading">
+    @if (error) {
+      <div role="alert" class="ws-alert-error">{{error|translate}} <button nz-button nzSize="small" type="button" (click)="loadLogs(page)">{{'shared.operation.reload'|translate}}</button></div>
+    } @else {
+      <div class="ws-pane-bar">
+        <strong>{{rangeLabel}}</strong>
+        <span>{{loading ? (key+'loading'|translate) : (key+'count'|translate:{count: total})}}</span>
+      </div>
+
+      <div class="ws-table-scroll">
+        <table class="ws-table log-table">
+          <thead>
+            <tr>
+              <th>{{key+'time'|translate}}</th>
+              <th>{{key+'operator'|translate}}</th>
+              <th>{{key+'message'|translate}}</th>
+              <th>{{key+'request'|translate}}</th>
+              <th>{{key+'ip'|translate}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of rows; track item.key) {
+              <tr
+                [class.has-data]="item.hasData"
+                [class.expanded]="expandedKey === item.key"
+                (click)="toggleExpand(item)">
+                <td class="ws-mono time-col">{{item.timeText}}</td>
+                <td>
+                  @if (item.row.operator; as op) {
+                    <button type="button" class="app-tile actor-chip" (click)="pickOperator(op.name); $event.stopPropagation()">
+                      @if (op.avatar) {
+                        <img [src]="op.avatar" alt="">
+                      } @else {
+                        <span class="mini-av">{{initial(op.name)}}</span>
+                      }
+                      <span>{{op.name}}</span>
+                    </button>
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
+                <td class="wrap">{{item.row.message || '—'}}</td>
+                <td>
+                  <div class="req-cell">
+                    @if (item.req.method) {
+                      <span [class]="'app-tag ws-mono tone-' + item.req.tone">{{item.req.method}}</span>
+                    }
+                    <span class="req-path ws-mono" [attr.title]="item.req.path">{{item.req.path}}</span>
+                    @if (item.hasData) {
+                      <button nz-button nzSize="small" type="button" (click)="toggleExpand(item); $event.stopPropagation()">
+                        {{(expandedKey === item.key ? key+'hidePayload' : key+'viewPayload')|translate}}
+                      </button>
+                    }
+                  </div>
+                </td>
+                <td>
+                  @if (item.row.ipAddress) {
+                    <button type="button" class="app-plain ip-chip ws-mono" (click)="pickIp(item.row.ipAddress); $event.stopPropagation()">
+                      {{item.row.ipAddress}}
+                    </button>
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
+              </tr>
+
+              @if (expandedKey === item.key && item.hasData) {
+                <tr class="payload-row">
+                  <td colspan="5">
+                    <div class="payload-panel">
+                      <div class="payload-head">
+                        <div class="payload-meta">
+                          <strong>{{key+'data'|translate}}</strong>
+                          <span>{{key+'payloadStats'|translate:{lines: item.jsonLines, bytes: item.jsonBytes} }}</span>
+                        </div>
+                        <button nz-button nzSize="small" type="button" (click)="copyJson(item.formattedJson, $event)">
+                          {{key+'copy'|translate}}
+                        </button>
+                      </div>
+                      <pre class="payload-code">{{item.formattedJson}}</pre>
+                    </div>
+                  </td>
+                </tr>
+              }
+            } @empty {
+              @if (!loading) {
+                <tr><td class="none" colspan="5">{{'shared.data.empty'|translate}}</td></tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (total > 0) {
+        <div class="ws-pager-bar">
+          <span>{{key+'pageSummary'|translate:{total: total, page: page, pages: pages} }}</span>
+          <nz-pagination nzSize="small" nzShowSizeChanger
+            [nzPageIndex]="page" (nzPageIndexChange)="loadLogs($event)"
+            [nzPageSize]="pageSize" (nzPageSizeChange)="onPageSizeChange($event)"
+            [nzPageSizeOptions]="pageSizes" [nzTotal]="total" [nzDisabled]="loading" [nzHideOnSinglePage]="false" />
+        </div>
+      }
+    }
+  </section>
+</section>

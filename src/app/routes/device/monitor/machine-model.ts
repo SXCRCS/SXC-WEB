@@ -88,7 +88,6 @@ export class MachineModels {
   private previews = new Map<string, Record<string, BufferGeometry>>();
   private lifts = new Map<string, LiftKit>();
   private lines = new Map<string, ConveyorKit>();
-  private compoundParts = new Map<string, [BufferGeometry, BufferGeometry | null]>();
   private readonly primitives = { box: new BoxGeometry(1, 1, 1), tube: new CylinderGeometry(.5, .5, 1, 12) };
   private part(): Assembly { return new Assembly(this.primitives); }
 
@@ -197,66 +196,6 @@ export class MachineModels {
       stripes: stripes.build(), radius };
     this.lines.set(key, kit);
     return kit;
-  }
-
-  /** Full-span side members, owned by the frame rather than either matching device ID. */
-  private frameSides(batch: Assembly, w: number, d: number): Assembly {
-    const rail = .085 * w, pearl = '#eef5fc';
-    for (const sign of [-1, 1]) {
-      const x = sign * .455 * w;
-      batch.block(navy, x, -.12, 0, .95 * rail, 1.48, d)
-        .block(this.blue, x, .60, 0, rail, .82, d)
-        .block(pearl, x, 1.09, 0, .88 * rail, .14, d)
-        .block(edge, x - sign * .26 * rail, 1.19, 0, .24 * rail, .08, d);
-      for (const end of [-1, 1]) {
-        const z = end * (d * .5 - .48);
-        batch.block(safety, x, .84, z, rail + .04, .76, .96)
-          .block(channel, x, -.85, z, .98 * rail, .78, .15 * w)
-          .block(navy, x - sign * .1 * rail, -1.24, z, 1.18 * rail, .16, .19 * w);
-      }
-    }
-    return batch;
-  }
-
-  sharedConveyorFrame(w: number, d: number): BufferGeometry {
-    const key = 'frame:' + w + '/' + d;
-    if (!this.compoundParts.has(key)) this.compoundParts.set(key, [this.frameSides(this.part(), w, d).build(), null]);
-    return this.compoundParts.get(key)[0];
-  }
-
-  /** Station-local rollers and a separately addressable, unanimated embedded lift stage.
-   * The transverse strips sit between the roller axes and just below their crown.
-   * A neutral geometry never indicates confirmed low/high. */
-  embeddedConveyor(w: number, d: number, transfer: boolean, shared: boolean, lod: 0 | 1 | 2): [BufferGeometry, BufferGeometry | null] {
-    const key = [w,d,transfer,shared,lod].join('/');
-    const cached = this.compoundParts.get(key);
-    if (cached) return cached;
-    const bed = this.part(), stage = this.part();
-    if (!shared) this.frameSides(bed, w, d);
-    const span = shared ? d + .9 : d * .95;
-    const count = transfer ? 8 : Math.max(8, Math.min(36, Math.round(span / 1.25)));
-    const step = span / count, width = w * .81, radius = Math.min(step * .32, .42);
-    bed.block(deep, 0, .39, 0, width, 1.10, shared ? d : span);
-    for (let i = 0; i < count; i++) {
-      const z = (i - (count - 1) / 2) * step;
-      const color = i % 2 ? steel : edge;
-      if (lod === 0) bed.axle(color, 0, TRANSFER_TOP - radius, z, radius * 2, width);
-      else bed.block(color, 0, TRANSFER_TOP - .08, z, width, .16, radius * 2);
-    }
-    if (transfer) {
-      for (const position of [-2, 0, 2]) {
-        const z = position * step;
-        stage.block(channel, 0, .68, z, .76 * w, .22, .34 * step)
-          .block(edge, 0, TRANSFER_TOP - .14, z, .72 * w, .14, .22 * step)
-          .block(safety, 0, TRANSFER_TOP - .10, z, .79 * w, .20, .20 * step);
-        if (lod < 2) {
-          for (const x of [-.38 * w, .38 * w]) stage.block(safety, x, .92, z, .07 * w, .26, .28 * step);
-        }
-      }
-    }
-    const parts: [BufferGeometry, BufferGeometry | null] = [bed.build(), transfer ? stage.build() : null];
-    this.compoundParts.set(key, parts);
-    return parts;
   }
 
   lift(w: number, d: number): LiftKit {

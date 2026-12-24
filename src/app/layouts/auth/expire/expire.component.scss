@@ -16,7 +16,8 @@
   width: 100%;
   max-width: 480px;
   background: var(--app-bg-card);
-  border-radius: var(--app-radius-lg);
+  border-radius: var(--app-shape-lg);
+  corner-shape: var(--app-corner);
   box-shadow: var(--app-shadow);
 }
 

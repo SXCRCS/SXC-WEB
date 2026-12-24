@@ -1,9 +1,10 @@
-import { Component, EventEmitter, Output, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { appSettings } from '@app/core/services/setting.service';
 import { DialogService } from '@app/core/services/dialog.service';
 import { HttpService } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { RouterService } from '@app/core/services/router.service';
+import { ActionResult } from '@app/shared/components/action-button/action-button.component';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -53,8 +54,8 @@ export class MessageContentComponent {
   @Output('mark')
   public markEvent: EventEmitter<{ id: number[], flag: boolean, notify: boolean }> = new EventEmitter();
 
-  @Output('delete')
-  public deleteEvent: EventEmitter<number[]> = new EventEmitter();
+  @Input()
+  public remove: (id: number[]) => Promise<ActionResult>;
 
   public load = async (id: number) => {
     this._id = id;
@@ -87,9 +88,7 @@ export class MessageContentComponent {
     });
   };
 
-  public delete = () => {
-    this.deleteEvent.emit([this._id]);
-  };
+  public delete = () => this.remove([this._id]);
 
   public close = () => {
     this._routerService.navigate('/message');

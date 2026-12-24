@@ -139,8 +139,6 @@ export function buildUserOpStats(
     if (b[1].total !== a[1].total) return b[1].total - a[1].total;
     return a[0].localeCompare(b[0], 'zh-CN', { numeric: true });
   });
-  const maxOpTotal = sortedOps[0]?.[1].total ?? 1;
-
   const operators: OperatorRankItem[] = sortedOps.map(([operatorId, stat], idx) => {
     let topOpType = '';
     let topOpCount = 0;
@@ -151,6 +149,7 @@ export function buildUserOpStats(
       }
     }
     const displayName = operatorId || unknownOperatorLabel;
+    const sharePercent = totalCount ? (stat.total / totalCount) * 100 : 0;
     return {
       rank: idx + 1,
       operatorId,
@@ -159,9 +158,9 @@ export function buildUserOpStats(
       total: stat.total,
       done: stat.done,
       rejected: stat.rejected,
-      sharePercent: totalCount ? (stat.total / totalCount) * 100 : 0,
+      sharePercent,
       shareText: formatPct(stat.total, totalCount),
-      barWidthPercent: (stat.total / maxOpTotal) * 100,
+      barWidthPercent: sharePercent,
       doneRatio: stat.total ? (stat.done / stat.total) * 100 : 0,
       topOpType,
       topOpLabel: topOpType ? opLabelFn(topOpType) : '—',
@@ -170,17 +169,19 @@ export function buildUserOpStats(
   });
 
   const sortedActions = [...actionMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
-  const maxAction = sortedActions[0]?.[1] ?? 1;
 
-  const topActions: OpTypeStatItem[] = sortedActions.map(([opType, count]) => ({
-    opType,
-    label: opLabelFn(opType),
-    count,
-    sharePercent: totalCount ? (count / totalCount) * 100 : 0,
-    shareText: formatPct(count, totalCount),
-    barWidthPercent: (count / maxAction) * 100,
-    tone: opActionTone(opType)
-  }));
+  const topActions: OpTypeStatItem[] = sortedActions.map(([opType, count]) => {
+    const sharePercent = totalCount ? (count / totalCount) * 100 : 0;
+    return {
+      opType,
+      label: opLabelFn(opType),
+      count,
+      sharePercent,
+      shareText: formatPct(count, totalCount),
+      barWidthPercent: sharePercent,
+      tone: opActionTone(opType)
+    };
+  });
 
   return {
     totalCount,

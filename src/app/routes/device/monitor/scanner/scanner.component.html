@@ -16,7 +16,13 @@
     </nz-form-item>
   </form>
   <div class="scanner-actions">
-    <button nz-button nzType="primary" *ngIf="!!edit" [disabled]="form.invalid" (click)="save()">{{ 'routes.device.types.scanner.instructions.write' | translate | uppercase }}</button>
+    <app-action-button
+      *ngIf="!!edit"
+      tone="primary"
+      [label]="'routes.device.types.scanner.instructions.write' | translate"
+      [disabled]="form.invalid"
+      [confirm]="'action.ask.writeBarcode' | translate: { name: id, code: form.controls.barcode.value }"
+      [run]="save" />
     <button nz-button (click)="close()">{{ 'shared.dialog.cancel' | translate | uppercase }}</button>
   </div>
 </div>

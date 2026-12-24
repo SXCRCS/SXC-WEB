@@ -12,6 +12,8 @@ export class InstructionConfig {
     this._i18n = {
       'LanewayVirtual': 'routes.device.types.laneway.instructions.virtual',
       'ConveyorReceive': 'routes.device.types.conveyor.instructions.receive',
+      'ElevatorCarEnter': 'routes.device.types.elevator.instructions.carEnter',
+      'ElevatorCarExit': 'routes.device.types.elevator.instructions.carExit',
       'RgvMove': 'routes.device.types.railCar.instructions.move',
       'RgvPickup': 'routes.device.types.railCar.instructions.pickup',
       'RgvSend': 'routes.device.types.railCar.instructions.send'
@@ -31,3 +33,8 @@ export class InstructionConfig {
     return this._instruction;
   }
 }
+
+const typeKeys = new InstructionConfig().i18n;
+
+/** 设备指令类型的文案键；没有登记的类型原样返回 */
+export const instructionTypeKey = (type: string): string => typeKeys[type] ?? type;

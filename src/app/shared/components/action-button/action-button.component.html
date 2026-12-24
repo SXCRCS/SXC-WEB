@@ -1,0 +1,50 @@
+<span
+  class="wrap"
+  nz-tooltip
+  [nzTooltipTitle]="locked() || (tapped() ? ('action.holdTip' | translate) + hint() : hint())"
+  [nzTooltipVisible]="tapped() || undefined">
+  <button
+    #button
+    nz-button
+    nz-popconfirm
+    type="button"
+    [class.is-locked]="!!locked()"
+    [nzType]="nzType()"
+    [nzDanger]="tone() === 'danger'"
+    [nzSize]="size() === 'sm' ? 'small' : 'default'"
+    [disabled]="blocked()"
+    [attr.data-state]="current()"
+    [attr.aria-busy]="current() === 'busy'"
+    [attr.aria-description]="hold() ? ('action.holdTip' | translate) + hint() : null"
+    [nzPopconfirmTitle]="confirm()"
+    [nzPopconfirmTrigger]="confirm() && current() !== 'busy' ? 'click' : null"
+    [nzOkText]="label()"
+    [nzCancelText]="'action.back' | translate"
+    (nzOnConfirm)="execute()"
+    (click)="click()"
+    (pointerdown)="press($event)"
+    (pointerup)="release()"
+    (pointercancel)="release()"
+    (lostpointercapture)="release()"
+    (keydown.enter)="press($event)"
+    (keydown.space)="press($event)"
+    (keyup)="release()"
+    (blur)="release()"
+    (contextmenu)="hold() && $event.preventDefault()">
+    <span class="face" data-face="idle">
+      @if (locked()) {
+        <i nz-icon nzType="lock"></i>
+      } @else if (icon()) {
+        <i nz-icon [nzType]="icon()"></i>
+      }
+      {{ hold() ? ('action.holdTo' | translate: { name: label() }) : label() }}
+    </span>
+    <span class="face" data-face="busy">{{ busyLabel() || ('action.busy' | translate) }}</span>
+    <span class="face" data-face="done"><i nz-icon nzType="check"></i>{{ doneLabel() || ('action.done' | translate) }}</span>
+    <span class="face" data-face="failed"><i nz-icon nzType="close"></i>{{ 'action.failed' | translate }}</span>
+    <i class="line"></i>
+    @if (hold()) {
+      <span #fill class="fill" aria-hidden="true"><span>{{ 'action.holding' | translate }}</span></span>
+    }
+  </button>
+</span>

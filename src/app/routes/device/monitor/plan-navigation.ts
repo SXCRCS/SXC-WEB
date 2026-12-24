@@ -40,14 +40,17 @@ export class PlanNavigation {
     button(this.down, '向下滚动楼层', '⌄', () => this.stack.scrollBy({ top: 118 }));
     const key = this.key;
     key.textContent = '层 · 有货';
-    key.title = '已知有货货位数。感叹号表示该层有异常设备。';
     button(this.planar, '进入当前层平面图', '平面图', () => openPlan(Number(this.planar.dataset.floor)));
     this.nav.append(this.home, key, this.up, this.stack, this.down, this.planar);
     this.stack.className = 'level-list';
+    this.home.className = this.planar.className = 'ant-btn ant-btn-default ant-btn-sm';
+    this.up.className = this.down.className = 'ant-btn ant-btn-text ant-btn-sm';
+    this.machine.className = 'ant-input ant-input-sm';
     for (let i = count - 1; i >= 0; i--) {
       const node = document.createElement('button');
       const label = levelName(names[i], i, lang);
       button(node, '透视聚焦 ' + label, (i + 1) + 'F', () => this.change(i));
+      node.className = 'app-tile';
       node.dataset.level = String(i + 1);
       node.append(this.badges[i] = document.createElement('small'));
       this.stack.append(this.buttons[i] = node);
@@ -80,7 +83,6 @@ export class PlanNavigation {
     this.home.textContent = en ? 'All' : '全库';
     this.home.setAttribute('aria-label', en ? 'Show entire warehouse' : '显示全库透视');
     this.key.textContent = en ? 'F · Used' : '层 · 有货';
-    this.key.title = en ? 'Occupied locations, or an alert count if active' : '已知有货货位数。感叹号表示该层有异常设备。';
     this.up.setAttribute('aria-label', en ? 'Scroll levels up' : '向上滚动楼层');
     this.down.setAttribute('aria-label', en ? 'Scroll levels down' : '向下滚动楼层');
     this.planar.textContent = en ? '2D' : '平面图';
@@ -94,7 +96,10 @@ export class PlanNavigation {
   }
 
   mode(index: number, shaft = ''): void {
-    this.home.setAttribute('aria-pressed', String(index < 0 && !shaft));
+    const all = index < 0 && !shaft;
+    this.home.setAttribute('aria-pressed', String(all));
+    this.home.classList.toggle('ant-btn-primary', all);
+    this.home.classList.toggle('ant-btn-default', !all);
     this.planar.hidden = index < 0;
     // The live monitor repeats mode() on every packet. Never override a manual scroll
     // unless the inspected floor actually changed.
@@ -102,7 +107,10 @@ export class PlanNavigation {
     this.planar.dataset.floor = String(index);
     this.machine.value = shaft;
     this.status.hidden = !shaft;
-    this.buttons.forEach((btn, i) => btn.setAttribute('aria-pressed', String(index === i)));
+    this.buttons.forEach((btn, i) => {
+      btn.setAttribute('aria-pressed', String(index === i));
+      btn.classList.toggle('is-on', index === i);
+    });
     const current = this.buttons[index];
     if (recenter && current) this.stack.scrollTop = current.offsetTop - .5 * (this.stack.clientHeight - current.offsetHeight);
   }

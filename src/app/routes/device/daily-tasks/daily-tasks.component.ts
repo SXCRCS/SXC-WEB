@@ -1,5 +1,9 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { firstValueFrom, from, timeout } from 'rxjs';
+import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzIconModule } from 'ng-zorro-antd/icon';
+import { ActionButtonComponent, ActionResult } from '@app/shared/components/action-button/action-button.component';
+import { DateFieldComponent } from '@app/shared/components/date/date-field.component';
 import { HttpService } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
 
@@ -14,6 +18,7 @@ interface DailySummary {
 @Component({
   standalone: true,
   selector: 'app-daily-tasks',
+  imports: [NzButtonModule, NzIconModule, ActionButtonComponent, DateFieldComponent],
   templateUrl: './daily-tasks.component.html',
   styleUrls: ['./daily-tasks.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -35,7 +40,9 @@ export class DailyTasksComponent implements OnInit, OnDestroy {
 
   @HostListener('document:pointerdown', ['$event'])
   onOutsidePointer(e: PointerEvent): void {
-    if (this.expanded && !this.host.nativeElement.contains(e.target as Node)) {
+    // 日期面板挂在浮层容器里，选日期不算点到外面
+    const target = e.target as Element;
+    if (this.expanded && !this.host.nativeElement.contains(target) && !target.closest?.('.ant-picker-dropdown')) {
       this.expanded = false;
     }
   }
@@ -81,6 +88,12 @@ export class DailyTasksComponent implements OnInit, OnDestroy {
     const date = value.toISOString().slice(0, 10);
     if (date >= '1753-01-01' && date <= this.today) this.choose(date);
   }
+
+  /** 手动刷新：结果显示在按钮上；自动轮询仍直接走 refresh */
+  readonly manualRefresh = async (): Promise<ActionResult> => {
+    await this.refresh();
+    return this.failed ? 'failed' : 'done';
+  };
 
   async refresh(): Promise<void> {
     const seq = ++this.run;

@@ -15,7 +15,7 @@ export class ParamComponent {
 
   private _section: string = 'section1';
   private _debounce: any = debounce((key: string, value: any) => this._httpService.post('params', { key, value })
-    .catch(() => this._toastService.show(this._i18nService.translate('shared.notification.fail'))), 1000);
+    .catch(() => this._toastService.fail(this._i18nService.translate('shared.notification.fail'))), 1000);
   private _params: {
     p1?: string // 示例
   } = {};

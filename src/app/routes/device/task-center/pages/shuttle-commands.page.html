@@ -1,23 +1,28 @@
-<div class="cmd-shell">
-  <header class="cmd-topbar">
-    <h2>{{ key + 'title' | translate }}</h2>
-    <span class="sub-tag">{{ key + 'subtitle' | translate }}</span>
+<div class="ws-page">
+  <header class="ws-topbar">
+    <div class="ws-topbar-l">
+      <h2 class="ws-title">{{ key + 'title' | translate }}</h2>
+    </div>
+    <div class="ws-topbar-r">
+      <app-action-button [label]="(key + 'refresh') | translate" icon="reload" size="sm" [run]="reload" />
+    </div>
   </header>
 
-  <section class="cmd-filters">
-    <input type="search" inputmode="numeric" [value]="store.vehicle()" [placeholder]="key + 'vehicle' | translate"
-      [attr.aria-label]="key + 'vehicle' | translate" (change)="store.setFilters({ vehicle: $any($event.target).value })">
-    <input type="search" class="wide" [value]="store.jobId()" [placeholder]="key + 'jobId' | translate"
-      [attr.aria-label]="key + 'jobId' | translate" (change)="store.setFilters({ jobId: $any($event.target).value })">
-    <button type="button" class="refresh" [disabled]="store.loading()" (click)="store.refresh()">{{ key + 'refresh' | translate }}</button>
-    <span class="hint">{{ key + 'limitHint' | translate: { limit: store.limit } }}</span>
+  <section class="ws-filter-bar">
+    <div class="ws-filter-row">
+      <input nz-input type="text" inputmode="numeric" class="f-vehicle" [value]="store.vehicle()" [placeholder]="key + 'vehicle' | translate"
+        [attr.aria-label]="key + 'vehicle' | translate" (change)="store.setFilters({ vehicle: $any($event.target).value })">
+      <input nz-input type="text" class="f-job" [value]="store.jobId()" [placeholder]="key + 'jobId' | translate"
+        [attr.aria-label]="key + 'jobId' | translate" (change)="store.setFilters({ jobId: $any($event.target).value })">
+    </div>
   </section>
 
-  @if (store.error()) {
-    <div role="alert" class="error-line">{{ key + 'failed' | translate }}{{ store.error() }}</div>
-  }
-
-  <div class="cmd-table">
-    <app-device-task-table [tasks]="store.items()" [loading]="store.loading()" [supported]="store.supported()" />
-  </div>
+  <section class="ws-table-pane">
+    @if (store.error()) {
+      <div role="alert" class="ws-alert-error">{{ key + 'failed' | translate }}{{ store.error() }}</div>
+    }
+    <div class="ws-table-scroll">
+      <app-device-task-table [tasks]="store.items()" [loading]="store.loading()" [supported]="store.supported()" />
+    </div>
+  </section>
 </div>

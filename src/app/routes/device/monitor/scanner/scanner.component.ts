@@ -1,10 +1,10 @@
 import { Component, Input, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { FormGroup, Validators, FormBuilder } from '@angular/forms';
 import { NzModalRef } from 'ng-zorro-antd/modal';
-import { DialogService } from '@app/core/services/dialog.service';
 import { HttpService } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
 import { ToastService } from '@app/core/services/toast.service';
+import { ActionResult } from '@app/shared/components/action-button/action-button.component';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -27,7 +27,6 @@ export class MonitorScannerComponent implements OnInit {
 
   constructor(
     private _formBuilder: FormBuilder,
-    private _dialogService: DialogService,
     private _httpService: HttpService,
     private _i18nService: I18nService,
     private _toastService: ToastService,
@@ -74,7 +73,7 @@ export class MonitorScannerComponent implements OnInit {
       this._barcode = obj.barcode || '-';
       this._scanTime = obj.time || '-';
     } catch {
-      this._dialogService.actionAlert(this._i18nService.translate('shared.notification.barcodeReadFailed'));
+      this._toastService.fail(this._i18nService.translate('shared.notification.barcodeReadFailed'));
     } finally {
       this._loading = false;
       if (!this._edit) this._form.controls.barcode.setValue(this._barcode === '-' ? '' : this._barcode);
@@ -93,17 +92,17 @@ export class MonitorScannerComponent implements OnInit {
     }
   };
 
-  public save = async () => {
-    if (await this._dialogService.confirm(this._i18nService.translate('shared.notification.confirm'))) {
-      const res = await this._httpService.post('instructions', {
-        device: this.data.id,
-        parameters: this._form.controls.barcode.value
-      }).catch(() => undefined);
-      if (res !== undefined) {
-        this._toastService.show(this._i18nService.translate('shared.notification.success'));
-        this._modalRef.close();
-      }
+  public save = async (): Promise<ActionResult> => {
+    const res = await this._httpService.post('instructions', {
+      device: this.data.id,
+      parameters: this._form.controls.barcode.value
+    }).catch(() => undefined);
+    if (res === undefined) {
+      return 'failed';
     }
+    this._toastService.success(this._i18nService.translate('shared.notification.success'));
+    this._modalRef.close();
+    return 'done';
   };
 
   public close(): void {

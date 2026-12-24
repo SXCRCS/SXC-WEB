@@ -132,7 +132,7 @@
   .car.selected .ring, .unit.selected .unit-border { stroke-width: 2.6; stroke-linecap: round; }
   // 工业风：只留小圆角
   .goods { rx: 1.6px; stroke-width: 1; }
-  .cell .base, .charger, .charger-inner, .unit-border { rx: 1.6px; }
+  .cell .base, .charger, .unit-border { rx: 1.6px; }
   .beacon { rx: 3px; }
   .glow, .pulse { rx: 5px; }
   .cell-code:not(.on-goods) { fill: color-mix(in srgb, var(--canvas-axis) 82%, var(--slab)); }
@@ -175,9 +175,9 @@
   fill: var(--transfer-hub);
   stroke: color-mix(in srgb, var(--arrow) 52%, #b7cce2);
   stroke-width: .95;
-  transition: stroke .22s ease, fill .22s ease;
+  transition: stroke var(--app-dur-fast), fill var(--app-dur-fast);
 }
-.arrow-rail { fill: none; stroke: var(--arrow); stroke-width: 1.1; stroke-linecap: round; opacity: .22; transition: stroke .22s ease, opacity .22s ease; }
+.arrow-rail { fill: none; stroke: var(--arrow); stroke-width: 1.1; stroke-linecap: round; opacity: .22; transition: stroke var(--app-dur-fast), opacity var(--app-dur-fast); }
 .chev, .transfer-core {
   fill: var(--arrow);
   stroke: var(--arrow-halo);
@@ -187,10 +187,10 @@
   transform-box: fill-box;
   transform-origin: center;
   filter: drop-shadow(0 .5px .9px color-mix(in srgb, var(--arrow) 28%, transparent));
-  transition: fill .22s ease, stroke .22s ease, opacity .22s ease;
+  transition: fill var(--app-dur-fast), stroke var(--app-dur-fast), opacity var(--app-dur-fast);
 }
 .arrow-slash { fill: none; stroke: var(--arrow); stroke-width: 1.4; stroke-linecap: round; opacity: .85; }
-.rich-rail-led { stroke: var(--arrow); stroke-width: 1.4; stroke-linecap: round; opacity: .88; transition: stroke .22s ease, opacity .22s ease; }
+.rich-rail-led { stroke: var(--arrow); stroke-width: 1.4; stroke-linecap: round; opacity: .88; transition: stroke var(--app-dur-fast), opacity var(--app-dur-fast); }
 .far-arrow-line { stroke: var(--arrow); stroke-width: 2; stroke-linecap: round; opacity: .82; }
 
 .device.idle {
@@ -299,13 +299,6 @@
 .shelf-beams { stroke: color-mix(in srgb, var(--map-shelf-rim) 85%, var(--map-shelf)); stroke-width: 1.5; }
 .shelf-ends { fill: color-mix(in srgb, var(--map-shelf-rim) 85%, var(--map-car-dark)); pointer-events: none; }
 .charger { fill: var(--map-charger); }
-.charger-inner {
-  fill: none;
-  stroke: #ffffff;
-  stroke-width: .95;
-  opacity: .55;
-  pointer-events: none;
-}
 .goods { fill: var(--cargo); stroke: var(--map-goods-rim); stroke-width: 1.25; background: var(--cargo); }
 .cell-cargo {
   .cargo-badge-halo {
@@ -501,7 +494,6 @@
   }
 }
 .rail-car {
-  transition: transform .32s ease-out;
   .rcar-wheels-simple rect {
     fill: #3e4d5e;
     stroke: #9fb0c2;
@@ -539,6 +531,37 @@
     stroke-linejoin: round;
     opacity: .88;
   }
+  .rcar-dir-simple, .rcar-dir-rich {
+    transition: opacity .22s ease, stroke .22s ease;
+    &.dir-dim { opacity: .22; }
+    &.dir-active {
+      stroke: #18f5ff;
+      stroke-width: 1.75;
+      opacity: 1;
+      filter: drop-shadow(0 0 1.8px #18f5ff);
+    }
+  }
+  .rcar-fork-base {
+    .rcar-fork-base-beam {
+      fill: #273d57;
+      stroke: #13243a;
+      stroke-width: .55;
+    }
+    .rcar-fork-base-slot {
+      fill: #13243a;
+      opacity: .72;
+    }
+    .rcar-fork-roller {
+      stroke: #c6d8ea;
+      stroke-width: 1.1;
+      stroke-linecap: round;
+    }
+    &.rich .rcar-fork-base-beam {
+      fill: #1c3452;
+      stroke: #6f94bd;
+      stroke-width: .5;
+    }
+  }
   .rcar-fork-pad {
     fill: #3b4c60;
     opacity: .72;
@@ -574,10 +597,11 @@
 // 车壳、货箱外框、光晕及扩散环共用车辆状态色
 .car {
   --shuttle-led: #18f5ff;
-  transition: transform .32s ease-out;
+  transition: transform var(--app-dur-track) ease-out;
   text { fill: var(--map-car-dark); font-family: Consolas, monospace; font-weight: bold; letter-spacing: -.3px; }
   &.muted { --shuttle-led: #637388; }
   &.error { --shuttle-led: #ff4d4f; }
+  &.charging { --shuttle-led: var(--state-charging); }
   .beacon { stroke: var(--surface); stroke-width: 2; }
   .active-id {
     font-size: 18px;
@@ -598,12 +622,20 @@
 }
 // 单叉轨道车仅对其 SVG 局部坐标加平滑过渡，不影响外层画布的拖动/缩放响应
 .rail-car {
-  transition: transform .16s linear;
+  transition: transform calc(var(--app-dur-track) / 2) linear;
+}
+.rcar-fork-mid {
+  opacity: 0;
+  transition: transform .52s cubic-bezier(.32, 0, .18, 1), opacity .18s ease;
+  &.active { opacity: 1; }
+}
+.rcar-fork-stage, .rcar-cargo {
+  transition: transform .52s cubic-bezier(.32, 0, .18, 1);
 }
 @keyframes car-pulse { from { transform: scale(1); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
 @keyframes route-flow { from { stroke-dashoffset: 120; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .car, .rail-car { transition: none; }
+  .car, .rail-car, .rcar-fork-mid, .rcar-fork-stage, .rcar-cargo { transition: none; }
   .path .flow, .car .pulse, .edge-flow, .device.alarm .edge, .device.alarm .edge-glow,
   .chev, .transfer-core, .arrow-rail, .rich-rail-led, .far-arrow-line { animation: none; }
 }
@@ -699,7 +731,7 @@
   stroke: #fff; stroke-width: 3;
 }
 .pick-footprint.pick-source { stroke: #72f9b0; stroke-width: 3; fill: rgba(0, 105, 73, .83); }
-.floor-bar, .dock-island, .zoom-bar, .route-switch, .route-key, .traffic-strip, .route-summary, .block-summary {
+.floor-bar, .dock-island, .zoom-bar, .route-key, .traffic-strip, .route-summary, .block-summary {
   display: flex;
   align-items: center;
 }
@@ -727,7 +759,8 @@
   backdrop-filter: blur(12px) saturate(1.25);
   -webkit-backdrop-filter: blur(12px) saturate(1.25);
   border: 1px solid color-mix(in srgb, var(--app-border) 82%, transparent);
-  border-radius: 10px;
+  border-radius: var(--app-shape);
+  corner-shape: var(--app-corner);
   box-shadow: 0 4px 16px rgba(0, 0, 0, .08), inset 0 1px 0 color-mix(in srgb, #fff 30%, transparent);
 }
 .dock-controls {
@@ -759,12 +792,12 @@
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid color-mix(in srgb, var(--app-border) 80%, transparent);
-  border-radius: 10px;
+  border-radius: var(--app-shape);
+  corner-shape: var(--app-corner);
   box-shadow: 0 4px 14px rgba(0, 0, 0, .08);
   .route-summary, .block-summary { gap: 5px; padding: 2px 7px; }
   .route-summary {
     i { width: 12px; border-top: 3px solid var(--ink); border-radius: 4px; }
-    &.focused { background: var(--app-primary-bg); box-shadow: inset 0 0 0 1px var(--ink); }
   }
   .block-summary {
     flex-wrap: wrap;
@@ -776,24 +809,7 @@
     span { color: var(--app-text-2); }
   }
 }
-button {
-  color: inherit;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  border-radius: 5px;
-  &:hover:not(:disabled) { background: var(--app-bg-hover); color: var(--app-primary); }
-  &:disabled { opacity: .45; cursor: default; }
-}
-.route-switch {
-  padding: 2px;
-  gap: 2px;
-  background: color-mix(in srgb, var(--app-bg) 70%, transparent);
-  border: 1px solid var(--app-border-split);
-  border-radius: 7px;
-  button { padding: 2px 8px; white-space: nowrap; font-size: 11px; }
-  [aria-pressed=true] { color: #fff; background: var(--app-primary); }
-}
+
 .route-key {
   gap: 5px;
   white-space: nowrap;
@@ -803,15 +819,16 @@ button {
 }
 .route-summary, .route-status {
   font-variant-numeric: tabular-nums;
-  color: var(--app-text-3);
   white-space: nowrap;
 }
+span.route-summary, .route-status {
+  color: var(--app-text-3);
+}
 .zoom-bar {
-  border-radius: 7px;
+  border-radius: var(--app-shape);
+  corner-shape: var(--app-corner);
   background: color-mix(in srgb, var(--app-bg) 60%, transparent);
   border: 1px solid var(--app-border-split);
-  button { min-width: 26px; height: 24px; padding: 0 5px; font-size: 11px; }
-  button:first-child, button:last-child { font-size: 14px; padding: 0; }
 }
 
 .task-pin {

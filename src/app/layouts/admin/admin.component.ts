@@ -210,12 +210,20 @@ export class AdminComponent implements OnDestroy {
     return (url && MENU_ROUTE_VISUALS[url]?.icon) || this.icon(item.icon);
   }
 
+  // 侧栏只有白绿主题是浅底
   public menuIconColor(item: RouterItem): string {
-    const url = this.normalizedUrl(item);
-    const entry = url ? MENU_ROUTE_VISUALS[url] : undefined;
-    const lightSider = this.theme === 'green';
-    if (entry) return lightSider ? entry.light : entry.dark;
-    return lightSider ? '#1677ff' : '#60a5fa';
+    return this.routeColor(item, this.theme === 'green');
+  }
+
+  // 顶栏只有深色主题是深底
+  public pageIconColor(item: RouterItem): string {
+    return this.routeColor(item, this.theme !== 'dark');
+  }
+
+  private routeColor(item: RouterItem, onLight: boolean): string {
+    const entry = MENU_ROUTE_VISUALS[this.normalizedUrl(item)];
+    if (entry) return onLight ? entry.light : entry.dark;
+    return onLight ? '#1677ff' : '#60a5fa';
   }
 
   private _groupsSource: RouterItem[] = null;
@@ -443,7 +451,7 @@ export class AdminComponent implements OnDestroy {
         notify: async () => {
           await refresh();
           if (this.messages.count > 0) {
-            this._toastService.show(this._i18nService.translate('layouts.admin.message.notify'));
+            this._toastService.info(this._i18nService.translate('layouts.admin.message.notify'));
           }
         }
       }).catch(e => {

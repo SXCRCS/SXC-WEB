@@ -1,6 +1,7 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { I18nService } from '@app/core/services/i18n.service';
 import { MediaService } from '@app/core/services/media.service';
+import { PressFeedbackService } from '@app/core/services/press-feedback.service';
 import { ThemeService } from '@app/core/services/theme.service';
 
 @Component({
@@ -16,6 +17,7 @@ export class AppComponent {
 
   constructor(
     _i18nService: I18nService, // 启动时实例化以初始化默认语言
+    _pressFeedbackService: PressFeedbackService, // 启动时实例化以挂上全站按压回弹
     private _mediaService: MediaService,
     private _themeService: ThemeService
   ) {

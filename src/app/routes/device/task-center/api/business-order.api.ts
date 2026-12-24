@@ -22,8 +22,10 @@ export class BusinessOrderApi {
   private readonly http = inject(HttpService);
   private readonly httpClient = inject(HttpClient);
 
-  list(query: BusinessOrderQuery = {}): Promise<unknown> {
+  /** 未完成的业务单；已完成、已取消的在历史任务记录里查 */
+  listOpen(query: BusinessOrderQuery = {}): Promise<unknown> {
     const params: Record<string, string> = {
+      open: 'true',
       sort: query.sort || '~beginTime',
       offset: String(query.offset ?? 0),
       limit: String(query.limit ?? 30)

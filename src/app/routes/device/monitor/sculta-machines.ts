@@ -19,8 +19,12 @@ export interface ScultaLiftParts {
 
 export interface ScultaForkRgvParts {
   body: BufferGeometry;
+  forkBase: BufferGeometry;
+  forkMid: BufferGeometry;
+  forkTop: BufferGeometry;
   indicator: BufferGeometry;
   top: number;
+  forkCenterZ: number;
 }
 
 export interface ScultaScannerParts {
@@ -452,18 +456,50 @@ export async function loadScultaForkRgv(
     .multiply(new Matrix4().makeTranslation(0, 0, 0.10));
 
   const body = new BakedBatch();
+  const forkBase = new BakedBatch();
+  const forkMid = new BakedBatch();
+  const forkTop = new BakedBatch();
   const indicator = new BakedBatch();
   const findGroup = (name: string): Object3D | undefined => root.getObjectByName(name);
 
-  for (const name of ['kit_chassis', 'kit_lift', 'kit_fork_mid', 'kit_fork_top']) {
-    appendSubtree(findGroup(name), fit, lightDir, dark, () => ({ batch: body }));
+  appendSubtree(findGroup('kit_chassis'), fit, lightDir, dark, () => ({ batch: body }));
+  appendSubtree(findGroup('kit_lift'), fit, lightDir, dark, () => ({ batch: forkBase }));
+  // Telescoping inner chrome hydraulic piston rods tucked inside kit_chassis lift_rods at rest.
+  const pistonSteel = new Color('#c2d3e5');
+  for (const rx of [-0.48, 0.48]) {
+    for (const ry of [-0.58, 0.26]) {
+      forkBase.appendBox(
+        -rx * sx,
+        0.5725 * sy + FLOOR_Y,
+        (ry - 0.10) * sz,
+        0.038 * sx,
+        0.125 * sy,
+        0.038 * sz,
+        pistonSteel,
+        false,
+        lightDir,
+        dark
+      );
+    }
   }
+  appendSubtree(findGroup('kit_fork_mid'), fit, lightDir, dark, () => ({ batch: forkMid }));
+  appendSubtree(findGroup('kit_fork_top'), fit, lightDir, dark, () => ({ batch: forkTop }));
   appendSubtree(findGroup('kit_led'), fit, lightDir, dark, () => ({ batch: indicator, overrideWhite: true }));
+
+  const forkTopGeom = forkTop.build();
+  forkTopGeom.computeBoundingBox();
+  const forkCenterZ = forkTopGeom.boundingBox
+    ? (forkTopGeom.boundingBox.min.z + forkTopGeom.boundingBox.max.z) / 2
+    : -0.26 * sz;
 
   return {
     body: body.build(),
+    forkBase: forkBase.build(),
+    forkMid: forkMid.build(),
+    forkTop: forkTopGeom,
     indicator: indicator.build(),
-    top: TRANSFER_TOP
+    top: TRANSFER_TOP,
+    forkCenterZ
   };
 }
 

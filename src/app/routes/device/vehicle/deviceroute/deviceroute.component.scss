@@ -1,5 +1,508 @@
-/* lishuo 路径状态 */
+// 出入库通路：外壳、卡片、标签用全局样式，这里只写左侧出入口列表和右侧导图
 :host {
   display: block;
   height: 100%;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+// ===== Spin 容器 =====
+.corridor-spin {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+
+  ::ng-deep .ant-spin-container {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+// ===== 左右双栏主体 =====
+.corridor-workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 12px;
+  overflow: hidden;
+}
+
+.rail-controls {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px 9px;
+  border-bottom: 1px solid var(--app-border-split);
+}
+
+.rail-search {
+  width: 100%;
+}
+
+.rail-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rail-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rail-group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 8px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--app-text-3);
+  letter-spacing: 0.02em;
+}
+
+.port-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 9px;
+  font-size: 12.5px;
+
+  &:not(.is-on):not(:hover) { border-color: transparent; }
+  &.is-on { font-weight: 600; }
+}
+
+.port-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rail-empty {
+  padding: 20px 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--app-text-3);
+}
+
+// ===== 右栏主区 =====
+.corridor-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+// ===== 上卡：思维导图卡片（折叠态贴合内容高度；展开态占满剩余空间） =====
+.mindmap-card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+  overflow: hidden;
+
+  &.is-expanded {
+    flex: 1;
+    min-height: 0;
+  }
+
+  &.skeleton-pad {
+    flex: 1;
+    padding: 22px;
+  }
+
+  &.empty-box {
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    color: var(--app-text-3);
+  }
+}
+
+.card-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+}
+
+.head-conclusion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+
+  strong {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--app-text);
+  }
+}
+
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--app-text-2);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.l-line {
+  display: inline-block;
+  width: 22px;
+  height: 0;
+  border-top-width: 2.5px;
+
+  &.is-ok {
+    border-top-style: solid;
+    border-top-color: var(--app-success);
+  }
+
+  &.is-unhealthy {
+    border-top-style: dashed;
+    border-top-color: var(--app-orange);
+  }
+
+  &.is-disabled {
+    border-top-style: dotted;
+    border-top-color: var(--app-error);
+  }
+}
+
+// ===== SVG 思维导图区 =====
+.mindmap-svg-wrap {
+  flex: 1;
+  min-height: 128px;
+  overflow: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 8px 4px;
+
+  &.is-compact {
+    flex: none;
+    max-height: 46vh;
+  }
+}
+
+.mindmap-svg {
+  display: block;
+  max-width: none;
+  flex: none;
+}
+
+.svg-edge-group {
+  .edge-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 16;
+  }
+
+  .edge-line {
+    fill: none;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: stroke-width var(--app-dur-fast) var(--app-ease-out);
+
+    &.st-ok {
+      stroke: var(--app-success);
+    }
+
+    &.st-unhealthy {
+      stroke: var(--app-orange);
+      stroke-dasharray: 7 4;
+    }
+
+    &.st-disabled {
+      stroke: var(--app-error);
+      stroke-dasharray: 2.2 4.5;
+      stroke-width: 3;
+    }
+  }
+
+  &.is-clickable {
+    cursor: pointer;
+
+    &:hover .edge-line {
+      stroke-width: 3.6;
+    }
+  }
+
+  &.is-selected .edge-line {
+    stroke-width: 4.2;
+    filter: drop-shadow(0 0 3px color-mix(in srgb, var(--app-primary) 45%, transparent));
+  }
+}
+
+.svg-node {
+  cursor: pointer;
+
+  rect {
+    fill: var(--app-bg-table-header);
+    stroke: var(--app-border);
+    stroke-width: 1.2;
+    transition: stroke var(--app-dur-fast) var(--app-ease-out), fill var(--app-dur-fast) var(--app-ease-out);
+  }
+
+  text {
+    fill: var(--app-text);
+    font-size: 12px;
+    font-weight: 550;
+    font-family: 'SFMono-Regular', Consolas, ui-monospace, system-ui, sans-serif;
+    user-select: none;
+  }
+
+  &.kind-summary rect {
+    stroke-dasharray: 4 3;
+  }
+
+  &.st-unhealthy rect {
+    fill: var(--app-warning-bg);
+    stroke: var(--app-orange);
+    stroke-width: 1.5;
+  }
+
+  &.st-unhealthy text {
+    fill: var(--app-orange-text, var(--app-orange));
+    font-weight: 650;
+  }
+
+  &.st-disabled rect {
+    fill: var(--app-error-bg);
+    stroke: var(--app-error);
+    stroke-width: 1.5;
+  }
+
+  &.st-disabled text {
+    fill: var(--app-error);
+    font-weight: 650;
+  }
+
+  &.st-manual rect {
+    stroke: var(--app-orange);
+    stroke-dasharray: 4 3;
+    stroke-width: 1.4;
+  }
+
+  &:hover rect {
+    stroke: var(--app-primary);
+  }
+}
+
+// ===== 紧贴画布底部的选中段详情与单段启停条 =====
+.edge-inspector {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: var(--app-bg-table-header);
+  border: 1px solid var(--app-border-split);
+  border-radius: var(--app-shape);
+  corner-shape: var(--app-corner);
+
+  &.st-disabled {
+    border-color: color-mix(in srgb, var(--app-error) 35%, transparent);
+    background: color-mix(in srgb, var(--app-error) 4%, var(--app-bg-card));
+  }
+
+  &.st-unhealthy {
+    border-color: color-mix(in srgb, var(--app-orange) 40%, transparent);
+    background: color-mix(in srgb, var(--app-orange) 5%, var(--app-bg-card));
+  }
+}
+
+.insp-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.insp-top {
+  display: flex;
+  align-items: center;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+}
+
+.insp-route {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--app-text);
+}
+
+.insp-reason {
+  font-size: 12.5px;
+  color: var(--app-text);
+}
+
+.insp-history {
+  font-size: 11.5px;
+  color: var(--app-text-3);
+}
+
+// ===== 下卡：异常段明细 + 各层通路概览矩阵 =====
+.overview-card {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 18px;
+}
+
+.ov-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ov-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ov-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--app-text);
+}
+
+.issue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.issue-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 12.5px;
+}
+
+.issue-route {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--app-text);
+  white-space: nowrap;
+}
+
+.issue-reason {
+  flex: 1;
+  min-width: 140px;
+  color: var(--app-text-2);
+}
+
+.issue-time {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--app-text-3);
+  white-space: nowrap;
+}
+
+.layer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+  gap: 8px;
+}
+
+.layer-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 11px;
+
+  &.st-degraded:not(:hover),
+  &.st-unhealthy:not(:hover) {
+    border-color: color-mix(in srgb, var(--app-orange) 42%, transparent);
+    background: color-mix(in srgb, var(--app-orange) 6%, var(--app-bg-card));
+  }
+
+  &.st-blocked:not(:hover) {
+    border-color: color-mix(in srgb, var(--app-error) 42%, transparent);
+    background: color-mix(in srgb, var(--app-error) 6%, var(--app-bg-card));
+  }
+}
+
+.layer-chip-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.layer-chip-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--app-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer-chip-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--app-text-3);
+}
+
+.layer-state {
+  font-weight: 700;
+
+  &.tone-green { color: var(--app-success-text, var(--app-success)); }
+  &.tone-orange { color: var(--app-orange-text, var(--app-orange)); }
+  &.tone-red { color: var(--app-error); }
+}
+
+// ===== 窄屏自适应堆叠 =====
+@container (max-width: 860px) {
+  .corridor-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .port-rail {
+    max-height: 200px;
+  }
 }

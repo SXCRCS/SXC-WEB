@@ -4,6 +4,7 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzModalRef } from 'ng-zorro-antd/modal';
+import { ActionButtonComponent, ActionResult } from '@app/shared/components/action-button/action-button.component';
 
 export interface CreateOrderDialogData {
   submitFn: (device: string, barcode: string) => Promise<boolean>;
@@ -12,29 +13,29 @@ export interface CreateOrderDialogData {
 @Component({
   selector: 'app-create-order-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, NzButtonModule, NzFormModule, NzInputModule],
+  imports: [ReactiveFormsModule, NzButtonModule, NzFormModule, NzInputModule, ActionButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="dlg-wrap">
       <h3 class="dlg-title">新建业务控制单 (L1)</h3>
-      <form nz-form nzLayout="vertical" [formGroup]="form" (ngSubmit)="submit()">
+      <form nz-form nzLayout="vertical" [formGroup]="form">
         <nz-form-item>
           <nz-form-label nzRequired>请求站台 / 设备编号</nz-form-label>
           <nz-form-control nzErrorTip="请输入设备编号">
-            <input nz-input formControlName="device" placeholder="例如 12001" />
+            <input nz-input formControlName="device" placeholder="例如 12001" (keydown.enter)="submit()" />
           </nz-form-control>
         </nz-form-item>
 
         <nz-form-item>
           <nz-form-label nzRequired>托盘条码</nz-form-label>
           <nz-form-control nzErrorTip="请输入托盘条码">
-            <input nz-input formControlName="barcode" placeholder="例如 P20260001" />
+            <input nz-input formControlName="barcode" placeholder="例如 P20260001" (keydown.enter)="submit()" />
           </nz-form-control>
         </nz-form-item>
 
         <div class="dlg-foot">
           <button nz-button type="button" [disabled]="saving" (click)="modal.close(false)">取消</button>
-          <button nz-button nzType="primary" type="submit" [nzLoading]="saving">确认下发</button>
+          <app-action-button label="确认下发" busyLabel="下发中" doneLabel="已下发" tone="primary" [run]="submit" />
         </div>
       </form>
     </div>
@@ -58,11 +59,11 @@ export class CreateOrderDialogComponent {
     barcode: ['', [Validators.required]]
   });
 
-  async submit(): Promise<void> {
-    if (this.saving) return;
+  readonly submit = async (): Promise<ActionResult> => {
+    if (this.saving) return 'cancelled';
     if (this.form.invalid) {
       Object.values(this.form.controls).forEach(c => { c.markAsDirty(); c.updateValueAndValidity(); });
-      return;
+      return 'cancelled';
     }
     this.saving = true;
     try {
@@ -70,10 +71,12 @@ export class CreateOrderDialogComponent {
         String(this.form.value.device || '').trim(),
         String(this.form.value.barcode || '').trim()
       );
-      if (ok) this.modal.close(true);
+      if (!ok) return 'failed';
+      this.modal.close(true);
+      return 'done';
     } finally {
       this.saving = false;
       this.cdr.markForCheck();
     }
-  }
+  };
 }

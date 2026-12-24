@@ -2,6 +2,12 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, OnDestro
 import { HttpClient } from '@angular/common/http';
 import { TranslatePipe } from '@ngx-translate/core';
 import { finalize, Subscription, timeout } from 'rxjs';
+import { NzSkeletonModule } from 'ng-zorro-antd/skeleton';
+import { DateFieldComponent } from '@app/shared/components/date/date-field.component';
+import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzIconModule } from 'ng-zorro-antd/icon';
+import { ActionButtonComponent, ActionResult } from '@app/shared/components/action-button/action-button.component';
+import { SegmentComponent, SegmentItemDirective } from '@app/shared/components/segment/segment.component';
 import { ExportService } from '@app/core/services/export.service';
 import { webApis } from '@app/core/services/http.service';
 import { I18nService } from '@app/core/services/i18n.service';
@@ -41,9 +47,9 @@ interface ChargeStats {
 @Component({
   selector: 'app-charge-stats',
   standalone: true,
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, NzButtonModule, NzIconModule, NzSkeletonModule, DateFieldComponent, ActionButtonComponent, SegmentComponent, SegmentItemDirective],
   templateUrl: './charge-stats.component.html',
-  styleUrls: ['./alarm-analysis.component.scss', './charge-stats.component.scss'],
+  styleUrls: ['./alarm-analysis.page.scss', './charge-stats.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ChargeStatsComponent implements OnInit, OnDestroy {
@@ -67,7 +73,7 @@ export class ChargeStatsComponent implements OnInit, OnDestroy {
   ngOnInit(): void { this.load(); }
   ngOnDestroy(): void { this.request?.unsubscribe(); }
 
-  load(period = this.period, date = this.date): void {
+  load(period = this.period, date = this.date): Promise<ActionResult> {
     this.request?.unsubscribe();
     this.period = period;
     this.date = date;
@@ -75,26 +81,36 @@ export class ChargeStatsComponent implements OnInit, OnDestroy {
     this.error = '';
     if (date && !validDate(date)) {
       this.error = this.common + 'invalidDate';
-      return;
+      return Promise.resolve('failed');
     }
     this.loading = true;
+    let result: ActionResult = 'cancelled';
+    let done: (r: ActionResult) => void;
+    const settled = new Promise<ActionResult>(resolve => done = resolve);
     this.request = this.http.get<ChargeStats>(webApis['default'] + '/api/kernel/charge-stats', {params: {period, ...(date && {date})}})
       .pipe(timeout(12000), finalize(() => {
         this.loading = false;
         this.change.markForCheck();
+        done(result);
       }))
       .subscribe({
         next: data => {
           if (data?.period !== period || ![data.from, data.until, data.siteToday].every(validDate) ||
               !Array.isArray(data.vehicles) || !Array.isArray(data.items)) {
             this.error = this.key + 'invalid';
+            result = 'failed';
             return;
           }
+          result = 'done';
           this.today = data.siteToday;
           this.data = {...data, ...neighbours(period, data.from, data.until, data.siteToday)};
         },
-        error: () => this.error = this.key + 'failed'
+        error: () => {
+          result = 'failed';
+          this.error = this.key + 'failed';
+        }
       });
+    return settled;
   }
 
   time(value: string | null): string { return value ? value.replace('T', ' ') : ''; }
@@ -111,12 +127,12 @@ export class ChargeStatsComponent implements OnInit, OnDestroy {
     return [x.rmsId, x.chargerCode, this.time(x.startAt), this.time(x.endAt), this.soc(x.startSoc), this.soc(x.endSoc)];
   }
 
-  export(kind: 'vehicles' | 'items'): void {
+  export(kind: 'vehicles' | 'items'): Promise<ActionResult> {
     const r = this.data;
     const summary = kind === 'vehicles';
     const columns = summary ? this.vehicleColumns : this.itemColumns;
     const name = [this.i18n.translate(this.key + kind), r.from, r.last].join('_');
-    void this.exporter.save(name, columns.map(c => this.i18n.translate(this.key + c)),
+    return this.exporter.saveReport(name, columns.map(c => this.i18n.translate(this.key + c)),
       summary ? r.vehicles.map(v => this.vehicleCells(v)) : r.items.map(x => this.itemCells(x)), !summary && r.truncated);
   }
 }

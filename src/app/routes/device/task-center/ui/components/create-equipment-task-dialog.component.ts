@@ -6,7 +6,8 @@ import { NzModalRef } from 'ng-zorro-antd/modal';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzSwitchModule } from 'ng-zorro-antd/switch';
 import type { KernelVehicleSummary } from '../../models/task-center.models';
-import { SmartActionBtnComponent } from '../controls/smart-action-btn.component';
+import { ActionButtonComponent, ActionResult } from '@app/shared/components/action-button/action-button.component';
+import { NzButtonModule } from 'ng-zorro-antd/button';
 
 export interface CreateEquipmentTaskDialogData {
   devices: string[];
@@ -41,16 +42,14 @@ const LAYERS = Array.from({ length: 11 }, (_, i) => i + 1);
 @Component({
   selector: 'app-create-equipment-task-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, NzFormModule, NzInputModule, NzSelectModule, NzSwitchModule, SmartActionBtnComponent],
+  imports: [ReactiveFormsModule, NzFormModule, NzInputModule, NzSelectModule, NzSwitchModule, NzButtonModule, ActionButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="dlg-wrap">
       <div class="dlg-head">
         <div class="dlg-title-row">
           <h3 class="dlg-title">下发固定设备指令</h3>
-          <span class="dlg-badge">L2 PLC</span>
         </div>
-        <p class="hint">仅针对输送线 / 提升机 / 单叉轨道车；四向车调度请使用调度工作台「人工指令」。</p>
       </div>
 
       <form nz-form nzLayout="vertical" [formGroup]="form" (ngSubmit)="submit()">
@@ -110,7 +109,6 @@ const LAYERS = Array.from({ length: 11 }, (_, i) => i + 1);
         }
 
         @if (isChangeLayer) {
-          <div class="info-note">不指定目标格时，系统按层均衡的选点规则在目标层选停车格（离提升机最近的空闲自由避让点）。</div>
           <nz-form-item>
             <div class="switch-row">
               <span class="switch-label">人工指定目标格</span>
@@ -155,18 +153,8 @@ const LAYERS = Array.from({ length: 11 }, (_, i) => i + 1);
         </nz-form-item>
 
         <div class="dlg-foot">
-          <app-smart-action-btn
-            label="取消"
-            tone="default"
-            [disabled]="saving"
-            (clicked)="modal.close(false)" />
-          <app-smart-action-btn
-            label="确认下发"
-            loadingLabel="下发中…"
-            icon="send"
-            tone="primary"
-            [state]="saving ? 'loading' : 'idle'"
-            (clicked)="submit()" />
+          <button nz-button type="button" (click)="modal.close(false)">取消</button>
+          <app-action-button label="确认下发" busyLabel="下发中" doneLabel="已下发" icon="send" tone="primary" [run]="submit" />
         </div>
       </form>
     </div>
@@ -185,32 +173,13 @@ const LAYERS = Array.from({ length: 11 }, (_, i) => i + 1);
       margin-bottom: 4px;
     }
     .dlg-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--app-text); }
-    .dlg-badge {
-      padding: 1px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--app-primary);
-      background: var(--app-primary-bg);
-      border: 1px solid var(--app-primary-border);
-    }
-    .hint { margin: 0; font-size: 12px; line-height: 1.5; color: var(--app-text-3); }
-    .info-note {
-      margin: 0 0 12px;
-      padding: 8px 10px;
-      border-radius: 8px;
-      background: var(--app-primary-bg);
-      border: 1px solid var(--app-primary-border);
-      font-size: 12px;
-      line-height: 1.45;
-      color: var(--app-text-2);
-    }
     .switch-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 7px 10px;
-      border-radius: 8px;
+      border-radius: var(--app-shape);
+      corner-shape: var(--app-corner);
       background: var(--app-bg-table-header);
       border: 1px solid var(--app-border-split);
     }
@@ -309,11 +278,10 @@ export class CreateEquipmentTaskDialogComponent {
     return this.currentGroup === 'railCar';
   }
 
-  async submit(): Promise<void> {
-    if (this.saving) return;
+  readonly submit = async (): Promise<ActionResult> => {
     if (this.form.invalid) {
       Object.values(this.form.controls).forEach(c => { c.markAsDirty(); c.updateValueAndValidity(); });
-      return;
+      return 'cancelled';
     }
     this.saving = true;
     try {
@@ -331,10 +299,12 @@ export class CreateEquipmentTaskDialogComponent {
         destination,
         barcode: String(v.barcode || '')
       });
-      if (ok) this.modal.close(true);
+      if (!ok) return 'failed';
+      this.modal.close(true);
+      return 'done';
     } finally {
       this.saving = false;
       this.cdr.markForCheck();
     }
-  }
+  };
 }

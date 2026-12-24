@@ -1,11 +1,10 @@
+import type { ActionResult } from '@app/shared/components/action-button/action-button.component';
 import type { Flow, FlowStep } from './flow.model';
 
 /** 调度台左栏视图：按任务列表看 / 按车队卡片看 */
 export type ShuttleViewMode = 'task' | 'fleet';
 /** 任务类别胶囊：异常受阻 / 搬运 / 充电 / 人工移车 */
 export type ShuttleKindFilter = 'all' | 'alert' | 'transport' | 'charge' | 'manual';
-/** 右侧详情子页签 */
-export type ShuttleDetailTab = 'route' | 'chain' | 'audit';
 export type TaskSeverity = 'active' | 'blocked' | 'error' | 'done' | 'idle';
 export type PillTone = 'gray' | 'orange' | 'purple' | 'cyan' | 'blue' | 'green' | 'red';
 
@@ -50,6 +49,11 @@ export interface CommandReceipt {
   message: string;
   operationId?: string | null;
   code?: string;
+}
+
+/** 结果不明（超时、断网）不算失败：提示里已写明先核对，按钮不引导重试 */
+export function resultOf(receipt: CommandReceipt): ActionResult {
+  return receipt.outcome === 'ok' ? 'done' : receipt.outcome === 'refused' && !receipt.silent ? 'failed' : 'cancelled';
 }
 
 export interface ShuttleTaskBlocker {
@@ -185,6 +189,7 @@ export interface KernelVehicleSummary {
   tier: number | null;
   currentCell: string | null;
   online: boolean;
+  enabled?: boolean | null;
   /** 车辆当前执行的作业与路线，用于判断作业行能否撤回路线 */
   jobId: string | null;
   routeId: string | null;
