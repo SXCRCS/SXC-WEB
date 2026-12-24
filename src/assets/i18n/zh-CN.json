@@ -740,6 +740,8 @@
           "title": "设备指令 deviceTask",
           "all": "全部",
           "onlySelected": "只看当前作业",
+          "showEarlier": "显示更早的 {count} 条",
+          "hideEarlier": "收起更早的 {count} 条",
           "unfinished": "未完成",
           "vehicle": "车号",
           "taskNo": "任务号 / 作业号",

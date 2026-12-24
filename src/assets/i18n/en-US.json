@@ -740,6 +740,8 @@
           "title": "Device commands (deviceTask)",
           "all": "All",
           "onlySelected": "Selected job",
+          "showEarlier": "Show {count} earlier",
+          "hideEarlier": "Hide {count} earlier",
           "unfinished": "Unfinished",
           "vehicle": "Vehicle",
           "taskNo": "Task / job",

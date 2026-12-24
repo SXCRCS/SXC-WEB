@@ -16,6 +16,17 @@ function storedHeight(): number | null {
   }
 }
 
+/** 每台车只留最后结束的一条指令，加正在执行的（含结果未知）。 */
+function lastAndActive(items: KernelDeviceTaskItem[]): KernelDeviceTaskItem[] {
+  const endedAt = (f: KernelDeviceTaskItem) => Date.parse(f.finishedAt ?? f.createdAt ?? '') || 0;
+  const last = new Map<number | null, KernelDeviceTaskItem>();
+  for (const f of items.filter(x => !x.active)) {
+    const prev = last.get(f.rmsId);
+    if (!prev || endedAt(f) > endedAt(prev)) last.set(f.rmsId, f);
+  }
+  return items.filter(f => f.active || last.get(f.rmsId) === f);
+}
+
 /** 调度台底部：四向车设备指令面板（可折叠、上边沿可拖拽调整高度），明细表见 DeviceTaskTableComponent。 */
 @Component({
   selector: 'app-device-task-panel',
@@ -34,6 +45,9 @@ function storedHeight(): number | null {
             {{ key + 'onlySelected' | translate }}@if (selectedLabel) { ({{ selectedLabel }}) }
           </button>
         </div>
+        @if (earlierCount) {
+          <button type="button" class="more" (click)="showAll = !showAll">{{ key + (showAll ? 'hideEarlier' : 'showEarlier') | translate: { count: earlierCount } }}</button>
+        }
         @if (activeCount) { <span class="app-status small tone-blue">{{ key + 'unfinished' | translate }} {{ activeCount }}</span> }
         @if (unknownCount) { <span class="app-status small tone-red">{{ key + 'states.Unknown' | translate }} {{ unknownCount }}</span> }
       }
@@ -42,8 +56,8 @@ function storedHeight(): number | null {
     @if (expanded) {
       <div class="resize-grip" [attr.title]="key + 'resizeHint' | translate" (pointerdown)="startResize($event)"></div>
       @if (error) { <div class="error-line">{{ 'routes.device.kernelFlow.deviceTasksLoadFailed' | translate }}{{ error }}</div> }
-      <div #scroll class="scroll" [style.height.px]="height">
-        <app-device-task-table [tasks]="tasks" [loading]="loading" [supported]="supported" [selectedJob]="selectedJob" [pickable]="true" (pick)="pick.emit($event)" />
+      <div #scroll class="scroll" [class.tail]="onlySelected && !table.sortColumn" [style.height.px]="height">
+        <app-device-task-table #table timeline [tasks]="showAll ? tasks : recent" [loading]="loading" [supported]="supported" [selectedJob]="selectedJob" [pickable]="true" (pick)="pick.emit($event)" />
       </div>
     }
   `,
@@ -74,7 +88,11 @@ function storedHeight(): number | null {
     .error-line { padding: 0 12px 6px; font-size: 12px; color: var(--app-error); }
     .resize-grip { position: absolute; top: 0; left: 0; right: 0; height: 6px; cursor: ns-resize; z-index: 2; }
     .resize-grip:hover, :host(.resizing) .resize-grip { background: var(--app-primary-bg); box-shadow: inset 0 2px 0 var(--app-primary); }
+    .seg + .more { color: var(--app-primary); }
+    // 只看当前作业时 column-reverse 让滚动条贴着底部（执行中的行在最下面），行数少时靠 margin-bottom 仍从顶部排起；看全部（按车分组）或点表头排序后从第一行看起
     .scroll { overflow: auto; border-top: 1px solid var(--app-border-split); }
+    .scroll.tail { display: flex; flex-direction: column-reverse; }
+    app-device-task-table { flex: none; margin-bottom: auto; }
   `]
 })
 export class DeviceTaskPanelComponent {
@@ -97,6 +115,8 @@ export class DeviceTaskPanelComponent {
     this._tasks = items;
     this.activeCount = items.filter(f => f.active).length;
     this.unknownCount = items.filter(f => f.state === 'Unknown').length;
+    this.recent = lastAndActive(items);
+    this.earlierCount = items.length - this.recent.length;
   }
   get tasks(): KernelDeviceTaskItem[] {
     return this._tasks;
@@ -111,6 +131,10 @@ export class DeviceTaskPanelComponent {
   private _tasks: KernelDeviceTaskItem[] = [];
   activeCount = 0;
   unknownCount = 0;
+  /** 默认显示的行（见 lastAndActive）；earlierCount 是因此收起的条数 */
+  recent: KernelDeviceTaskItem[] = [];
+  earlierCount = 0;
+  showAll = false;
 
   readonly key = 'routes.device.kernelFlow.deviceTasks.';
   height = storedHeight() ?? 240;

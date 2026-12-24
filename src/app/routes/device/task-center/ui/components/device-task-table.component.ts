@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, booleanAttribute, inject } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { I18nService } from '@app/core/services/i18n.service';
 import { calcElapsedSeconds, formatDuration, formatShortStamp } from '../../models/duration.util';
@@ -40,7 +40,7 @@ function compareValues(a: SortValue, b: SortValue, direction: 1 | -1): number {
   return direction * order;
 }
 
-/** 四向车设备指令（device_task / device_task_his）明细表：按同一路线号同色、路线间深浅循环交替；有未完成指令置顶，结果未知标红；点表头可排序。 */
+/** 四向车设备指令（device_task / device_task_his）明细表：按同一路线号同色、路线间深浅循环交替；默认顺序见 routeOrder，结果未知标红；点表头可排序。 */
 @Component({
   selector: 'app-device-task-table',
   standalone: true,
@@ -64,6 +64,7 @@ function compareValues(a: SortValue, b: SortValue, direction: 1 | -1): number {
           <tr
             [class.shaded]="shaded.has(f.taskId)"
             [class.route-start]="routeStarts.has(f.taskId)"
+            [class.vehicle-start]="timeline && !sortColumn && $index > 0 && rows[$index - 1].rmsId !== f.rmsId"
             [class.active]="f.active"
             [class.unknown]="f.state === 'Unknown'"
             [class.selected]="f.jobId != null && f.jobId === selectedJob"
@@ -132,6 +133,8 @@ function compareValues(a: SortValue, b: SortValue, direction: 1 | -1): number {
     tbody tr.route-start td {
       border-top: 2px solid color-mix(in srgb, var(--app-primary) 24%, var(--app-border));
     }
+    // 按车分组时，换车处的线更粗更深
+    tbody tr.vehicle-start td { border-top: 3px solid color-mix(in srgb, var(--app-primary) 65%, var(--app-border)); }
     tbody tr:hover {
       background: color-mix(in srgb, var(--app-primary) 14%, var(--app-bg-card));
     }
@@ -204,6 +207,8 @@ export class DeviceTaskTableComponent {
   @Input() selectedJob: string | null = null;
   /** 行可点击（调度台点行定位到所属作业） */
   @Input() pickable = false;
+  /** 按车、按先后看（调度台用）：同一台车排在一起，车内早的在上、执行中的在最下面；不开时执行中的置顶、新的在上。 */
+  @Input({ transform: booleanAttribute }) timeline = false;
   @Input() set tasks(items: KernelDeviceTaskItem[]) {
     this.items = items;
     this.applySort();
@@ -308,19 +313,24 @@ export class DeviceTaskTableComponent {
     this.routeStarts = starts;
   }
 
-  /** 默认顺序：同一路线的指令排在一起、按段序从小到大；路线之间，有未完成指令的在前，其余新下发的在前。 */
+  /**
+   * 默认顺序：同一路线的指令排在一起、按段序从小到大；路线之间，有未完成指令的在前，其余新下发的在前。
+   * timeline 时先按车号分组，车内反过来：已完成的路线在上、早的在前，有未完成指令的路线在最下面。
+   */
   private routeOrder(): KernelDeviceTaskItem[] {
-    const routes = new Map<string, { rank: number; latest: number; rows: KernelDeviceTaskItem[] }>();
+    const routes = new Map<string, { vehicle: number | null; rank: number; latest: number; rows: KernelDeviceTaskItem[] }>();
     for (const f of this.items) {
       const id = this.routeKey(f);
-      const route = routes.get(id) ?? { rank: 2, latest: 0, rows: [] };
+      const route = routes.get(id) ?? { vehicle: f.rmsId, rank: 2, latest: 0, rows: [] };
       route.rank = Math.min(route.rank, defaultRank(f));
       route.latest = Math.max(route.latest, this.stamp(f.createdAt) ?? 0);
       route.rows.push(f);
       routes.set(id, route);
     }
     return [...routes.values()]
-      .sort((a, b) => a.rank - b.rank || b.latest - a.latest)
+      .sort((a, b) => this.timeline
+        ? compareValues(a.vehicle, b.vehicle, 1) || b.rank - a.rank || a.latest - b.latest
+        : a.rank - b.rank || b.latest - a.latest)
       .flatMap(route => route.rows.sort((a, b) => a.seq - b.seq));
   }
 
