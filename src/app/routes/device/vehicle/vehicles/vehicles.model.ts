@@ -1,6 +1,6 @@
 import type { VehicleRealtimeSnapshot } from '../../device-core/fleet-realtime.store';
 import { vehicleDisplayState } from '../../monitor/floor-map';
-import type { KernelVehicleSummary, PillTone } from '../../task-center/models/task-center.models';
+import type { KernelVehicleSummary, PillTone, TaskWait } from '../../task-center/models/task-center.models';
 
 /** 旧视图接口 GET /api/vehiclesview 返回的单行数据（字段拼写按后端原样保留）。 */
 export interface VehiclesViewRow {
@@ -66,6 +66,8 @@ export interface VehicleLedgerRow {
   errorList: string[];
   hasHardwareFault: boolean;
   instruction: string;
+  /** 写在车上的提示（充电去不了、没充上），没有为空 */
+  wait: TaskWait | null;
 }
 
 export interface VehicleKpis {
@@ -355,7 +357,8 @@ export function fuseVehicles(
       errorText,
       errorList,
       hasHardwareFault,
-      instruction: cleanStr(raw['instruction'])
+      instruction: cleanStr(raw['instruction']),
+      wait: kernel?.wait ?? null
     });
   }
 

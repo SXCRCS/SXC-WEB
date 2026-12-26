@@ -31,6 +31,8 @@ interface ChargeItem {
   endAt: string | null;
   startSoc: number | null;
   endSoc: number | null;
+  /** Finished 充完 / Interrupted 中途结束 / Charging 还在充 */
+  result: string;
 }
 interface ChargeStats {
   period: Period;
@@ -62,7 +64,7 @@ export class ChargeStatsComponent implements OnInit, OnDestroy {
   readonly common = 'alarmAnalysis.';
   readonly periods = periods;
   readonly vehicleColumns = ['vehicle', 'battery', 'charges', 'fullCharges', 'duration', 'lastCharge', 'lastFull'];
-  readonly itemColumns = ['vehicle', 'charger', 'startAt', 'endAt', 'startSoc', 'endSoc'];
+  readonly itemColumns = ['vehicle', 'charger', 'startAt', 'endAt', 'startSoc', 'endSoc', 'result'];
   period: Period = 'last7';
   date = '';
   today = '';
@@ -124,7 +126,8 @@ export class ChargeStatsComponent implements OnInit, OnDestroy {
     return [v.rmsId, this.soc(v.battery), v.charges, v.fullCharges, this.span(v.minutes), this.time(v.lastChargeAt), this.time(v.lastFullAt)];
   }
   itemCells(x: ChargeItem): unknown[] {
-    return [x.rmsId, x.chargerCode, this.time(x.startAt), this.time(x.endAt), this.soc(x.startSoc), this.soc(x.endSoc)];
+    return [x.rmsId, x.chargerCode, this.time(x.startAt), this.time(x.endAt), this.soc(x.startSoc), this.soc(x.endSoc),
+      this.i18n.translate(this.key + 'result' + x.result)];
   }
 
   export(kind: 'vehicles' | 'items'): Promise<ActionResult> {

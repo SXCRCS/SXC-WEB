@@ -233,6 +233,7 @@
                       <i nz-icon nzType="thunderbolt" class="charge-icon" nz-tooltip [nzTooltipTitle]="key + 'batteingVal.1' | translate"></i>
                     }
                   </div>
+                  @if (row.wait; as wait) { <div class="wait-note">{{ waitKey + wait.code | translate: wait }}</div> }
                 </td>
                 <td class="col-mode">
                   <div class="mode-badges">

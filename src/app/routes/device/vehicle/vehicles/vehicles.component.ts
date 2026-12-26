@@ -24,6 +24,7 @@ import { AttentionLink } from '../../attention/attention-link';
 import { FleetRealtimeStore } from '../../device-core/fleet-realtime.store';
 import { monitorRead } from '../../monitor/monitor-read';
 import { KernelTaskApi } from '../../task-center/api/kernel-task.api';
+import { TASK_WAIT_KEY } from '../../task-center/models/status-meta';
 import type { KernelVehicleSummary } from '../../task-center/models/task-center.models';
 import {
   VehicleLedgerRow,
@@ -99,6 +100,8 @@ export class VehiclesComponent {
     { key: 'offline', dot: 'gray' },
     { key: 'disabled', dot: 'gray' }
   ];
+
+  readonly waitKey = TASK_WAIT_KEY;
 
   // 数据源信号
   private readonly viewRows = signal<readonly VehiclesViewRow[]>([]);

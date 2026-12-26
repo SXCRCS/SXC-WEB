@@ -455,7 +455,11 @@
     "startAt": "开始时间",
     "endAt": "结束时间",
     "startSoc": "起始电量",
-    "endSoc": "结束电量"
+    "endSoc": "结束电量",
+    "result": "结果",
+    "resultFinished": "充完",
+    "resultInterrupted": "中途结束",
+    "resultCharging": "充电中"
   },
   "theme": {
     "default": "默认",
@@ -790,20 +794,31 @@
             "blocked": "路径不通，被货位 {cell} 的货挡住",
             "wait_outbound": "等待货位 {cell} 先出库",
             "wait_inbound": "等待货位 {cell} 先入库",
+            "wait_loop": "和 {barcode} 互相等，谁都做不了，请取消其中一张，或改终点",
             "no_goods": "起点货位 {cell} 没有货，先不派车。实际有货请改货态，没有货请取消任务"
           },
           "start": {
             "duplicate": "相同起点 {cell} 有 2 条以上任务，不能执行，请取消多余的"
           },
           "endpoint": {
-            "occupied": "起点或终点停着 {rmsId} 号车"
+            "occupied": "起点或终点停着 {rmsId} 号车",
+            "no_spot": "{rmsId} 号车挡着起点或终点，让不开：没有能停的地方",
+            "no_path": "{rmsId} 号车挡着起点或终点，让不开：出去的路被挡住了",
+            "low_power": "{rmsId} 号车挡着起点或终点，让不开：电量太低，开不动"
           },
           "vehicle": {
-            "blocking": "{rmsId} 号车挡住任务，它自己走不了，请人工处理"
+            "blocking": "{rmsId} 号车挡住任务，它自己走不了",
+            "fault": "{rmsId} 号车故障，挡住任务，修好后自动接着做",
+            "offline": "{rmsId} 号车离线，挡住任务，连上后自动接着做",
+            "maintenance": "{rmsId} 号车停用（维护中），挡住任务，启用或移走后自动接着做",
+            "manual": "{rmsId} 号车手上的单或车上的货在等人处理，挡住任务，处理完自动接着做",
+            "off_route": "车报的位置 {cell} 不在它的路线上，先停止放行，等它下次上报；一直这样请检查二维码",
+            "off_route_taken": "车报的位置 {cell} 不在它的路线上，那一格现在是 {rmsId} 号车占着，等它下次上报；一直这样请到现场核对两台车的位置"
           },
           "traffic": {
             "blocked": "路上堵车，等 {rmsId} 号车让开",
             "queued": "路上堵车，等路空出来",
+            "no_way": "路不通，没有车挡着：路上有格子被隔离、有货挡着，或提升机、充电位停用，请检查",
             "stalled": "{rmsId} 号车有路可走却没往前走，等它接着走；一直不动请到现场查看"
           },
           "lift": {
@@ -814,6 +829,14 @@
           },
           "pickup": {
             "no_goods": "{rmsId} 号车在 {cell} 取完货，有货开关报无货，停在原地没有出发。请到现场处理，报有货后自动出发"
+          },
+          "charge": {
+            "none": "没有能用的充电位，去不了充电：都停用了，或本层没有、又不能换层去充",
+            "full": "充电位上都有车，等空出来再去充电",
+            "layer_full": "有空充电位的层车数满了，去不了充电",
+            "no_path": "开不到充电位，路不通",
+            "too_far": "电量不够开到充电位 {cell}，请人工处理",
+            "not_charging": "停在充电位 {cell} 上，但车没报在充电，请检查充电桩和车"
           },
           "port": {
             "goods": "出口 {cell} 有货，等待取走（{since} 起）",
@@ -2336,7 +2359,9 @@
     "pickFrom": "取货货位",
     "dropTo": "放货货位",
     "short": "符合规则的货位只有 {count} 个",
+    "shortConflict": "符合规则的货位只有 {count} 个，其余通道里有不能同时做的任务",
     "skipped": "会留下空洞或被挡住，已去掉：{cells}",
+    "skippedConflict": "通道里有不能同时做的任务，或会留下空洞、被挡住，已去掉：{cells}",
     "planFailed": "选货位失败，请重试",
     "interval": "发送间隔",
     "priority": "优先级",

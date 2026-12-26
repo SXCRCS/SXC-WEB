@@ -264,9 +264,9 @@ export class MockWmsTaskDialogComponent implements OnInit, OnDestroy {
 
   /** @param wanted 自动选时要的单数 */
   private describe(plan: MockWmsPlan, wanted: number | null): string {
-    if (plan.skipped.length) return this.i18n.translate('wmsSimulation.skipped', { cells: plan.skipped.join('、') });
+    if (plan.skipped.length) return this.i18n.translate(plan.conflict ? 'wmsSimulation.skippedConflict' : 'wmsSimulation.skipped', { cells: plan.skipped.join('、') });
     const found = this.taskType === 2 ? plan.starts.length : plan.ends.length;
-    return wanted != null && found < wanted ? this.i18n.translate('wmsSimulation.short', { count: found }) : '';
+    return wanted != null && found < wanted ? this.i18n.translate(plan.conflict ? 'wmsSimulation.shortConflict' : 'wmsSimulation.short', { count: found }) : '';
   }
 
   private resetStations(): void {

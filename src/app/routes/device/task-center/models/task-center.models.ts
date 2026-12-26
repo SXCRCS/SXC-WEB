@@ -195,6 +195,8 @@ export interface KernelVehicleSummary {
   routeId: string | null;
   confirmedStep: number | null;
   grantedStep: number | null;
+  /** 写在车上的提示：想去充电却没有能去的充电位、停在桩上没充电，报的位置不在路线上；没有为空，文字见 taskWait.charge.*、taskWait.vehicle.off_route* */
+  wait: TaskWait | null;
 }
 
 export interface BusinessOrderItem {

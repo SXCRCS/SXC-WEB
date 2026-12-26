@@ -36,10 +36,12 @@ import { MonitorBinComponent } from './bin/bin.component';
 import { VehicleControllerComponent } from './vehicle-controller/vehicle-controller.component'; // yzc - 车辆遥控器
 import { MoveVehicleComponent } from './move-vehicle.component';
 import { MockWmsTaskApi } from '../task-center/api/mock-wms-task.api';
+import { normalizeVehicles } from '../task-center/api/normalizers';
 import type { MockWmsTaskDialogData } from '../task-center/models/mock-wms-task.model';
 import { MockWmsTaskDialogComponent } from '../task-center/ui/components/mock-wms-task-dialog.component';
 import { executeManualLift, ManualLiftAction } from './manual-lift';
-import { resultOf } from '../task-center/models/task-center.models';
+import { TaskWait, resultOf } from '../task-center/models/task-center.models';
+import { TASK_WAIT_KEY } from '../task-center/models/status-meta';
 import { failureResult, isUnconfirmed } from '@app/shared/utilities/request-outcome';
 import { formatRegisterAllSummary } from './register-all-summary';
 import { InstructionConfig } from '../device-core/instruction.config';
@@ -174,6 +176,9 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     flowJump?: { source: 'kernel' | 'manual'; id: string };
   } | null = null;
   public vehicleTaskLoading = false;
+  /** 选中的车上的提示：充电去不了、停在桩上没充电；没有为空 */
+  public vehicleWait: TaskWait | null = null;
+  public readonly waitKey = TASK_WAIT_KEY;
   private _vehicleTaskTimer: any;
   private _vehicleTaskSeq = 0;
   private _instruction: InstructionConfig;
@@ -1098,6 +1103,7 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
     } else if (this.vehicleTask?.vehicleId !== String(e.id)) {
       this.vehicleTask = null;
     }
+    this.vehicleWait = null;
     this._visual?.route(-1, null);
     this._syncOverview();
     if (!this.asideVisible) {
@@ -1164,10 +1170,14 @@ export class MonitorComponent implements AfterViewInit, OnDestroy {
       ? this._httpService.get('kernel/flows', { limit: '50' }, monitorRead).catch(() => null)
       : Promise.resolve(null);
 
-    const [rmsRes, flowRes]: [any, any] = await Promise.all([readRms, readFlows]);
+    const readWait = this._httpService.get('kernel/vehicles', { rmsId: String(rmsNo) }, monitorRead).catch(() => null);
+
+    const [rmsRes, flowRes, waitRes]: [any, any, any] = await Promise.all([readRms, readFlows, readWait]);
     if (!this._alive || seq !== this._vehicleTaskSeq || this._device?.type !== 'rgv' || String(this._device?.id) !== vehicleId) {
       return;
     }
+
+    this.vehicleWait = normalizeVehicles(waitRes)[0]?.wait ?? null;
 
     const rmsItems: any[] = Array.isArray(rmsRes?.items) ? rmsRes.items : [];
     const rms = rmsItems

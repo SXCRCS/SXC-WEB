@@ -468,6 +468,9 @@
               <div class="vtask-eta">预计到达 {{ task.etaText }}</div>
             }
           }
+          @if (vehicleWait; as wait) {
+            <div class="vtask-alert">{{ waitKey + wait.code | translate: wait }}</div>
+          }
         </div>
 
         <div class="deck-feedback" aria-label="穿梭板实时反馈">

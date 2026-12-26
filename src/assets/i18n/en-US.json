@@ -455,7 +455,11 @@
     "startAt": "Started",
     "endAt": "Finished",
     "startSoc": "Start level",
-    "endSoc": "End level"
+    "endSoc": "End level",
+    "result": "Result",
+    "resultFinished": "Completed",
+    "resultInterrupted": "Ended early",
+    "resultCharging": "Charging"
   },
   "theme": {
     "default": "Default",
@@ -790,20 +794,31 @@
             "blocked": "Path blocked by the pallet in cell {cell}",
             "wait_outbound": "Waiting for outbound from cell {cell}",
             "wait_inbound": "Waiting for inbound to cell {cell}",
+            "wait_loop": "Waiting for each other with {barcode}; none can proceed. Cancel one of them or change an end cell",
             "no_goods": "Start cell {cell} is empty; no vehicle is sent. Correct the cell state if it has goods, otherwise cancel the task"
           },
           "start": {
             "duplicate": "2 or more tasks have the same start {cell} and cannot be executed. Cancel the extra ones"
           },
           "endpoint": {
-            "occupied": "Vehicle {rmsId} is parked at the start or end"
+            "occupied": "Vehicle {rmsId} is parked at the start or end",
+            "no_spot": "Vehicle {rmsId} is blocking the start or end and cannot move away: no free place to park",
+            "no_path": "Vehicle {rmsId} is blocking the start or end and cannot move away: its way out is blocked",
+            "low_power": "Vehicle {rmsId} is blocking the start or end and cannot move away: battery too low to drive"
           },
           "vehicle": {
-            "blocking": "Vehicle {rmsId} is blocking this task and cannot move by itself; manual handling needed"
+            "blocking": "Vehicle {rmsId} is blocking this task and cannot move by itself",
+            "fault": "Vehicle {rmsId} has a fault and is blocking this task; it continues automatically once fixed",
+            "offline": "Vehicle {rmsId} is offline and is blocking this task; it continues automatically once reconnected",
+            "maintenance": "Vehicle {rmsId} is disabled (maintenance) and is blocking this task; it continues automatically once enabled or moved away",
+            "manual": "Vehicle {rmsId} is blocking this task: its job or goods are waiting for someone to handle; it continues automatically afterwards",
+            "off_route": "Reported position {cell} is not on the vehicle's route; it gets no further clearance until the next report. If this persists, check the floor code",
+            "off_route_taken": "Reported position {cell} is not on the vehicle's route and is occupied by vehicle {rmsId}; waiting for the next report. If this persists, check both vehicles on site"
           },
           "traffic": {
             "blocked": "Traffic ahead, waiting for vehicle {rmsId} to clear",
             "queued": "Traffic ahead, waiting for the way to clear",
+            "no_way": "No way through and no vehicle in the way: a cell on the route is isolated, goods are blocking it, or a lift or charger is disabled. Please check",
             "stalled": "Vehicle {rmsId} has a clear way but is not moving; waiting for it to go on. Check on site if it stays still"
           },
           "lift": {
@@ -814,6 +829,14 @@
           },
           "pickup": {
             "no_goods": "Vehicle {rmsId} finished pickup at {cell} but its load sensor reports empty; it is waiting there. Check on site; it leaves automatically once the sensor reports a load"
+          },
+          "charge": {
+            "none": "No usable charger: all are disabled, or this floor has none and the vehicle cannot change floors to charge",
+            "full": "All chargers are taken; it goes to charge once one is free",
+            "layer_full": "Cannot go to charge: the floors with a free charger are at their vehicle limit",
+            "no_path": "Cannot reach a charger: no clear way",
+            "too_far": "Battery too low to reach charger {cell}; manual handling needed",
+            "not_charging": "Parked on charger {cell} but the vehicle does not report charging; check the charger and the vehicle"
           },
           "port": {
             "goods": "Outlet {cell} has goods, waiting for pickup (since {since})",
@@ -2334,7 +2357,9 @@
     "pickFrom": "Pick from",
     "dropTo": "Drop to",
     "short": "Only {count} slots meet the rules",
+    "shortConflict": "Only {count} slots meet the rules; other lanes have orders that cannot run at the same time",
     "skipped": "Removed because they would leave a gap or are blocked: {cells}",
+    "skippedConflict": "Removed because the lane has orders that cannot run at the same time, or they would leave a gap or are blocked: {cells}",
     "planFailed": "Failed to pick slots, please retry",
     "interval": "Interval",
     "priority": "Priority",

@@ -113,7 +113,8 @@ export function normalizeVehicles(raw: unknown): KernelVehicleSummary[] {
       jobId: str(item.jobId),
       routeId: str(item.currentRouteId),
       confirmedStep: intOrNull(item.confirmedStep),
-      grantedStep: intOrNull(item.grantedStep)
+      grantedStep: intOrNull(item.grantedStep),
+      wait: str(item.wait?.code) ? item.wait : null
     }))
     .sort((a, b) => a.rmsId - b.rmsId);
 }

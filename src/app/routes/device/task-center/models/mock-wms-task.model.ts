@@ -44,8 +44,10 @@ export interface MockWmsPlan {
   tasks: { start: string; end: string }[];
   starts: string[];
   ends: string[];
-  /** 手动指定、但会留下空洞或被挡住的货位 */
+  /** 手动指定、但不符合规则的货位 */
   skipped: string[];
+  /** 有货位因为巷道里有不能同时做的单而没选 */
+  conflict: boolean;
 }
 
 export interface MockWmsTaskPayloadItem {
