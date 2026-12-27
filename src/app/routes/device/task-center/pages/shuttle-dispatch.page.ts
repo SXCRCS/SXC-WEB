@@ -138,20 +138,21 @@ export class ShuttleDispatchPage {
   readonly exportHistory = (ev: ExportRangeEvent): Promise<ActionResult> =>
     this.store.exportHistory(ev.key as 'task' | 'segment', ev.from, ev.to);
 
-  readonly execute = ({ action, task, cell, loaded }: InspectorActionEvent): Promise<ActionResult> => {
+  readonly execute = ({ action, task, cell, loaded, redispatch, unbindFirst }: InspectorActionEvent): Promise<ActionResult> => {
     if (action === 'RecoverFlow') {
       return this.store.runRecoverFlow(task).then(resultOf);
     }
-    if (action === 'CompleteStep' || action === 'CompleteOrder') {
-      return this.store.completeTask(`${action}:${task.id}`, task, action === 'CompleteOrder').then(resultOf);
-    }
-    return this.store.runManualAction(`${action}:${task.id}`, {
-      action,
-      vehicle: task.assignedVehicle ?? undefined,
-      jobId: task.jobId ?? undefined,
-      cell,
-      loaded,
-      reason: `调度详情面板执行 ${action}`
-    }).then(resultOf);
+    const run = () => action === 'CompleteStep' || action === 'CompleteOrder'
+      ? this.store.completeTask(`${action}:${task.id}`, task, action === 'CompleteOrder')
+      : this.store.runManualAction(`${action}:${task.id}`, {
+          action,
+          vehicle: task.assignedVehicle ?? undefined,
+          jobId: task.jobId ?? undefined,
+          cell,
+          loaded,
+          redispatch,
+          reason: `调度详情面板执行 ${action}`
+        });
+    return (unbindFirst ? this.store.unbindThen(task, action === 'CancelJob' ? '取消' : '完成', run) : run()).then(resultOf);
   };
 }

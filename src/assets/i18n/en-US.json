@@ -813,7 +813,10 @@
             "maintenance": "Vehicle {rmsId} is disabled (maintenance) and is blocking this task; it continues automatically once enabled or moved away",
             "manual": "Vehicle {rmsId} is blocking this task: its job or goods are waiting for someone to handle; it continues automatically afterwards",
             "off_route": "Reported position {cell} is not on the vehicle's route; it gets no further clearance until the next report. If this persists, check the floor code",
-            "off_route_taken": "Reported position {cell} is not on the vehicle's route and is occupied by vehicle {rmsId}; waiting for the next report. If this persists, check both vehicles on site"
+            "off_route_taken": "Reported position {cell} is not on the vehicle's route and is occupied by vehicle {rmsId}; waiting for the next report. If this persists, check both vehicles on site",
+            "not_ready": "Vehicle {rmsId} has a fault or is in manual mode; commands are on hold and continue automatically once it recovers",
+            "saving": "Data of vehicle {rmsId} is not yet saved to the database; it gets clearance automatically once saved",
+            "unbound": "Just unbound from vehicle {rmsId}; waiting for another vehicle on this floor to finish and take it. If no other vehicle on this floor can do it, vehicle {rmsId} will"
           },
           "traffic": {
             "blocked": "Traffic ahead, waiting for vehicle {rmsId} to clear",
@@ -822,13 +825,18 @@
             "stalled": "Vehicle {rmsId} has a clear way but is not moving; waiting for it to go on. Check on site if it stays still"
           },
           "lift": {
-            "leaving": "Cancel requested; vehicle {rmsId} is still at the lift and will be cancelled automatically once it leaves"
+            "leaving": "Cancel requested; vehicle {rmsId} is still at the lift and will be cancelled automatically once it leaves",
+            "group_open": "The lift to be used still has an unfinished floor-change task (possibly a leftover). Complete or delete that group in the device instructions before changing floors"
           },
           "route": {
             "none": "No route to {cell} on the map. Change the destination"
           },
           "pickup": {
-            "no_goods": "Vehicle {rmsId} finished pickup at {cell} but its load sensor reports empty; it is waiting there. Check on site; it leaves automatically once the sensor reports a load"
+            "no_goods": "Vehicle {rmsId} finished pickup at {cell} but its load sensor reports empty; it is waiting there. Check on site; it leaves automatically once the sensor reports a load",
+            "not_at_start": "Vehicle {rmsId} is not at the pickup start {cell}; the pickup command is on hold and continues automatically once the vehicle is back at the start"
+          },
+          "dropoff": {
+            "not_at_end": "Vehicle {rmsId} is not at the drop-off end {cell}; the drop-off command is on hold and continues automatically once the vehicle is back at the end"
           },
           "charge": {
             "none": "No usable charger: all are disabled, or this floor has none and the vehicle cannot change floors to charge",

@@ -38,6 +38,8 @@ export interface ManualCommandRequest {
   jobId?: string;
   /** 重发时人确认的货物位置：true 在车上 */
   loaded?: boolean;
+  /** 解绑时用：true 重新派一台车去取货，false（默认）只解绑、不再派车 */
+  redispatch?: boolean;
   backMm?: number;
   immediate?: boolean;
   reason?: string;
@@ -195,7 +197,7 @@ export interface KernelVehicleSummary {
   routeId: string | null;
   confirmedStep: number | null;
   grantedStep: number | null;
-  /** 写在车上的提示：想去充电却没有能去的充电位、停在桩上没充电，报的位置不在路线上；没有为空，文字见 taskWait.charge.*、taskWait.vehicle.off_route* */
+  /** 写在车上的提示：想去充电却没有能去的充电位、停在桩上没充电，报的位置不在路线上，数据还没写进数据库，要乘的提升机还有没完成的换层任务；没有为空，文字见 taskWait.* */
   wait: TaskWait | null;
 }
 

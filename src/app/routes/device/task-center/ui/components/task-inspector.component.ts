@@ -4,7 +4,7 @@ import { NzTooltipModule } from 'ng-zorro-antd/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { formatClockTime, formatDuration } from '../../models/duration.util';
 import { FlowStep, eventTypeLabel, stamp, stepClock, stepSeconds } from '../../models/flow.model';
-import { TASK_WAIT_KEY, TransportStep, canChangeEnd, cancelConfirmText, completeConfirmText, isCharge, isOutbound, resendAsk, stepText, transportSteps, vehicleText } from '../../models/status-meta';
+import { TASK_WAIT_KEY, TransportStep, canChangeEnd, cancelConfirmText, completeConfirmText, isCharge, isOutbound, resendAsk, stepNo, stepText, transportSteps, vehicleText } from '../../models/status-meta';
 import type {
   KernelDeviceTaskItem,
   KernelUserOpItem,
@@ -30,7 +30,13 @@ export interface InspectorActionEvent {
   loaded?: boolean;
   /** 改终点时填的格码 */
   cell?: string;
+  /** 解绑时：true 重新派一台车去取货 */
+  redispatch?: boolean;
+  /** 完成、取消时：作业还绑着车，先解绑再做 */
+  unbindFirst?: boolean;
 }
+
+type ActionExtra = Omit<InspectorActionEvent, 'action' | 'task'>;
 
 /** 分段耗时剖析的配色（按节点顺序轮换）。 */
 const SEGMENT_COLORS = ['var(--app-purple)', 'var(--app-cyan)', 'var(--app-primary)', 'var(--app-success)', 'var(--app-orange)'];
@@ -73,27 +79,31 @@ const SEGMENT_COLORS = ['var(--app-purple)', 'var(--app-cyan)', 'var(--app-prima
               } @else {
                 <button nz-button nzType="primary" nzSize="small" type="button" (click)="askingId = t.id">重发</button>
               }
-              <app-action-button label="确认解绑" size="sm" [key]="t.id" [traceTo]="status" tone="danger" [run]="() => ask('UnbindJob', t, '解绑车辆', '请先确认货已从车上搬走，或车要长期维修。\n解绑后车可以接新任务，作业要另外取消或完成。')" />
+              @if (heldAtPickup(t)) {
+                <app-action-button label="解绑，重新派车" size="sm" [key]="t.id" [traceTo]="status" tone="danger" [run]="() => ask('UnbindJob', t, '解绑，重新派车', '车马上释放，可以接别的任务；这张单会重新派一台车去取货。\n请先确认货还在起点。', { redispatch: true })" />
+              } @else {
+                <app-action-button label="确认解绑" size="sm" [key]="t.id" [traceTo]="status" tone="danger" [run]="() => ask('UnbindJob', t, '解绑车辆', '货已经取走，解绑后不会重新派车，请核对货物后完成或取消。', { redispatch: false })" />
+              }
             } @else {
               <app-action-button label="重新绑定车辆" size="sm" [key]="t.id" [traceTo]="status" confirm="绑回原来做这单的车。先确认车上就是本单的托盘，绑定后再点重发。" [run]="() => act('RebindJob', t)" />
-              @if (t.controlId && t.ticket?.taskNo) {
-                <app-action-button [label]="isOutbound(t) ? '完成本段' : '完成'" size="sm" [key]="t.id" [traceTo]="status" tone="danger" [run]="() => ask('CompleteStep', t, isOutbound(t) ? '完成本段' : '完成', completeConfirmText(t, false))" />
-                @if (isOutbound(t)) {
-                  <app-action-button label="完成整单" size="sm" [key]="t.id" [traceTo]="status" tone="danger" [run]="() => ask('CompleteOrder', t, '完成整单', completeConfirmText(t, true))" />
-                }
+            }
+            @if ((t.assignedVehicle == null || heldAtPickup(t)) && t.controlId && t.ticket?.taskNo) {
+              <app-action-button [label]="isOutbound(t) ? '完成本段' : '完成'" size="sm" [key]="t.id" [traceTo]="status" tone="danger" [run]="() => endJob('CompleteStep', t, isOutbound(t) ? '完成本段' : '完成', completeConfirmText(t, false))" />
+              @if (isOutbound(t)) {
+                <app-action-button label="完成整单" size="sm" [key]="t.id" [traceTo]="status" tone="danger" [run]="() => endJob('CompleteOrder', t, '完成整单', completeConfirmText(t, true))" />
               }
             }
           }
           @if (canChangeEnd(t)) {
             <input #end nz-input nzSize="small" class="end-input" (input)="(0)" placeholder="新终点，如 11-10-14" aria-label="新终点格码" />
-            <app-action-button label="改终点" size="sm" [key]="t.id" [traceTo]="status" tone="danger" [disabled]="!end.value.trim()" [run]="() => ask('ChangeEnd', t, '改终点', '终点改为 ' + end.value.trim() + '，WMS 控制单的终点会一起改。', end.value.trim())" />
+            <app-action-button label="改终点" size="sm" [key]="t.id" [traceTo]="status" tone="danger" [disabled]="!end.value.trim()" [run]="() => ask('ChangeEnd', t, '改终点', '终点改为 ' + end.value.trim() + '，WMS 控制单的终点会一起改。', { cell: end.value.trim() })" />
           }
-          @if (held(t) && t.assignedVehicle != null) {
-            <!-- 还绑着车的待人工作业不能取消，先确认解绑 -->
+          @if (held(t) && t.assignedVehicle != null && !heldAtPickup(t)) {
+            <!-- 货已取走、还绑着车的待人工作业不能取消，先确认解绑 -->
           } @else if (t.canCancelJob) {
-            <app-action-button label="安全取消作业" size="sm" [key]="t.id" [traceTo]="status" tone="danger" [run]="() => ask('CancelJob', t, '安全取消作业', cancelConfirmText(t))" />
+            <app-action-button label="安全取消作业" size="sm" [key]="t.id" [traceTo]="status" tone="danger" [run]="() => endJob('CancelJob', t, '安全取消作业', cancelConfirmText(t))" />
           } @else if (t.canCancelRoute) {
-            <app-action-button label="取消路线" size="sm" [key]="t.id" [traceTo]="status" tone="danger" [hold]="true" hint="中止该车路线。" [run]="() => act('CancelRoute', t)" />
+            <app-action-button label="取消路线" size="sm" [key]="t.id" [traceTo]="status" tone="danger" [hold]="true" [hint]="t.kind === 'Transport' && !t.isManual ? '取消后系统会重新给这张单发路线；不想做这张单请用取消作业。' : '中止该车路线。'" [run]="() => act('CancelRoute', t)" />
           } @else if (t.cancelBlockedReason) {
             <app-action-button label="取消受限" size="sm" [locked]="t.cancelBlockedReason" />
           }
@@ -533,6 +543,11 @@ export class TaskInspectorComponent implements OnChanges {
     return t.status === 'ManualRequired' && t.kind === 'Transport' && !t.isManual && !!t.jobId;
   }
 
+  /** 停在取货、还绑着车：可以解绑重新派车，也可以直接完成或取消。 */
+  heldAtPickup(t: ShuttleTaskView): boolean {
+    return this.held(t) && t.assignedVehicle != null && stepNo(t) === 2;
+  }
+
   steps(t: ShuttleTaskView): TransportStep[] {
     return transportSteps(t, this.deviceTasks);
   }
@@ -552,14 +567,18 @@ export class TaskInspectorComponent implements OnChanges {
     if (t.blocker?.reason) return t.blocker.reason;
     if (t.errorText) return t.errorText;
     if (t.ticket?.wait?.code === 'pickup.no_goods') {
-      return `${t.assignedVehicle} 号车取完货，有货开关报无货，托板保持升着、停在原地。开关处理好、报有货后会自动出发；确实没取到货，就用遥控放下托板，再点确认与车解绑。`;
+      return `${t.assignedVehicle} 号车取完货，有货开关报无货，托板保持升着、停在原地。开关处理好、报有货后会自动出发；确实没取到货，就用遥控放下托板，再点完成或取消作业；要换一台车来取，就点解绑，重新派车。`;
     }
     if (t.status === 'ManualRequired' && !t.isManual) {
       return t.assignedVehicle == null
         ? '作业已与车解绑，内核不会再派车。请核对货物位置：货还在原来的车上就重新绑定车辆；人工已处理好就点完成；不做了就取消作业。'
         : `${t.assignedVehicle} 号车停在${stepText(t)}，系统不会自动继续。请到现场处理好并复位，再点重发。`;
     }
-    if (t.ticket?.wait && t.status === 'PickedUp' && t.assignedVehicle != null) return `${t.assignedVehicle} 号车已取货，终点还不能放，正在等待；能放了会自动接着送。`;
+    // 车没停在终点、车故障或在手动、提升机被占、数据没写完，都不是终点放不了，原因看下一行
+    if (t.ticket?.wait && t.status === 'PickedUp' && t.assignedVehicle != null
+      && !['dropoff.not_at_end', 'lift.group_open', 'vehicle.saving', 'vehicle.not_ready'].includes(t.ticket.wait.code)) {
+      return `${t.assignedVehicle} 号车已取货，终点还不能放，正在等待；能放了会自动接着送。`;
+    }
     return '';
   }
 
@@ -597,13 +616,20 @@ export class TaskInspectorComponent implements OnChanges {
     return formatDuration(Math.round(segs.reduce((sum, s) => sum + s.seconds, 0)));
   }
 
-  act(action: InspectorActionEvent['action'], task: ShuttleTaskView, cell?: string): Promise<ActionResult> {
-    return this.execute({ action, task, cell });
+  act(action: InspectorActionEvent['action'], task: ShuttleTaskView, extra?: ActionExtra): Promise<ActionResult> {
+    return this.execute({ action, task, ...extra });
   }
 
   /** 要先看清对象和后果的操作：弹窗写明，再按住执行 */
-  async ask(action: InspectorActionEvent['action'], task: ShuttleTaskView, title: string, content: string, cell?: string): Promise<ActionResult> {
+  async ask(action: InspectorActionEvent['action'], task: ShuttleTaskView, title: string, content: string, extra?: ActionExtra): Promise<ActionResult> {
     return await this.dialog.confirm(content, { title: `${title}：${task.jobId || task.flowId}`, okText: title, danger: true })
-      ? this.act(action, task, cell) : 'cancelled';
+      ? this.act(action, task, extra) : 'cancelled';
+  }
+
+  /** 完成或取消作业：停在取货、还绑着车的会先解绑，确认文字写明车同时释放 */
+  endJob(action: 'CompleteStep' | 'CompleteOrder' | 'CancelJob', task: ShuttleTaskView, title: string, content: string): Promise<ActionResult> {
+    if (!this.heldAtPickup(task)) return this.ask(action, task, title, content);
+    const what = action === 'CompleteStep' && isOutbound(task) ? '四向车这一段' : '单子';
+    return this.ask(action, task, title, `${what}结束、不再派车，${task.assignedVehicle} 号车同时释放。\n${content}`, { unbindFirst: true });
   }
 }

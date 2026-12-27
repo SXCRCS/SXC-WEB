@@ -566,6 +566,30 @@ export class ShuttleWorkstationStore {
     });
   }
 
+  /** 停在取货、还绑着车的作业直接结束：先解绑（单子不再派车、车释放），成功后马上完成或取消 */
+  async unbindThen(task: ShuttleTaskView, endName: string, end: () => Promise<CommandReceipt>): Promise<CommandReceipt> {
+    return this.withLock(`UnbindJob:${task.id}`, async () => {
+      const unbound = await this.commandApi.executeManual({
+        action: 'UnbindJob',
+        vehicle: task.assignedVehicle ?? undefined,
+        jobId: task.jobId ?? undefined,
+        redispatch: false,
+        reason: `调度详情面板${endName}作业，先解绑`
+      });
+      if (unbound.outcome !== 'ok') {
+        this.handleReceiptToast(unbound);
+        if (unbound.outcome !== 'refused') void this.refresh(false);
+        return unbound;
+      }
+      const receipt = await end();
+      if (receipt.outcome !== 'ok') {
+        this.toast.fail(`已解绑，但${endName}没成功，单子不会再派车；单子还在列表里就请重试`);
+        void this.refresh(false);
+      }
+      return receipt;
+    });
+  }
+
   async runRecoverFlow(task: ShuttleTaskView): Promise<CommandReceipt> {
     if (!task.rawFlow || !task.recovery.action || !task.recovery.revision) {
       return { outcome: 'refused', message: '该流程当前不具备恢复条件' };
