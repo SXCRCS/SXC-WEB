@@ -183,6 +183,8 @@ export interface KernelSiteRuntime {
   siteId: string;
   runState: string;
   paused: boolean;
+  /** 配置了但从没上报过位置的车：内核不知道它停在哪 */
+  unreported: number[];
 }
 
 export interface KernelVehicleSummary {

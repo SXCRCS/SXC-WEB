@@ -72,6 +72,9 @@
     </div>
   </section>
 
+  @if (store.siteRuntime()?.unreported?.join(', '); as cars) {
+    <nz-alert nzType="warning" [nzMessage]="'routes.device.kernelFlow.unreported' | translate: { cars }" nzShowIcon />
+  }
   @if (store.loadError()) {
     <nz-alert nzType="error" [nzMessage]="store.loadError()" nzShowIcon />
   } @else if (store.pollFailures().length) {

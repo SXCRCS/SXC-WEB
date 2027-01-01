@@ -96,7 +96,8 @@ export function normalizeSiteRuntime(raw: unknown): KernelSiteRuntime | null {
   return {
     siteId: String(item['siteId'] ?? ''),
     runState: String(item['runState'] ?? ''),
-    paused: item['paused'] === true
+    paused: item['paused'] === true,
+    unreported: Array.isArray(item['unreported']) ? item['unreported'].filter(Number.isInteger) : []
   };
 }
 
