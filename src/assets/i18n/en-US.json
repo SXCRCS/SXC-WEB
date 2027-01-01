@@ -816,7 +816,10 @@
             "off_route_taken": "Reported position {cell} is not on the vehicle's route and is occupied by vehicle {rmsId}; waiting for the next report. If this persists, check both vehicles on site",
             "not_ready": "Vehicle {rmsId} has a fault or is in manual mode; commands are on hold and continue automatically once it recovers",
             "saving": "Data of vehicle {rmsId} is not yet saved to the database; it gets clearance automatically once saved",
-            "unbound": "Just unbound from vehicle {rmsId}; waiting for another vehicle on this floor to finish and take it. If no other vehicle on this floor can do it, vehicle {rmsId} will"
+            "unbound": "Just unbound from vehicle {rmsId}; waiting for another vehicle on this floor to finish and take it. If no other vehicle on this floor can do it, vehicle {rmsId} will",
+            "no_free": "In queue, waiting for a free vehicle",
+            "layer_full": "This floor has reached its vehicle limit, so vehicles from other floors cannot come; waiting for one on this floor to become free",
+            "no_power": "Vehicles on this floor do not have enough battery (charging, low, or battery level unknown); continues automatically once charged"
           },
           "traffic": {
             "blocked": "Traffic ahead, waiting for vehicle {rmsId} to clear",
