@@ -56,7 +56,7 @@ export class UserOpHistoryComponent implements OnInit, OnDestroy {
   readonly pageSizes = [20, 50, 100];
   readonly presets: UserOpPreset[] = ['today', 'last7', 'month', 'year', 'all'];
   showAnalytics = true;
-  readonly targetTypes = ['vehicle', 'cell', 'job', 'site'];
+  readonly targetTypes = ['vehicle', 'cell', 'job', 'site', 'device'];
   readonly columns = ['time', 'action', 'target', 'place', 'operator', 'state', 'message', 'reason'];
   readonly types = Object.entries(USER_OP_LABELS).map(([value, label]) => ({ value, label }));
 

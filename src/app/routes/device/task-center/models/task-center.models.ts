@@ -87,6 +87,9 @@ export interface TaskWait {
   cell?: string;
   barcode?: string;
   rmsId?: number;
+  /** 在等的提升机（设备号）、它报的故障码 */
+  lift?: string;
+  fault?: number;
   /** 从什么时候开始等（MM-dd HH:mm），只有等站台时才有 */
   since?: string;
 }

@@ -78,12 +78,14 @@ export function opActionTone(opType: string): OpTone {
       return 'red';
     case 'Disable':
     case 'DisableCharger':
+    case 'DisableLift':
     case 'QuarantineCell':
     case 'UnbindJob':
     case 'PauseDispatch':
       return 'orange';
     case 'Enable':
     case 'EnableCharger':
+    case 'EnableLift':
     case 'ReleaseCell':
     case 'ResumeDispatch':
     case 'ResumeRequest':

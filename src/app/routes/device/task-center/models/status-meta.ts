@@ -35,6 +35,8 @@ export const USER_OP_LABELS: Record<string, string> = {
   ...MANUAL_ACTION_LABELS,
   DisableCharger: '停用充电位',
   EnableCharger: '启用充电位',
+  DisableLift: '停用提升机',
+  EnableLift: '启用提升机',
   MoveToLayer: '移车到指定层',
   SetCellGoods: '设置货位有无货',
   ClearOrphan: '清除遗留任务',

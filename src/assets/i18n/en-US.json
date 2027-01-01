@@ -389,6 +389,7 @@
     "cell": "Cell",
     "job": "Job",
     "site": "Site",
+    "device": "Device",
     "layer": "Layer {layer}",
     "unknownOperator": "Unknown",
     "kpiTotal": "Total ops",
@@ -830,7 +831,9 @@
           },
           "lift": {
             "leaving": "Cancel requested; vehicle {rmsId} is still at the lift and will be cancelled automatically once it leaves",
-            "group_open": "The lift to be used still has an unfinished floor-change task (possibly a leftover). Complete or delete that group in the device instructions before changing floors"
+            "group_open": "The lift to be used still has an unfinished floor-change task (possibly a leftover). Complete or delete that group in the device instructions before changing floors",
+            "waiting": "Waiting for lift {lift}",
+            "fault": "Waiting for lift {lift}, which reports fault {fault}. Fix and reset it on site; it continues automatically. If it cannot be repaired, disable it and end this floor change in the device instructions"
           },
           "route": {
             "none": "No route to {cell} on the map. Change the destination"
